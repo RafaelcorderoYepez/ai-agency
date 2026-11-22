@@ -374,6 +374,9 @@ export const es = {
     convertir: "Convertir en cliente",
     verCliente: "Ver ficha de cliente",
     vencido: "Vencido",
+    resumenRetrasos: (n: number, media: number) =>
+      `${n === 1 ? "1 pago se cobró" : `${n} pagos se cobraron`} después de su vencimiento (media: ${media} ${media === 1 ? "día" : "días"} de retraso).`,
+    pagadoConRetraso: (d: number) => (d === 1 ? "Pagado con 1 día de retraso" : `Pagado con ${d} días de retraso`),
     filtrando: (estado: string) => `Mostrando: ${estado}`,
     detallePorCobrar: "Por cobrar · detalle por cliente",
     detalleVencidos: "Pagos vencidos · detalle",

@@ -61,6 +61,11 @@ function FilaPago({ pago, moneda, onGuardar, onEliminar }: { pago: Pago; moneda:
   const [guardando, setGuardando] = useState(false);
   const sucio = JSON.stringify(f) !== JSON.stringify(pago);
   const vencido = f.estado === "pendiente" && !!f.fecha_vencimiento && f.fecha_vencimiento < hoyISO();
+  // Pagado después de su vencimiento: cuántos días tarde (sirve para ver qué clientes suelen pagar con retraso).
+  const diasRetraso =
+    pago.estado === "pagado" && pago.fecha_pago && pago.fecha_vencimiento && pago.fecha_pago > pago.fecha_vencimiento
+      ? Math.round((Date.parse(pago.fecha_pago) - Date.parse(pago.fecha_vencimiento)) / 86_400_000)
+      : 0;
   const guardar = async (cambios: Partial<Pago>) => {
     setGuardando(true);
     await onGuardar(pago.id, cambios);
@@ -99,6 +104,7 @@ function FilaPago({ pago, moneda, onGuardar, onEliminar }: { pago: Pago; moneda:
       </div>
       <div className="mt-2 flex items-center gap-2 text-xs">
         <span className="text-slate-500 tabular-nums">{importe(Number(f.monto) || 0, f.moneda || moneda)}</span>
+        {diasRetraso > 0 && <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-amber-300">{c.pagadoConRetraso(diasRetraso)}</span>}
         <button type="button" onClick={() => onEliminar(pago)} className="ml-auto rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-300" aria-label={c.confirmarEliminarPago(pago.concepto)}>
           <Trash2 className="size-4" />
         </button>
@@ -253,6 +259,9 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
   const pagos = [...(cliente.pagos ?? [])].sort((a, b) => (a.fecha_vencimiento ?? "9999").localeCompare(b.fecha_vencimiento ?? "9999") || a.created_at.localeCompare(b.created_at));
   const resumen = resumenPagos(pagos);
   const diferencia = form.monto_total != null ? Number(form.monto_total) - resumen.total : 0;
+  const retrasos = pagos
+    .filter((p) => p.estado === "pagado" && p.fecha_pago && p.fecha_vencimiento && p.fecha_pago > p.fecha_vencimiento)
+    .map((p) => Math.round((Date.parse(p.fecha_pago!) - Date.parse(p.fecha_vencimiento!)) / 86_400_000));
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm" onClick={onCerrar}>
@@ -362,6 +371,11 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
                 </div>
               ))}
             </div>
+            {retrasos.length > 0 && (
+              <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-200">
+                {c.resumenRetrasos(retrasos.length, Math.round(retrasos.reduce((a, b) => a + b, 0) / retrasos.length))}
+              </p>
+            )}
             {Math.abs(diferencia) >= 0.01 && <p className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-200">{c.noCuadra($(diferencia))}</p>}
             <div className="space-y-2">
               {pagos.length ? (

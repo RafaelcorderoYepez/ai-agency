@@ -124,7 +124,8 @@ export default function Clientes() {
     { titulo: c.kpiOnboarding, valor: String(todos.filter((x) => x.estado === "onboarding").length), icono: ClipboardCheck },
     {
       titulo: c.kpiPorCobrar,
-      valor: porCobrar.length ? porCobrar.map(([m, v]) => importe(v, m)).join(" · ") : "—",
+      // Una línea por moneda: así varias monedas no se desbordan de la tarjeta.
+      valor: porCobrar.length ? porCobrar.map(([m, v]) => importe(v, m)) : "—",
       sub: porCobrar.length > 0 && usdPorCobrar != null ? usd(usdPorCobrar) : null,
       icono: CircleDollarSign,
       detalle: "porCobrar" as const,
@@ -198,9 +199,13 @@ export default function Clientes() {
                     {d && <ChevronDown className={cx("size-4 text-slate-500 transition", abierto && "rotate-180")} />}
                   </span>
                 </div>
-                <p className="mt-1.5 truncate text-2xl font-bold text-white tabular-nums" title={valor}>
-                  {clientes ? valor : "–"}
-                </p>
+                {Array.isArray(valor) ? (
+                  <div className={cx("mt-1.5 font-bold text-white tabular-nums", valor.length > 1 ? "space-y-0.5 text-lg leading-tight" : "text-2xl")}>
+                    {clientes ? valor.map((v) => <p key={v} className="break-words">{v}</p>) : "–"}
+                  </div>
+                ) : (
+                  <p className="mt-1.5 text-2xl font-bold text-white tabular-nums">{clientes ? valor : "–"}</p>
+                )}
                 {sub && <p className="text-xs text-slate-400 tabular-nums">{sub}</p>}
               </>
             );
@@ -323,9 +328,9 @@ export default function Clientes() {
               >
                 <span className={cx("inline-flex rounded-full border px-2 py-0.5 text-[11px]", COLOR_ESTADO_CLIENTE[estado])}>{c.estados[estado]}</span>
                 <p className="mt-2 text-2xl font-bold text-white tabular-nums">{clientes ? enEstado.length : "–"}</p>
-                <p className="truncate text-[11px] text-slate-400 tabular-nums" title={valor.map(([m, v]) => importe(v, m)).join(" · ")}>
-                  {valor.length ? valor.map(([m, v]) => importe(v, m)).join(" · ") : "—"}
-                </p>
+                <div className="text-[11px] leading-snug text-slate-400 tabular-nums">
+                  {valor.length ? valor.map(([m, v]) => <p key={m} className="break-words">{importe(v, m)}</p>) : "—"}
+                </div>
                 {valor.length > 1 && totalUSD(valor, tc) != null && <p className="text-[11px] text-slate-500 tabular-nums">{usd(totalUSD(valor, tc)!)}</p>}
               </button>
             );

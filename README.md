@@ -84,7 +84,7 @@ Embudo de leads unificado, junto a "Agentes" en la cabecera del dashboard.
 - **Survey ↔ lead:** desde la ficha, "Preparar enlace del diagnóstico" escribe un WhatsApp con el enlace del survey (`/diagnostico/<proyecto>?lead=<id>`). Cuando llega un diagnóstico se vincula a su lead (por ese enlace, por teléfono o por email) y el lead pasa a "respondió"; si no existe, se crea uno nuevo. "Importar" también vincula los diagnósticos recibidos antes del CRM.
 - **Sincronización con el Panel de Consultor:** propuesta enviada, ganado y perdido se reflejan en ambos sentidos entre el diagnóstico y su lead.
 - **Cadencia:** al abrir WhatsApp, si el lead no tiene un seguimiento futuro, se agenda uno a 3 días.
-- **Recordatorio diario por email** (lunes a viernes, 8:00, `flujo_recordatorio_crm.json`): lista los seguimientos de hoy y vencidos. Se activa rellenando `SMTP_*` en `.env`; el destinatario es `RECORDATORIO_EMAIL_PARA` o, si está vacío, `SMTP_USER`. Si un día no hay seguimientos, no se envía nada. Para enviarlo en el momento, abre el flujo "CRM - Recordatorio diario de seguimientos" en n8n y pulsa **Ejecutar ahora**.
+- **Recordatorio diario por email** (lunes a viernes, 8:00, `flujo_recordatorio_crm.json`): lista los **pagos de clientes vencidos o que vencen hoy** (con el total vencido por moneda) y los **seguimientos de leads** de hoy y vencidos. Se activa rellenando `SMTP_*` en `.env`; el destinatario es `RECORDATORIO_EMAIL_PARA` o, si está vacío, `SMTP_USER`. Si un día no hay seguimientos, no se envía nada. Para enviarlo en el momento, abre el flujo "CRM - Recordatorio diario de seguimientos" en n8n y pulsa **Ejecutar ahora**.
 
 ---
 
@@ -94,7 +94,7 @@ Cuando un lead del CRM llega a **Ganado**, su ficha muestra **"Convertir en clie
 
 - **Estados:** `onboarding → construcción → piloto → activo / pausado / terminado`.
 - **Onboarding:** lista de 8 tareas estándar (contrato, primer pago, accesos, logo, textos, fotos, dominio, WhatsApp) más las que añadas; cada casilla guarda su fecha.
-- **Pagos por hitos:** se generan solos a partir de las condiciones (p. ej. "50% al iniciar, 50% contra entrega" → dos pagos). Cada pago tiene vencimiento, estado (pendiente / pagado / anulado), fecha de pago, método y referencia o nº de factura. Avisa si los pagos no suman el monto del contrato.
+- **Pagos por hitos:** se generan solos a partir de las condiciones (p. ej. "50% al iniciar, 50% contra entrega" → dos pagos). Cada pago tiene vencimiento, estado (pendiente / pagado / anulado), fecha de pago, método y referencia o nº de factura. Avisa si los pagos no suman el monto del contrato y marca los pagos **cobrados con retraso** (con un resumen de cuántos y la media de días), para ver qué clientes suelen pagar tarde.
 - **Exportar a CSV** (todos los pagos o los de un cliente) para llevarlos a una herramienta contable. Elige el separador: coma, o punto y coma para abrirlo en Excel en español.
 - **KPIs:** clientes en curso, en onboarding, por cobrar y pagos vencidos, más una tarjeta por estado que filtra la tabla. "Por cobrar" y "Pagos vencidos" se despliegan para ver qué cliente debe cuánto.
 - **Varias monedas:** los importes nunca se mezclan; cada total se muestra en su moneda, con su **código ISO** delante en las pantallas internas (`CLP 1.500.000`, `PEN 2,500.00`, `USD 1,479`) para que `$` no sea ambiguo. Lo que ve el cliente (propuesta, documentos, email) usa el símbolo local. Debajo aparece un equivalente **aproximado en USD** con el tipo de cambio del día (servicio público open.er-api.com, consultado desde el servidor y guardado 6 horas). Es solo orientativo: lo que va a contabilidad y al CSV son los importes en su moneda.
@@ -185,7 +185,7 @@ El webhook responde `200` con el resultado del agente, o `{ ok: false, error }` 
 ```
 prompts/NN_<rol>.md          Prompts de sistema de cada agente (fuente de verdad)
 flujo_agente_N.json          Flujos de n8n importables (uno por agente; 5_2 = sub-agente)
-flujo_recordatorio_crm.json  Email diario con los seguimientos del CRM (opcional)
+flujo_recordatorio_crm.json  Email diario con cobros pendientes y seguimientos del CRM (opcional)
 scripts/n8n-setup.sh         Credenciales + importación + publicación de flujos
 scripts/sync-prompts.py      Copia cada prompt dentro de su flujo (lo ejecuta el setup)
 exportar_construccion.py     Exporta los entregables del Agente 5 a entregables/
