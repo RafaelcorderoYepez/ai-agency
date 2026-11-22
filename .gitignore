@@ -1,0 +1,54 @@
+# ── Secretos ─────────────────────────────────────────────
+# Cualquier .env en cualquier carpeta (incluye prompts/.env)
+.env
+.env.*
+*.env
+!.env.example
+!.env.*.example
+
+# Credenciales y claves sueltas
+*.pem
+*.key
+*credentials*.json
+service-account*.json
+
+# Exports de credenciales de n8n (contienen secretos)
+credentials/
+*credentials*.n8n.json
+
+# ── n8n local ────────────────────────────────────────────
+.n8n/
+n8n_data/
+
+# ── Supabase CLI local ───────────────────────────────────
+supabase/.branches/
+supabase/.temp/
+supabase/.env
+
+# ── Claude Code (config personal) ────────────────────────
+.claude/settings.local.json
+
+# ── Node / Python ────────────────────────────────────────
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ── Logs y temporales ────────────────────────────────────
+*.log
+logs/
+tmp/
+*.tmp
+
+# ── Sistema / editor ─────────────────────────────────────
+.DS_Store
+Thumbs.db
+Zone.Identifier
+*:Zone.Identifier
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# ── Entregables generados (se regeneran con exportar_construccion.py) ──
+entregables/

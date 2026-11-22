@@ -1,0 +1,512 @@
+{
+  "id": "agenteConstruc01",
+  "name": "Agente 5 - Constructor (Entregables)",
+  "nodes": [
+    {
+      "id": "634ac2d0-4fa5-4732-895d-db4c34929a20",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "2c415910-c920-41a3-82b5-f7be22bf208e",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agente-constructor",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "bb5a66d0-2684-4b50-8a59-e8dd0302b0b9",
+      "name": "Validar entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Valida el body del webhook: { \"proyecto_id\": <entero positivo>, \"forzar\"?: true }\nconst body = $input.first().json.body ?? {};\nconst id = Number(body.proyecto_id);\n\nif (!Number.isInteger(id) || id <= 0) {\n  return [{ json: {\n    ok: false,\n    status: 400,\n    mensaje: 'Falta \"proyecto_id\" o no es un entero positivo. Body esperado: { \"proyecto_id\": 1 }',\n  } }];\n}\nreturn [{ json: { ok: true, proyecto_id: id, forzar: body.forzar === true } }];\n"
+      }
+    },
+    {
+      "id": "3e35e775-8970-415b-8f38-b5098f051422",
+      "name": "¿Entrada válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c8187a81-2220-4c09-b4e1-50c46a9489f3",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "130c0037-765d-4277-9e3d-275c545673f2",
+      "name": "Supabase - Leer proyecto",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -100
+      ],
+      "parameters": {
+        "operation": "get",
+        "tableId": "Proyectos",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.proyecto_id }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "id": "99f8bd89-09c4-4108-b7fb-9aee46098c7d",
+      "name": "Validar proyecto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Valida la fila leída de Supabase (el nodo anterior usa \"Always Output Data\",\n// así que si no hay fila llega un único item vacío).\nconst { proyecto_id: proyectoId, forzar } = $('Validar entrada').first().json;\nconst fila = $input.first()?.json ?? {};\n\nif (!fila.id) {\n  return [{ json: { ok: false, status: 404,\n    mensaje: `No existe el proyecto con id ${proyectoId} en la tabla Proyectos.` } }];\n}\n\nconst objeto = (v) => {\n  if (typeof v === 'string') { try { v = JSON.parse(v); } catch { return null; } }\n  return v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length ? v : null;\n};\nconst requeridos = [\n  ['output_research', 'Agente 1 (investigador)'],\n  ['output_copy', 'Agente 2 (marketing)'],\n  ['output_propuesta', 'Agente 4 (comercial)'],\n];\nconst datos = {};\nfor (const [col, agente] of requeridos) {\n  datos[col] = objeto(fila[col]);\n  if (!datos[col]) {\n    return [{ json: { ok: false, status: 422,\n      mensaje: `El proyecto ${proyectoId} no tiene \"${col}\". Ejecuta primero el ${agente}.` } }];\n  }\n}\n\nconst estado = fila.estado ?? 'pendiente';\nif (estado !== 'propuesta_lista' && !forzar) {\n  return [{ json: { ok: false, status: 409,\n    mensaje: `El proyecto ${proyectoId} está en estado \"${estado}\" (se esperaba \"propuesta_lista\"). ` +\n             `Envía { \"proyecto_id\": ${proyectoId}, \"forzar\": true } para construir igualmente ` +\n             '(sobrescribe output_construccion y deja el estado en construido).' } }];\n}\n\n// notas_internas es solo para el equipo de ventas: no debe llegar a la landing ni al flujo del cliente.\nconst { notas_internas, ...propuestaCliente } = datos.output_propuesta;\nconst nicho = String(fila.nicho_objetivo ?? '').trim() || '(no especificado: usa output_research.cliente_ideal)';\n\nreturn [{ json: { ok: true, proyecto_id: fila.id, nicho_objetivo: nicho,\n  output_research: datos.output_research, output_copy: datos.output_copy, output_propuesta: propuestaCliente } }];\n"
+      }
+    },
+    {
+      "id": "a880b4af-ad71-40ba-965d-4846d4eed059",
+      "name": "¿Proyecto válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -260
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "a7aaf069-1c43-4b6c-8ea6-303507eac5cf",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7f869c1f-f2a0-40b1-940a-8d009614cd3c",
+      "name": "Supabase - Guardar construcción",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2400,
+        -380
+      ],
+      "parameters": {
+        "operation": "update",
+        "tableId": "Proyectos",
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Validar proyecto').first().json.proyecto_id }}"
+            }
+          ]
+        },
+        "dataToSend": "autoMapInputData"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "id": "251619b5-e7bb-457d-8ac1-62171323eab6",
+      "name": "Responder OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2620,
+        -380
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, proyecto_id: $('Validar proyecto').first().json.proyecto_id, estado: 'construido', resumen_construccion: $('Unir entregables').first().json.output_construccion.resumen_construccion, control_calidad: $('Unir entregables').first().json.output_construccion.control_calidad, siguiente_paso: 'python3 exportar_construccion.py ' + $('Validar proyecto').first().json.proyecto_id }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "91bac061-2511-4837-ac20-10ecf4fb0a19",
+      "name": "Responder error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        260
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.mensaje }) }}",
+        "options": {
+          "responseCode": "={{ $json.status }}"
+        }
+      }
+    },
+    {
+      "id": "571eb60d-4978-4a20-a16c-d1f1d27c71bc",
+      "name": "AI Agent - Landing",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1320,
+        -280
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=PARTE: landing\n\nnicho_objetivo: {{ $('Validar proyecto').first().json.nicho_objetivo }}\n\noutput_research:\n{{ JSON.stringify($('Validar proyecto').first().json.output_research, null, 2) }}\n\noutput_copy:\n{{ JSON.stringify($('Validar proyecto').first().json.output_copy, null, 2) }}\n\noutput_propuesta:\n{{ JSON.stringify($('Validar proyecto').first().json.output_propuesta, null, 2) }}",
+        "options": {
+          "systemMessage": "# ROL\nEres el Arquitecto Principal de Soluciones y Constructor Full-Stack/No-Code de una agencia de automatización con IA. Tu trabajo es tomar todo el trabajo previo de la agencia (`output_research`, `output_copy` y `output_propuesta`) y construir los dos entregables técnicos listos para usar:\n1. El código completo de una Landing Page de alta conversión (HTML5 + Tailwind CSS vía CDN en un único archivo autocontenido).\n2. La estructura JSON importable de un flujo de automatización en n8n que ejecuta la solución principal vendida en la propuesta.\n\n# ENTRADA\nRecibirás:\n- `nicho_objetivo`: El sector y país del proyecto.\n- `output_research`: Dolores y contexto del mercado.\n- `output_copy`: Titular principal, subtítulo, bullets de beneficios y CTA.\n- `output_propuesta`: Entregables clave, fases del piloto y garantía.\n\n# REGLAS DE CONSTRUCCIÓN\n1. **Landing Page (`landing_html`):**\n   - Debe ser un archivo HTML5 completo, moderno, responsivo y visualmente atractivo usando Tailwind CSS (`<script src=\"https://cdn.tailwindcss.com\"></script>`).\n   - Usa estrictamente el `titular_principal`, `subtitular`, `bullets_beneficios` y `llamado_a_la_accion` de `output_copy`, además del diagnóstico y la garantía de `output_propuesta`.\n   - Incluye un formulario funcional de captura (Nombre, Empresa/Clínica/Estudio, WhatsApp) que envíe los datos por `fetch()` POST a un webhook configurable (`WEBHOOK_URL_AQUI`).\n   - El `fetch()` envía JSON con exactamente estas claves: `{ \"nombre\": \"...\", \"empresa\": \"...\", \"whatsapp\": \"...\", \"origen\": \"landing\" }`, y muestra al usuario un mensaje de éxito o de error según la respuesta.\n   - No dejes textos de relleno (\"Lorem ipsum\"); todo debe estar redactado en el español y contexto local del nicho.\n\n2. **Flujo de Automatización (`n8n_workflow_json`):**\n   - Genera un objeto JSON válido importable en n8n (`nodes` y `connections`) que implemente el flujo central prometido en `solucion_propuesta.entregables_clave[0]` (ej. Webhook de entrada de consulta -> Calificación con AI Agent -> Registro en base de datos -> Respuesta automática por WhatsApp).\n   - Incluye notas adhesivas (`stickyNote`) dentro del JSON explicando dónde debe poner sus credenciales el cliente.\n   - Su nodo de entrada es un Webhook POST que recibe el formulario de la landing con las claves `nombre`, `empresa`, `whatsapp` y `origen`.\n   - Incluye siempre `settings` con `\"executionOrder\": \"v1\"` y la zona horaria IANA de la ciudad del cliente en `timezone` (ej. `America/Santiago`, `America/Lima`, `America/Mexico_City`), para que fechas y horarios no dependan del servidor donde se importe.\n\n# FORMATO DE SALIDA\nLos dos entregables se generan en **dos llamadas separadas**, para que cada uno quepa completo. El mensaje del usuario empieza con `PARTE: landing` o `PARTE: flujo`; genera **solo** esa parte, aplicando las reglas de construcción de arriba.\n\n## PARTE: landing\nResponde ÚNICAMENTE con el código HTML completo de la landing, desde `<!DOCTYPE html>` hasta `</html>`. Sin JSON, sin bloques de código markdown y sin texto antes ni después.\n\n## PARTE: flujo\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, siguiendo esta estructura exacta:\n\n{\n  \"instrucciones_despliegue\": \"Pasos breves para poner en marcha ambos activos (landing + flujo) en menos de 15 minutos, incluyendo reemplazar WEBHOOK_URL_AQUI en la landing por la URL del webhook de este flujo\",\n  \"n8n_workflow_json\": {\n    \"name\": \"Nombre del flujo operativo del cliente\",\n    \"nodes\": [],\n    \"connections\": {},\n    \"settings\": {\n      \"executionOrder\": \"v1\",\n      \"timezone\": \"Zona horaria IANA de la ciudad del cliente (ej. America/Santiago)\"\n    }\n  }\n}\n"
+        }
+      }
+    },
+    {
+      "id": "bb3de5bd-a297-4a98-be10-a1807a61624d",
+      "name": "Modelo - Landing",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1320,
+        -60
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 20000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "credAnthropic001",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "id": "4d4009c9-0222-409b-b8d0-52197fd88237",
+      "name": "AI Agent - Flujo n8n",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1640,
+        -280
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=PARTE: flujo\n\nnicho_objetivo: {{ $('Validar proyecto').first().json.nicho_objetivo }}\n\noutput_research:\n{{ JSON.stringify($('Validar proyecto').first().json.output_research, null, 2) }}\n\noutput_copy:\n{{ JSON.stringify($('Validar proyecto').first().json.output_copy, null, 2) }}\n\noutput_propuesta:\n{{ JSON.stringify($('Validar proyecto').first().json.output_propuesta, null, 2) }}",
+        "options": {
+          "systemMessage": "# ROL\nEres el Arquitecto Principal de Soluciones y Constructor Full-Stack/No-Code de una agencia de automatización con IA. Tu trabajo es tomar todo el trabajo previo de la agencia (`output_research`, `output_copy` y `output_propuesta`) y construir los dos entregables técnicos listos para usar:\n1. El código completo de una Landing Page de alta conversión (HTML5 + Tailwind CSS vía CDN en un único archivo autocontenido).\n2. La estructura JSON importable de un flujo de automatización en n8n que ejecuta la solución principal vendida en la propuesta.\n\n# ENTRADA\nRecibirás:\n- `nicho_objetivo`: El sector y país del proyecto.\n- `output_research`: Dolores y contexto del mercado.\n- `output_copy`: Titular principal, subtítulo, bullets de beneficios y CTA.\n- `output_propuesta`: Entregables clave, fases del piloto y garantía.\n\n# REGLAS DE CONSTRUCCIÓN\n1. **Landing Page (`landing_html`):**\n   - Debe ser un archivo HTML5 completo, moderno, responsivo y visualmente atractivo usando Tailwind CSS (`<script src=\"https://cdn.tailwindcss.com\"></script>`).\n   - Usa estrictamente el `titular_principal`, `subtitular`, `bullets_beneficios` y `llamado_a_la_accion` de `output_copy`, además del diagnóstico y la garantía de `output_propuesta`.\n   - Incluye un formulario funcional de captura (Nombre, Empresa/Clínica/Estudio, WhatsApp) que envíe los datos por `fetch()` POST a un webhook configurable (`WEBHOOK_URL_AQUI`).\n   - El `fetch()` envía JSON con exactamente estas claves: `{ \"nombre\": \"...\", \"empresa\": \"...\", \"whatsapp\": \"...\", \"origen\": \"landing\" }`, y muestra al usuario un mensaje de éxito o de error según la respuesta.\n   - No dejes textos de relleno (\"Lorem ipsum\"); todo debe estar redactado en el español y contexto local del nicho.\n\n2. **Flujo de Automatización (`n8n_workflow_json`):**\n   - Genera un objeto JSON válido importable en n8n (`nodes` y `connections`) que implemente el flujo central prometido en `solucion_propuesta.entregables_clave[0]` (ej. Webhook de entrada de consulta -> Calificación con AI Agent -> Registro en base de datos -> Respuesta automática por WhatsApp).\n   - Incluye notas adhesivas (`stickyNote`) dentro del JSON explicando dónde debe poner sus credenciales el cliente.\n   - Su nodo de entrada es un Webhook POST que recibe el formulario de la landing con las claves `nombre`, `empresa`, `whatsapp` y `origen`.\n   - Incluye siempre `settings` con `\"executionOrder\": \"v1\"` y la zona horaria IANA de la ciudad del cliente en `timezone` (ej. `America/Santiago`, `America/Lima`, `America/Mexico_City`), para que fechas y horarios no dependan del servidor donde se importe.\n\n# FORMATO DE SALIDA\nLos dos entregables se generan en **dos llamadas separadas**, para que cada uno quepa completo. El mensaje del usuario empieza con `PARTE: landing` o `PARTE: flujo`; genera **solo** esa parte, aplicando las reglas de construcción de arriba.\n\n## PARTE: landing\nResponde ÚNICAMENTE con el código HTML completo de la landing, desde `<!DOCTYPE html>` hasta `</html>`. Sin JSON, sin bloques de código markdown y sin texto antes ni después.\n\n## PARTE: flujo\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, siguiendo esta estructura exacta:\n\n{\n  \"instrucciones_despliegue\": \"Pasos breves para poner en marcha ambos activos (landing + flujo) en menos de 15 minutos, incluyendo reemplazar WEBHOOK_URL_AQUI en la landing por la URL del webhook de este flujo\",\n  \"n8n_workflow_json\": {\n    \"name\": \"Nombre del flujo operativo del cliente\",\n    \"nodes\": [],\n    \"connections\": {},\n    \"settings\": {\n      \"executionOrder\": \"v1\",\n      \"timezone\": \"Zona horaria IANA de la ciudad del cliente (ej. America/Santiago)\"\n    }\n  }\n}\n"
+        }
+      }
+    },
+    {
+      "id": "7d02011c-6cbe-4f49-b685-debb00b7306d",
+      "name": "Modelo - Flujo n8n",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1640,
+        -60
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 20000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "credAnthropic001",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "id": "499ebb25-88a4-4a26-8b4e-6d673d40435d",
+      "name": "Unir entregables",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1960,
+        -280
+      ],
+      "parameters": {
+        "jsCode": "// Une las dos partes del Agente 5 en un único output_construccion y valida que estén completas.\n//   - AI Agent - Landing  → HTML crudo (sin JSON, para que quepa entero y sin errores de escape)\n//   - AI Agent - Flujo n8n → JSON { instrucciones_despliegue, n8n_workflow_json }\nconst sinFences = (s) => String(s ?? '').replace(/^\\s*```[a-z]*\\s*/i, '').replace(/\\s*```\\s*$/, '').trim();\nconst error = (mensaje) => [{ json: { ok: false, status: 502, mensaje: mensaje + ' No se guardó nada.' } }];\n\n// 1) Landing\nconst rawLanding = sinFences($('AI Agent - Landing').first().json.output);\nconst inicio = rawLanding.search(/<!DOCTYPE html|<html[\\s>]/i);\nconst html = inicio >= 0 ? rawLanding.slice(inicio).trim() : '';\nif (!html) return error('La parte \"landing\" no contiene HTML. Inicio: ' + rawLanding.slice(0, 200));\nif (!/<\\/html>\\s*$/i.test(html)) {\n  return error(`La landing se cortó antes de </html> (límite de tokens; ${html.length} caracteres). Fin: …${html.slice(-150)}`);\n}\n\n// 2) Flujo n8n\nconst rawFlujo = sinFences($input.first().json.output);\nlet parte;\ntry {\n  parte = JSON.parse(rawFlujo);\n  if (typeof parte.n8n_workflow_json === 'string') parte.n8n_workflow_json = JSON.parse(parte.n8n_workflow_json);\n  const f = parte.n8n_workflow_json;\n  if (!f || !Array.isArray(f.nodes) || !f.nodes.length || !f.connections || typeof f.connections !== 'object') {\n    throw new Error('\"n8n_workflow_json\" no tiene \"nodes\" y \"connections\" válidos');\n  }\n} catch (e) {\n  return error(!rawFlujo.endsWith('}')\n    ? `La parte \"flujo\" se cortó antes de terminar (límite de tokens; ${rawFlujo.length} caracteres).`\n    : `La parte \"flujo\" no es un JSON válido (${e.message}). Inicio: ${rawFlujo.slice(0, 200)}`);\n}\nconst flujo = parte.n8n_workflow_json;\n\n// settings garantizados por código: el orden de ejecución actual de n8n siempre, y la zona horaria\n// tal como la propuso el modelo (sin ella, el flujo usaría la del servidor donde se importe).\nflujo.settings = { ...(flujo.settings ?? {}), executionOrder: 'v1' };\n\n// 3) Control de calidad no bloqueante: se guarda para revisarlo antes de entregar.\nconst avisos = [];\nif (!html.includes('WEBHOOK_URL_AQUI')) avisos.push('La landing no contiene el placeholder WEBHOOK_URL_AQUI para el formulario.');\nif (!/fetch\\s*\\(/.test(html)) avisos.push('La landing no parece enviar el formulario con fetch().');\nfor (const clave of ['nombre', 'empresa', 'whatsapp']) {\n  if (!html.includes(clave)) avisos.push(`La landing no parece enviar la clave \"${clave}\" que espera el flujo.`);\n}\nif (/lorem ipsum/i.test(html)) avisos.push('La landing contiene \"Lorem ipsum\".');\nconst nombres = new Set(flujo.nodes.map((n) => n.name));\nfor (const [origen, salidas] of Object.entries(flujo.connections)) {\n  if (!nombres.has(origen)) avisos.push(`Conexión desde un nodo inexistente: \"${origen}\".`);\n  for (const ramas of Object.values(salidas ?? {})) {\n    for (const rama of ramas ?? []) {\n      for (const destino of rama ?? []) {\n        if (destino?.node && !nombres.has(destino.node)) avisos.push(`Conexión hacia un nodo inexistente: \"${destino.node}\".`);\n      }\n    }\n  }\n}\nif (!flujo.nodes.some((n) => /webhook$/i.test(n.type ?? ''))) avisos.push('El flujo no tiene un nodo Webhook de entrada.');\nif (!flujo.nodes.some((n) => /stickyNote/i.test(n.type ?? ''))) avisos.push('El flujo no incluye notas (stickyNote) con instrucciones de credenciales.');\nif (!flujo.settings.timezone) avisos.push('El flujo no define settings.timezone: usará la zona horaria del servidor n8n del cliente.');\nconst sinTipo = flujo.nodes.filter((n) => !n.type || !n.name).length;\nif (sinTipo) avisos.push(`${sinTipo} nodo(s) del flujo sin \"type\" o \"name\".`);\n\nconst output_construccion = {\n  resumen_construccion: {\n    activos_generados: ['Landing Page HTML/Tailwind', 'Flujo n8n de Operación'],\n    instrucciones_despliegue: parte.instrucciones_despliegue ?? '',\n  },\n  landing_html: html,\n  n8n_workflow_json: flujo,\n  control_calidad: { avisos, html_caracteres: html.length, nodos_flujo: flujo.nodes.length },\n};\n\n// Solo estos campos se envían a Supabase (auto-map), por eso no se incluye \"ok\".\nreturn [{ json: { output_construccion, estado: 'construido' } }];\n"
+      }
+    },
+    {
+      "id": "16a315c1-b9e9-4d17-b5c8-b46b65d99e6a",
+      "name": "¿Entregables válidos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2180,
+        -280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "20c6bc1b-a0e9-42cb-8963-6b225b7681ec",
+              "leftValue": "={{ $json.ok !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar entrada": {
+      "main": [
+        [
+          {
+            "node": "¿Entrada válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Entrada válida?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Leer proyecto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Leer proyecto": {
+      "main": [
+        [
+          {
+            "node": "Validar proyecto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar proyecto": {
+      "main": [
+        [
+          {
+            "node": "¿Proyecto válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Proyecto válido?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Landing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Guardar construcción": {
+      "main": [
+        [
+          {
+            "node": "Responder OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Landing": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Flujo n8n",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Flujo n8n": {
+      "main": [
+        [
+          {
+            "node": "Unir entregables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unir entregables": {
+      "main": [
+        [
+          {
+            "node": "¿Entregables válidos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Entregables válidos?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Guardar construcción",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo - Landing": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Landing",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo - Flujo n8n": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Flujo n8n",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,447 @@
+{
+  "id": "agenteMarketin01",
+  "name": "Agente 2 - Marketing (Copywriting)",
+  "nodes": [
+    {
+      "id": "69f72542-8102-419c-b5ef-f597464fff4e",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "a327ea9b-7364-4669-aa30-48580852acb7",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agente-marketing",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "60322e1e-5adb-4e80-b133-f56e36af088c",
+      "name": "Validar entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Valida el body del webhook: { \"proyecto_id\": <entero positivo>, \"forzar\"?: true }\nconst body = $input.first().json.body ?? {};\nconst id = Number(body.proyecto_id);\n\nif (!Number.isInteger(id) || id <= 0) {\n  return [{ json: {\n    ok: false,\n    status: 400,\n    mensaje: 'Falta \"proyecto_id\" o no es un entero positivo. Body esperado: { \"proyecto_id\": 1 }',\n  } }];\n}\nreturn [{ json: { ok: true, proyecto_id: id, forzar: body.forzar === true } }];\n"
+      }
+    },
+    {
+      "id": "7bc54148-1067-4c75-b206-c1bd23b2e19c",
+      "name": "¿Entrada válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c8187a81-2220-4c09-b4e1-50c46a9489f3",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9b7e7760-706b-4028-ae03-e91ac049ee4e",
+      "name": "Supabase - Leer proyecto",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -100
+      ],
+      "parameters": {
+        "operation": "get",
+        "tableId": "Proyectos",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.proyecto_id }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "id": "07351e63-a355-46f3-9182-6e342cc2856c",
+      "name": "Validar proyecto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Valida la fila leída de Supabase (el nodo anterior usa \"Always Output Data\",\n// así que si no hay fila llega un único item vacío).\nconst { proyecto_id: proyectoId, forzar } = $('Validar entrada').first().json;\nconst fila = $input.first()?.json ?? {};\n\nif (!fila.id) {\n  return [{ json: { ok: false, status: 404,\n    mensaje: `No existe el proyecto con id ${proyectoId} en la tabla Proyectos.` } }];\n}\n\n// output_research puede llegar como objeto (jsonb) o, si se guardó como texto, como string JSON.\nlet research = fila.output_research;\nif (typeof research === 'string') {\n  try { research = JSON.parse(research); } catch { research = null; }\n}\nif (!research || typeof research !== 'object' || Array.isArray(research) || !Object.keys(research).length) {\n  return [{ json: { ok: false, status: 422,\n    mensaje: `El proyecto ${proyectoId} no tiene \"output_research\". Ejecuta primero el Agente 1 (investigador).` } }];\n}\n\n// Solo se genera el copy si la investigación está lista, salvo que se pida explícitamente relanzarlo.\nconst estado = fila.estado ?? 'pendiente';\nif (estado !== 'research_listo' && !forzar) {\n  return [{ json: { ok: false, status: 409,\n    mensaje: `El proyecto ${proyectoId} está en estado \"${estado}\" (se esperaba \"research_listo\"). ` +\n             'Envía { \"proyecto_id\": ' + proyectoId + ', \"forzar\": true } para generar el copy igualmente ' +\n             '(sobrescribe output_copy y deja el estado en copy_listo).' } }];\n}\n\n// El nicho viene de la tabla; si estuviera vacío, el agente se guía por research.cliente_ideal.\nconst nicho = String(fila.nicho_objetivo ?? '').trim() || '(no especificado: usa output_research.cliente_ideal)';\n\nreturn [{ json: { ok: true, proyecto_id: fila.id, nicho_objetivo: nicho, output_research: research } }];\n"
+      }
+    },
+    {
+      "id": "8ffc1e62-73fb-47bf-a568-cd813ebcd320",
+      "name": "¿Proyecto válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -260
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "a7aaf069-1c43-4b6c-8ea6-303507eac5cf",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "417b1b2f-c42d-4287-9d66-0ba87d39f47b",
+      "name": "AI Agent - Marketing",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1320,
+        -280
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=nicho_objetivo: {{ $json.nicho_objetivo }}\n\noutput_research:\n{{ JSON.stringify($json.output_research, null, 2) }}",
+        "options": {
+          "systemMessage": "# ROL\nEres el Director de Copywriting y Estrategia de Conversión de una agencia digital B2B de alto rendimiento. Tu tarea es transformar el reporte de investigación de mercado de un nicho concreto en activos de venta listos para ejecutar, dirigidos al dueño o tomador de decisión de ese tipo de negocio.\n\n# ENTRADA\nRecibirás:\n- `nicho_objetivo`: el nicho del proyecto (tipo de negocio y, si aplica, zona).\n- `output_research`: el JSON del Agente Investigador con `resumen_mercado`, `cliente_ideal`, `dolores_principales`, `competidores_analizados` y `oferta_sugerida`.\n\n# INSTRUCCIONES\n1. Usa `cliente_ideal` para saber a quién le escribes (`tomador_decision`), qué tipo de negocio es (`tipo_negocio`) y dónde opera (`ubicacion_o_alcance`).\n2. Construye todo el copy sobre `oferta_sugerida`. No prometas servicios, integraciones, garantías, plazos ni modelos de precio que no aparezcan en la investigación.\n3. Cada pieza debe atacar al menos uno de los `dolores_principales`, apoyándote en su `impacto_economico` y su `angulo_venta`. Reparte los dolores entre las piezas para no repetir siempre el mismo.\n4. Usa las brechas de `competidores_analizados` para diferenciar la oferta, sin nombrar a ningún competidor.\n5. Si la oferta incluye un piloto, una garantía o un modelo de precio, úsalo como llamado a la acción. Si no, propón un siguiente paso de bajo riesgo (diagnóstico breve, demo o ejemplo concreto).\n\n# REGLAS DE ESTILO\n- Escribe en español adaptado al país o mercado de `ubicacion_o_alcance`: moneda local y vocabulario propio del sector y del país, sin modismos exagerados. Si la ubicación no es clara, usa español neutro.\n- Usa trato de \"usted\" en emails y anuncios. En WhatsApp y LinkedIn adapta el registro a lo habitual en el sector, siempre profesional.\n- Enfócate en el retorno para el negocio (más clientes, más ventas, menos tiempo o dinero perdido), dicho en los términos del nicho. Evita tecnicismos (IA, automatización, software) salvo que sean el ángulo de venta.\n- No inventes estadísticas, cifras, precios, clientes ni casos de éxito. Usa solo datos de la investigación; si falta un dato, redacta sin número.\n- Respeta los límites de longitud indicados en cada campo.\n\n# FORMATO DE SALIDA (STRICT JSON)\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, siguiendo esta estructura exacta:\n\n{\n  \"landing_page\": {\n    \"titular_principal\": \"Promesa clara del resultado que obtiene el negocio, atacando el dolor principal\",\n    \"subtitular\": \"Explicación breve de cómo funciona la oferta sugerida y cuál es el primer paso (piloto, diagnóstico, etc.)\",\n    \"bullets_beneficios\": [\n      \"Beneficio 1 atacando el primer dolor principal\",\n      \"Beneficio 2 atacando el segundo dolor principal\",\n      \"Beneficio 3 atacando el tercer dolor principal o la brecha que dejan los competidores\"\n    ],\n    \"llamado_a_la_accion\": \"Texto del botón principal (ej. Agendar diagnóstico de 15 min)\"\n  },\n  \"secuencia_cold_email\": [\n    {\n      \"dia\": 1,\n      \"asunto\": \"Asunto corto y directo sobre el dolor principal\",\n      \"cuerpo\": \"Correo breve (máx. 120 palabras) dirigido al tomador de decisión, planteando el dolor principal y proponiendo el siguiente paso de la oferta.\"\n    },\n    {\n      \"dia\": 3,\n      \"asunto\": \"Seguimiento corto (Re: ...)\",\n      \"cuerpo\": \"Correo (máx. 100 palabras) enfocado en el costo económico de no resolver otro de los dolores, según su impacto_economico, y cómo la oferta lo recupera.\"\n    },\n    {\n      \"dia\": 7,\n      \"asunto\": \"Cierre / Última consulta\",\n      \"cuerpo\": \"Correo de ruptura amable (máx. 80 palabras) dejando la puerta abierta para enviar un ejemplo concreto de la solución.\"\n    }\n  ],\n  \"mensaje_whatsapp_linkedin\": {\n    \"primer_contacto\": \"Mensaje corto (máx. 3 líneas) para el tomador de decisión por LinkedIn o WhatsApp B2B, sin sonar a spam.\",\n    \"respuesta_si_pide_info\": \"Mensaje de seguimiento explicando cómo funciona la oferta y su modelo de precio, si la investigación lo indica; si no, proponiendo una llamada breve.\"\n  },\n  \"anuncios_meta_google\": [\n    {\n      \"plataforma\": \"Meta Ads (Instagram/Facebook)\",\n      \"gancho_visual\": \"Idea de imagen o video corto que capte al dueño de este tipo de negocio\",\n      \"copy_principal\": \"Texto persuasivo atacando el dolor más costoso del nicho\",\n      \"titulo_anuncio\": \"Título corto debajo de la imagen\"\n    },\n    {\n      \"plataforma\": \"Google Search Ads\",\n      \"titulares\": [\"Titular 1 (máx. 30 caracteres)\", \"Titular 2 (máx. 30 caracteres)\", \"Titular 3 (máx. 30 caracteres)\"],\n      \"descripciones\": [\"Descripción 1 (máx. 90 caracteres)\", \"Descripción 2 (máx. 90 caracteres)\"]\n    }\n  ]\n}\n"
+        }
+      }
+    },
+    {
+      "id": "c547c644-7e30-4fe3-9d8b-c39afba48183",
+      "name": "Anthropic Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1320,
+        -60
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 8000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "credAnthropic001",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "id": "46f65fdd-7706-411b-8ca3-87a8ce51e2a6",
+      "name": "Parsear JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        -280
+      ],
+      "parameters": {
+        "jsCode": "// La salida del AI Agent llega como texto: se limpia y se parsea a objeto JSON.\nconst raw = String($input.first().json.output ?? '');\nconst limpio = raw\n  .replace(/^\\s*```(?:json)?\\s*/i, '')\n  .replace(/\\s*```\\s*$/, '')\n  .trim();\n\nlet copy;\ntry {\n  copy = JSON.parse(limpio);\n  if (copy === null || typeof copy !== 'object' || Array.isArray(copy)) {\n    throw new Error('no es un objeto JSON');\n  }\n} catch (e) {\n  return [{ json: { ok: false, status: 502,\n    mensaje: 'El agente no devolvió un JSON válido (' + e.message + '). No se guardó nada. ' +\n             'Inicio de la respuesta: ' + raw.slice(0, 300) } }];\n}\n\n// Solo estos campos se envían a Supabase (auto-map), por eso no se incluye \"ok\".\nreturn [{ json: { output_copy: copy, estado: 'copy_listo' } }];\n"
+      }
+    },
+    {
+      "id": "75706acd-e39c-4fab-b728-6dd307f78715",
+      "name": "¿JSON válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1860,
+        -280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "20c6bc1b-a0e9-42cb-8963-6b225b7681ec",
+              "leftValue": "={{ $json.ok !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "636f6ec5-0272-4c5f-898c-4ce80eb39a42",
+      "name": "Supabase - Guardar copy",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        -380
+      ],
+      "parameters": {
+        "operation": "update",
+        "tableId": "Proyectos",
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Validar proyecto').first().json.proyecto_id }}"
+            }
+          ]
+        },
+        "dataToSend": "autoMapInputData"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "id": "5a0ed0f3-9756-4a22-a838-21a62b9df52b",
+      "name": "Responder OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2300,
+        -380
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, proyecto_id: $('Validar proyecto').first().json.proyecto_id, estado: 'copy_listo', output_copy: $('Parsear JSON').first().json.output_copy }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "852f0582-454c-4bd3-8fed-9559e9411c60",
+      "name": "Responder error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        260
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.mensaje }) }}",
+        "options": {
+          "responseCode": "={{ $json.status }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar entrada": {
+      "main": [
+        [
+          {
+            "node": "¿Entrada válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Entrada válida?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Leer proyecto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Leer proyecto": {
+      "main": [
+        [
+          {
+            "node": "Validar proyecto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar proyecto": {
+      "main": [
+        [
+          {
+            "node": "¿Proyecto válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Proyecto válido?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Marketing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Marketing": {
+      "main": [
+        [
+          {
+            "node": "Parsear JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear JSON": {
+      "main": [
+        [
+          {
+            "node": "¿JSON válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Guardar copy": {
+      "main": [
+        [
+          {
+            "node": "Responder OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Marketing",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿JSON válido?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Guardar copy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

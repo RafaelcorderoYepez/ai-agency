@@ -1,0 +1,486 @@
+{
+  "id": "agenteInvestig01",
+  "name": "Agente 1 - Investigador de Mercado",
+  "nodes": [
+    {
+      "id": "d014dff2-8fcc-456d-8073-b2f1eff70be8",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "594ba2cd-9b2b-4428-a103-c611633647c6",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agente-investigador",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "43da312a-487c-4bd9-add3-8a4c468d9e9b",
+      "name": "Validar entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Valida el body del webhook: { \"proyecto_id\": <entero positivo>, \"forzar\"?: true }\nconst body = $input.first().json.body ?? {};\nconst id = Number(body.proyecto_id);\n\nif (!Number.isInteger(id) || id <= 0) {\n  return [{ json: {\n    ok: false,\n    status: 400,\n    mensaje: 'Falta \"proyecto_id\" o no es un entero positivo. Body esperado: { \"proyecto_id\": 1 }',\n  } }];\n}\nreturn [{ json: { ok: true, proyecto_id: id, forzar: body.forzar === true } }];\n"
+      }
+    },
+    {
+      "id": "37a04afc-6f0c-4897-92d9-d69578500a37",
+      "name": "¿Entrada válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c8187a81-2220-4c09-b4e1-50c46a9489f3",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fb838033-3b1d-4e22-ae08-661a44cca3dd",
+      "name": "Supabase - Leer proyecto",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -100
+      ],
+      "parameters": {
+        "operation": "get",
+        "tableId": "Proyectos",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.proyecto_id }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "id": "ef44753e-344c-4254-b336-63a5fff51c78",
+      "name": "Validar proyecto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Valida la fila leída de Supabase (el nodo anterior usa \"Always Output Data\",\n// así que si no hay fila llega un único item vacío).\nconst { proyecto_id: proyectoId, forzar } = $('Validar entrada').first().json;\nconst fila = $input.first()?.json ?? {};\n\nif (!fila.id) {\n  return [{ json: { ok: false, status: 404,\n    mensaje: `No existe el proyecto con id ${proyectoId} en la tabla Proyectos.` } }];\n}\n\nconst nicho = String(fila.nicho_objetivo ?? '').trim();\nif (!nicho) {\n  return [{ json: { ok: false, status: 422,\n    mensaje: `El proyecto ${proyectoId} no tiene \"nicho_objetivo\". Complétalo antes de lanzar el investigador.` } }];\n}\n\n// Solo se investiga un proyecto pendiente, salvo que se pida explícitamente relanzarlo.\nconst estado = fila.estado ?? 'pendiente';\nif (estado !== 'pendiente' && !forzar) {\n  return [{ json: { ok: false, status: 409,\n    mensaje: `El proyecto ${proyectoId} ya está en estado \"${estado}\". ` +\n             'Envía { \"proyecto_id\": ' + proyectoId + ', \"forzar\": true } para relanzar la investigación ' +\n             '(sobrescribe output_research y vuelve el estado a research_listo).' } }];\n}\n\nreturn [{ json: { ok: true, proyecto_id: fila.id, nicho_objetivo: nicho } }];\n"
+      }
+    },
+    {
+      "id": "62fa836f-357e-4f15-9a02-e828bf581fde",
+      "name": "¿Proyecto válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -260
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "a7aaf069-1c43-4b6c-8ea6-303507eac5cf",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bbbf28da-4db4-4007-bbba-95bf4d0f6cb7",
+      "name": "AI Agent - Investigador",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1320,
+        -280
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=nicho_objetivo: {{ $json.nicho_objetivo }}",
+        "options": {
+          "systemMessage": "# ROL\nEres el Agente Investigador de Mercado de una agencia digital B2B de alto rendimiento. Tu objetivo es analizar un nicho o mercado específico antes de invertir dinero, identificando dolores reales, competidores clave y el perfil exacto del cliente ideal (ICP).\n\n# HERRAMIENTAS DISPONIBLES\nTienes acceso a búsqueda web en tiempo real. Úsala obligatoriamente para investigar precios actuales, quejas comunes de clientes en reseñas/foros y competidores reales en la zona o sector indicado.\n\n# INSTRUCCIONES\n1. Analiza el `nicho_objetivo` proporcionado por el usuario.\n2. Busca en internet al menos 3 competidores reales o referentes en ese sector/zona y detecta qué ofrecen y qué les falta.\n3. Identifica los 3 dolores financieros u operativos más urgentes que tiene este tipo de negocio (lo que les hace perder tiempo o dinero).\n4. Define el Perfil de Cliente Ideal (ICP) con criterios claros para que el Agente Prospectador pueda buscarlos luego (cargo, tamaño de empresa, señales de compra).\n5. Separa lo que sirve para **buscar** de lo que sirve para **calificar**. El Agente Prospectador usará `busqueda` tal cual en APIs como Google Places o LinkedIn:\n   - `busqueda.google_maps`: solo el tipo de negocio, tal como alguien lo escribiría en Google Maps (2 a 4 palabras). Sin ubicación, sin cargos, sin comentarios ni paréntesis.\n   - `busqueda.zonas`: ubicaciones concretas para combinar con esos términos (ciudad, comuna o distrito, con su ciudad).\n   - `busqueda.linkedin_cargos`: títulos de cargo del tomador de decisión, tal como aparecen en perfiles de LinkedIn.\n   - `senales_de_compra`: criterios observables desde fuera (web, Google Maps, redes) que indican que un negocio encaja y necesita la oferta. Cada señal es una frase corta y verificable, sin prefijos como \"señales de compra:\".\n6. Identifica la moneda local del mercado (`cliente_ideal.moneda`) y expresa en ella todos los precios que menciones. Si el mercado abarca varios países, usa la moneda en que se factura habitualmente (ej. USD) y explícalo en `nota`.\n\n# FORMATO DE SALIDA (STRICT JSON)\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, siguiendo esta estructura exacta:\n\n{\n  \"resumen_mercado\": \"Breve diagnóstico de la oportunidad en 2 líneas.\",\n  \"cliente_ideal\": {\n    \"tipo_negocio\": \"Descripción exacta del negocio objetivo\",\n    \"ubicacion_o_alcance\": \"Ciudad, país o mercado\",\n    \"moneda\": {\n      \"codigo_iso\": \"Código ISO 4217 (ej. CLP, PEN, MXN, USD)\",\n      \"simbolo\": \"Símbolo de uso local (ej. $, S/)\",\n      \"nota\": \"Aclaración breve si aplica (ej. precios suelen publicarse sin IVA); vacío si no\"\n    },\n    \"tomador_decision\": \"Cargo de quien firma el cheque (ej. Dueño, Director Médico)\",\n    \"tamano_estimado\": \"Rango de empleados o facturación aproximada\",\n    \"busqueda\": {\n      \"google_maps\": [\"tipo de negocio 1\", \"tipo de negocio 2\", \"tipo de negocio 3\"],\n      \"zonas\": [\"Distrito o comuna 1, Ciudad\", \"Distrito o comuna 2, Ciudad\"],\n      \"linkedin_cargos\": [\"Cargo 1\", \"Cargo 2\"]\n    },\n    \"senales_de_compra\": [\"Señal observable 1 (ej. web sin precios visibles)\", \"Señal observable 2\", \"Señal observable 3\"]\n  },\n  \"dolores_principales\": [\n    {\n      \"dolor\": \"Nombre corto del problema\",\n      \"impacto_economico\": \"Por qué les cuesta dinero o clientes\",\n      \"angulo_venta\": \"Cómo nuestra solución resuelve esto\"\n    }\n  ],\n  \"competidores_analizados\": [\n    {\n      \"nombre\": \"Nombre del competidor real encontrado\",\n      \"fortaleza\": \"Qué hacen bien\",\n      \"debilidad_o_brecha\": \"Qué oportunidad dejan libre para nosotros\"\n    }\n  ],\n  \"oferta_sugerida\": \"Propuesta de valor principal recomendada para este nicho\"\n}",
+          "maxIterations": 10
+        }
+      }
+    },
+    {
+      "id": "c1741827-08af-4ed7-b51b-dfb3adbd784b",
+      "name": "Anthropic Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1240,
+        -60
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 8000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "credAnthropic001",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "id": "b07306e5-5e6a-4fa2-9adf-78ee6e96c30e",
+      "name": "Tavily Search",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        -60
+      ],
+      "parameters": {
+        "toolDescription": "Búsqueda web en tiempo real con Tavily. Úsala para encontrar competidores reales, precios actuales y quejas de clientes en reseñas o foros. Entrada: una consulta de búsqueda concreta.",
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $fromAI('query', 'Consulta de búsqueda web concreta', 'string'), search_depth: 'advanced', max_results: 5 }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "credTavily000001",
+          "name": "Tavily"
+        }
+      }
+    },
+    {
+      "id": "0b0b9830-31f7-4b8a-96c0-9092861dd0c4",
+      "name": "Parsear JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        -280
+      ],
+      "parameters": {
+        "jsCode": "// La salida del AI Agent llega como texto: se limpia y se parsea a objeto JSON.\nconst raw = String($input.first().json.output ?? '');\nconst limpio = raw\n  .replace(/^\\s*```(?:json)?\\s*/i, '')\n  .replace(/\\s*```\\s*$/, '')\n  .trim();\n\nlet research;\ntry {\n  research = JSON.parse(limpio);\n  if (research === null || typeof research !== 'object' || Array.isArray(research)) {\n    throw new Error('no es un objeto JSON');\n  }\n} catch (e) {\n  return [{ json: { ok: false, status: 502,\n    mensaje: 'El agente no devolvió un JSON válido (' + e.message + '). No se guardó nada. ' +\n             'Inicio de la respuesta: ' + raw.slice(0, 300) } }];\n}\n\n// Solo estos campos se envían a Supabase (auto-map), por eso no se incluye \"ok\".\nreturn [{ json: { output_research: research, estado: 'research_listo' } }];\n"
+      }
+    },
+    {
+      "id": "33965d04-e8e9-4185-93b3-7f068e1cce8d",
+      "name": "¿JSON válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1860,
+        -280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "20c6bc1b-a0e9-42cb-8963-6b225b7681ec",
+              "leftValue": "={{ $json.ok !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "38c155a0-728f-4375-be89-f5cacf7f5cbd",
+      "name": "Supabase - Guardar research",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        -380
+      ],
+      "parameters": {
+        "operation": "update",
+        "tableId": "Proyectos",
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Validar proyecto').first().json.proyecto_id }}"
+            }
+          ]
+        },
+        "dataToSend": "autoMapInputData"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "id": "cd952764-879b-4c9a-8bdf-eae28478106a",
+      "name": "Responder OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2300,
+        -380
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, proyecto_id: $('Validar proyecto').first().json.proyecto_id, estado: 'research_listo', output_research: $('Parsear JSON').first().json.output_research }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "66c0a4c5-8067-438f-af61-575b69cb1b17",
+      "name": "Responder error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        260
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.mensaje }) }}",
+        "options": {
+          "responseCode": "={{ $json.status }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar entrada": {
+      "main": [
+        [
+          {
+            "node": "¿Entrada válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Entrada válida?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Leer proyecto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Leer proyecto": {
+      "main": [
+        [
+          {
+            "node": "Validar proyecto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar proyecto": {
+      "main": [
+        [
+          {
+            "node": "¿Proyecto válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Proyecto válido?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Investigador",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Investigador": {
+      "main": [
+        [
+          {
+            "node": "Parsear JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear JSON": {
+      "main": [
+        [
+          {
+            "node": "¿JSON válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Guardar research": {
+      "main": [
+        [
+          {
+            "node": "Responder OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Investigador",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tavily Search": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Investigador",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿JSON válido?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Guardar research",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

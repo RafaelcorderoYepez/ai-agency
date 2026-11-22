@@ -1,0 +1,69 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project status
+
+Early-stage project. There is no application code, build system, or test suite yet, and it is not a git repository. The repo currently holds only agent system prompts in `prompts/` plus a root `.env` (template: `.env.example`) holding `TAVILY_API_KEY` (Tavily web search, so the agents can do real-time research) and the Supabase credentials for the `Proyectos` table. Don't read, print, or commit secret values. `flujo_agente_N.json` are importable n8n workflows, one per agent (agent 1: Webhook `{ "proyecto_id" }` → Supabase read of `nicho_objetivo` → AI Agent with Claude + Tavily → Supabase update of `Proyectos`); each workflow's system message is a copy of its `prompts/NN_*.md`: edit the `.md`, then run `python3 scripts/sync-prompts.py` (the setup script runs it automatically). Workflows share one pattern: validate input → read row → validate row/`estado` → AI Agent → parse JSON → update row → respond.
+
+## Commands
+
+n8n runs locally in Docker (`docker-compose.yml`, n8n 2.x, UI at http://localhost:5678, data in the `n8n_data` volume, `.env` loaded via `env_file`).
+
+```bash
+docker compose up -d --force-recreate   # start; --force-recreate is required after editing .env
+./scripts/n8n-setup.sh                  # (re)create credentials from .env + import workflows (idempotent)
+curl -X POST http://localhost:5678/webhook/agente-investigador \
+  -H 'Content-Type: application/json' -d '{"proyecto_id": 1}'   # agent 1; add "forzar": true to re-run
+curl -X POST http://localhost:5678/webhook/agente-marketing \
+  -H 'Content-Type: application/json' -d '{"proyecto_id": 1}'   # agent 2 (needs estado research_listo)
+curl -X POST http://localhost:5678/webhook/agente-comercial \
+  -H 'Content-Type: application/json' -d '{"proyecto_id": 1}'   # agent 4 (needs copy_listo or leads_listos)
+curl -X POST http://localhost:5678/webhook/agente-constructor \
+  -H 'Content-Type: application/json' -d '{"proyecto_id": 1}'   # agent 5 (needs propuesta_lista; ~3 min)
+python3 exportar_construccion.py 1                               # write agent 5 deliverables to entregables/proyecto_1/
+```
+
+The webhook responds 400/404/409/422/502 with `{ok:false,error}` on validation failures and 200 with the agent's output column (`output_research`, `output_copy`, …) on success. Credential IDs are fixed (`credAnthropic001`, `credTavily000001`, `credSupabase0001`) and referenced by the workflow JSON; `n8n-setup.sh` builds them inside the container from env vars so secrets never touch repo files. After editing a workflow JSON, re-run the setup script: importing deactivates a workflow, so the script re-publishes each one (`n8n publish:workflow --id=<id>`, n8n 2.x wording for activate). To add a workflow, append it to `FLUJOS` in the script; each `flujo_agente_N.json` has a fixed top-level `id`. Never change `N8N_ENCRYPTION_KEY` once credentials exist.
+
+## Dashboard (`dashboard/`)
+
+Next.js 16 (App Router, Turbopack, `cacheComponents: true`), TypeScript, Tailwind v4, lucide-react. Read `dashboard/AGENTS.md`: this Next version has breaking changes vs. older training data; check `dashboard/node_modules/next/dist/docs/` before using an API.
+
+```bash
+cd dashboard && npm run dev      # http://localhost:3100 (bound to 127.0.0.1; port 3000 is taken by another app on this machine)
+npx next typegen && npx tsc --noEmit && npm run lint   # RouteContext types are generated, so typegen first
+```
+
+- **No secrets in the browser.** Contrary to the original spec (`NEXT_PUBLIC_SUPABASE_ANON_KEY`), all Supabase and n8n access goes through Route Handlers in `src/app/api/*` using server-only env vars from `dashboard/.env.local` (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, optional `N8N_WEBHOOK_AGENTE_1..5`, defaulting to the local webhooks). `src/lib/servidor/*` imports `server-only`. This avoids opening `Proyectos` to the anon role via RLS and avoids CORS to n8n.
+- `POST /api/agentes/:n` proxies to the agent's webhook with `node:http` (not `fetch`: undici's 300 s header timeout would kill agent 5); sends `forzar: true` on re-runs and `fuente: "places"` for agent 3.
+- The landing preview is served by `GET /api/proyectos/:id/landing` with a `Content-Security-Policy: sandbox` header and shown via `<iframe src>`. Do not switch back to `srcdoc`: Tailwind's CDN renders a blank page inside srcdoc iframes.
+- `src/lib/agentes.ts` is the single source for the 5 agents (command, column, prerequisites); `src/lib/tipos.ts` types every `output_*`, all-optional because older projects have older schemas.
+
+## Concept
+
+An "AI agency": a pipeline of specialized LLM agents for a B2B digital agency. Each agent has its own system prompt file, named `NN_<role>.md` in Spanish (e.g. `01_investigador.md`), and the number gives its order in the pipeline. All prompt content is in Spanish, so write new prompts and JSON field names in Spanish to match.
+
+### Agent pipeline (as defined so far)
+
+1. **Investigador** (`prompts/01_investigador.md`): market researcher. Input is a `nicho_objetivo`. It must use web search to find 3+ real competitors, the 3 most urgent financial or operational pains, and an Ideal Customer Profile (ICP).
+2. **Marketing** (`prompts/02_marketing.md`, `flujo_agente_2.json`): turns `output_research` into sales copy (landing, 3-email cold sequence, WhatsApp/LinkedIn messages, Meta/Google ads) in `output_copy`. No tools. Niche-agnostic: it receives `nicho_objetivo` plus `output_research` and derives audience, locale/currency and offer from the research, so new prompts should likewise stay generic and read niche specifics from the data.
+3. **Prospectador** (`prompts/03_prospectador.md`, `flujo_agente_3.json`, webhook `agente-prospectador`, body `{proyecto_id, fuente?: "places"|"apify"}`): builds up to 3 short Google Maps queries from `cliente_ideal` (new format `busqueda.google_maps` × `busqueda.zonas`; old projects have `palabras_clave_busqueda`, filtered to ≤50 chars without LinkedIn/señales), calls Google Places API (New) `places:searchText` once per query (20 results each), normalizes/dedupes, drops leads with neither phone nor website and caps at 45 (`MAX_LEADS_AGENTE`; more and the agent's JSON gets truncated by the 20k-token output limit) into `leads_crudos`, and the agent scores them into `output_leads.leads_calificados` (plus `parametros_busqueda` for traceability). `fuente: "apify"` ends in a NoOp placeholder + 501 until phase 2. Needs `GOOGLE_PLACES_API_KEY` (optional in setup; without it the workflow can't be published). Never moves `estado` backwards: projects already in `propuesta_lista`/`construido` only get `output_leads`.
+
+4. **Comercial** (`prompts/04_comercial.md`, `flujo_agente_4.json`, webhook `agente-comercial`): builds the niche's base commercial proposal from `nicho_objetivo` + `output_research` + `output_copy` into `output_propuesta`, setting `estado = propuesta_lista`. Every field is client-facing ("usted", ready to send) except `notas_internas`, which holds assumptions, estimated figures and things the salesperson must confirm; strip it before sending a proposal to a client.
+
+5. **Constructor** (`prompts/05_constructor.md`, `flujo_agente_5.json`, webhook `agente-constructor`, needs `propuesta_lista`): builds a Tailwind landing page and an importable n8n workflow for the client from research + copy + proposal (`notas_internas` is stripped first so sales notes never reach client assets). It runs **two AI Agent calls** sharing the same system prompt — the user message starts with `PARTE: landing` (raw HTML, no JSON) or `PARTE: flujo` (JSON `{instrucciones_despliegue, n8n_workflow_json}`) — because Sonnet 5.5's adaptive thinking counts against the 20k output limit and both assets don't fit in one call. A Code node joins them into `output_construccion` with a non-blocking `control_calidad.avisos`. The landing form posts `{nombre, empresa, whatsapp, origen}`, which is the contract with the generated workflow's Webhook. `python3 exportar_construccion.py <id>` (stdlib only, reads `.env`) writes `entregables/proyecto_<id>/{index.html, flujo_operativo_n8n.json, LEEME.md}`.
+
+**Development order differs from production:** production runs 1 → 2 → 3 → 4 → 5, but agent 4 is being built *before* agent 3. Until agent 3 exists, `output_leads` is NULL everywhere, so agent 4 must not read or require it, and it accepts projects in `copy_listo` (dev path) as well as `leads_listos` (future production path).
+
+### Supabase state
+
+Table `public."Proyectos"` (capitalized, so PostgREST/n8n must use `Proyectos`). Each agent writes its result to a `jsonb` column and advances `estado`, a single `estados_proyecto` enum (not an array):
+
+`pendiente` → `research_listo` (`output_research`) → `copy_listo` (`output_copy`) → `leads_listos` (`output_leads`) → `propuesta_lista` (`output_propuesta`) → `construido` (`output_construccion`).
+
+### Prompt conventions
+
+Every prompt uses the sections `# ROL`, `# HERRAMIENTAS DISPONIBLES`, `# INSTRUCCIONES`, and `# FORMATO DE SALIDA (STRICT JSON)`.
+
+Agents must output **only** a raw JSON object (sole exception: agent 5's `PARTE: landing` call returns raw HTML), with no prose and no markdown code fences, so the next agent or the orchestrator can parse it directly. The JSON schema in each prompt is the contract between agents. When you change a schema field, update every downstream prompt or code that reads it.

@@ -1,0 +1,790 @@
+{
+  "id": "agenteProspect01",
+  "name": "Agente 3 - Prospectador (Leads)",
+  "nodes": [
+    {
+      "id": "268dd0be-d6ae-428e-8da8-119f55040ef5",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "d5079be4-0b38-4e3f-83f3-bf9f73f14e90",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agente-prospectador",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "ee0d587e-e323-484a-a852-9cbb653aeaf9",
+      "name": "Validar entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Valida el body del webhook: { \"proyecto_id\": <entero>, \"fuente\"?: \"places\" | \"apify\", \"forzar\"?: true }\nconst FUENTES = ['places', 'apify'];\nconst body = $input.first().json.body ?? {};\nconst id = Number(body.proyecto_id);\nconst fuente = String(body.fuente ?? 'places').trim().toLowerCase() || 'places';\n\nif (!Number.isInteger(id) || id <= 0) {\n  return [{ json: { ok: false, status: 400,\n    mensaje: 'Falta \"proyecto_id\" o no es un entero positivo. Body esperado: { \"proyecto_id\": 1, \"fuente\": \"places\" }' } }];\n}\nif (!FUENTES.includes(fuente)) {\n  return [{ json: { ok: false, status: 400,\n    mensaje: `Fuente \"${fuente}\" no válida. Usa una de: ${FUENTES.join(', ')} (por defecto \"places\").` } }];\n}\nreturn [{ json: { ok: true, proyecto_id: id, fuente, forzar: body.forzar === true } }];\n"
+      }
+    },
+    {
+      "id": "57ddedcb-d066-4f06-9209-71c8f20c1fb7",
+      "name": "¿Entrada válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c31e2f03-4603-4202-9b1e-095e4d52817c",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f17a7f9c-3a0d-43fb-8d0d-e264bdc2c4fa",
+      "name": "Supabase - Leer proyecto",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -100
+      ],
+      "parameters": {
+        "operation": "get",
+        "tableId": "Proyectos",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.proyecto_id }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "id": "b211714b-5bb2-4447-8e42-cafe4e3ae405",
+      "name": "Validar proyecto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Valida la fila leída de Supabase (el nodo anterior usa \"Always Output Data\",\n// así que si no hay fila llega un único item vacío).\nconst { proyecto_id: proyectoId, fuente, forzar } = $('Validar entrada').first().json;\nconst fila = $input.first()?.json ?? {};\n\nif (!fila.id) {\n  return [{ json: { ok: false, status: 404,\n    mensaje: `No existe el proyecto con id ${proyectoId} en la tabla Proyectos.` } }];\n}\n\nconst objeto = (v) => {\n  if (typeof v === 'string') { try { v = JSON.parse(v); } catch { return null; } }\n  return v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length ? v : null;\n};\nconst research = objeto(fila.output_research);\nconst clienteIdeal = objeto(research?.cliente_ideal);\nif (!clienteIdeal) {\n  return [{ json: { ok: false, status: 422,\n    mensaje: `El proyecto ${proyectoId} no tiene \"output_research.cliente_ideal\". Ejecuta primero el Agente 1 (investigador).` } }];\n}\n\nconst leadsPrevios = objeto(fila.output_leads);\nif (leadsPrevios && !forzar) {\n  return [{ json: { ok: false, status: 409,\n    mensaje: `El proyecto ${proyectoId} ya tiene \"output_leads\". Envía { \"proyecto_id\": ${proyectoId}, \"forzar\": true } para prospectar de nuevo (se sobrescriben).` } }];\n}\n\n// copy_listo: camino de producción (1 → 2 → 3).\n// propuesta_lista: camino de DESARROLLO (el Agente 4 se construyó antes que el 3).\nconst ESTADOS_VALIDOS = ['copy_listo', 'propuesta_lista'];\nconst estado = fila.estado ?? 'pendiente';\nif (!ESTADOS_VALIDOS.includes(estado) && !forzar) {\n  return [{ json: { ok: false, status: 409,\n    mensaje: `El proyecto ${proyectoId} está en estado \"${estado}\" (se esperaba \"copy_listo\" o \"propuesta_lista\"). ` +\n             `Envía { \"proyecto_id\": ${proyectoId}, \"forzar\": true } para prospectar igualmente.` } }];\n}\n\nreturn [{ json: { ok: true, proyecto_id: fila.id, fuente, estado_actual: estado, cliente_ideal: clienteIdeal } }];\n"
+      }
+    },
+    {
+      "id": "3d071aea-0e84-4e97-9cfb-5838b1901f20",
+      "name": "¿Proyecto válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "4a40ff9d-939e-41cb-8eba-a0734886c4db",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "045f807e-9af0-47bd-8a28-e5ee8f369e03",
+      "name": "Limpiar keywords",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -300
+      ],
+      "parameters": {
+        "jsCode": "// Arma hasta MAX_BUSQUEDAS consultas cortas y buscables en Google Maps.\n// Acepta los dos formatos de output_research.cliente_ideal:\n//   - nuevo:   busqueda.google_maps (tipo de negocio) × busqueda.zonas (ubicación)\n//   - antiguo: palabras_clave_busqueda (proyectos investigados antes del cambio de esquema)\nconst MAX_BUSQUEDAS = 3;\nconst MAX_LARGO = 50;\n\nconst p = $input.first().json;\nconst ci = p.cliente_ideal;\nconst limpia = (s) => String(s ?? '').replace(/\\s+/g, ' ').trim();\n// Fuera: frases largas, comentarios entre paréntesis, prefijos \"algo:\", cargos de LinkedIn y señales de compra.\nconst esBuscable = (s) => s && s.length <= MAX_LARGO && !/[():]/.test(s) && !/linkedin|señal/i.test(s);\n\nlet busquedas = [];\nlet formato = 'desconocido';\nif (ci.busqueda && Array.isArray(ci.busqueda.google_maps)) {\n  formato = 'nuevo';\n  const terminos = ci.busqueda.google_maps.map(limpia).filter(esBuscable);\n  const zonas = (ci.busqueda.zonas ?? []).map(limpia).filter(Boolean);\n  if (terminos.length && zonas.length) {\n    // Combina término i con zona i para variar ambos en pocas consultas.\n    const n = Math.max(terminos.length, zonas.length);\n    for (let i = 0; i < n; i++) busquedas.push(`${terminos[i % terminos.length]} ${zonas[i % zonas.length]}`);\n  } else {\n    busquedas = terminos;\n  }\n} else if (Array.isArray(ci.palabras_clave_busqueda)) {\n  formato = 'antiguo';\n  busquedas = ci.palabras_clave_busqueda.map(limpia).filter(esBuscable);\n}\nbusquedas = [...new Set(busquedas)].slice(0, MAX_BUSQUEDAS);\n\nif (!busquedas.length) {\n  return [{ json: { ok: false, status: 422,\n    mensaje: `No hay términos buscables en cliente_ideal (formato ${formato}). ` +\n             'Revisa busqueda.google_maps / busqueda.zonas (o palabras_clave_busqueda) del Agente 1.' } }];\n}\nreturn [{ json: { ok: true, proyecto_id: p.proyecto_id, fuente: p.fuente, formato, busquedas } }];\n"
+      }
+    },
+    {
+      "id": "0ff21ddb-676e-45b9-b71a-d2c03a724a80",
+      "name": "¿Hay búsquedas?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "494bd807-06a8-4e7d-a564-b38c161e7a8d",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "95feb928-1ee1-46fe-b08e-62daad7594f8",
+      "name": "Selector de fuente",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        1760,
+        -300
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "aa699fc3-73e4-4150-b30a-87746427907b",
+                    "leftValue": "={{ $json.fuente }}",
+                    "rightValue": "places",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "places"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "78e13ec9-3c3f-4836-a44a-14433afb24b0",
+                    "leftValue": "={{ $json.fuente }}",
+                    "rightValue": "apify",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "apify"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3a650d39-2815-404f-a6c4-f2f644440eea",
+      "name": "Una petición por búsqueda",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        -400
+      ],
+      "parameters": {
+        "jsCode": "// Una petición a Google Places por cada búsqueda.\nreturn $input.first().json.busquedas.map((busqueda) => ({ json: { busqueda } }));\n"
+      }
+    },
+    {
+      "id": "3d1b7fae-1b98-4347-8020-256955836260",
+      "name": "Google Places - Buscar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        -400
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "https://places.googleapis.com/v1/places:searchText",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Goog-FieldMask",
+              "value": "places.id,places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.internationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ textQuery: $json.busqueda, languageCode: 'es', pageSize: 20 }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "credGooglePlace1",
+          "name": "Google Places"
+        }
+      }
+    },
+    {
+      "id": "e9fa052d-be1f-4389-a845-23cb829b4632",
+      "name": "Normalizar leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -400
+      ],
+      "parameters": {
+        "jsCode": "// Une y normaliza las respuestas de Google Places en leads_crudos.\n// Tope de leads que se envían al agente: con muchos más, su respuesta JSON no cabe en el límite de tokens.\nconst MAX_LEADS_AGENTE = 45;\n// El nodo HTTP sigue ante errores (\"Continue\"), así que un fallo llega como item con \"error\".\nconst consultas = $('Una petición por búsqueda').all().map((i) => i.json.busqueda);\nconst items = $input.all();\n\nconst mensajeError = (e) => e?.message ?? e?.description ?? JSON.stringify(e).slice(0, 300);\nconst fallidas = items.map((it, i) => ({ it, i })).filter(({ it }) => it.json.error);\nif (fallidas.length === items.length) {\n  return [{ json: { ok: false, status: 502,\n    mensaje: 'Google Places falló en todas las búsquedas: ' + mensajeError(fallidas[0].it.json.error) +\n             ' (revisa la credencial \"Google Places\" y que \"Places API (New)\" esté habilitada en Google Cloud).' } }];\n}\n\nconst vistos = new Set();\nconst leads = [];\nitems.forEach((it, i) => {\n  for (const p of it.json.places ?? []) {\n    if (p.businessStatus === 'CLOSED_PERMANENTLY') continue;\n    const clave = p.id ?? `${p.displayName?.text}|${p.formattedAddress}`;\n    if (vistos.has(clave)) continue;\n    vistos.add(clave);\n    leads.push({\n      nombre: p.displayName?.text ?? null,\n      direccion: p.formattedAddress ?? null,\n      telefono: p.internationalPhoneNumber ?? p.nationalPhoneNumber ?? null,\n      sitio_web: p.websiteUri ?? null,\n      rating: p.rating ?? null,\n      total_resenas: p.userRatingCount ?? 0,\n      google_maps_url: p.googleMapsUri ?? null,\n      busqueda: consultas[i],\n      fuente: 'google_places',\n    });\n  }\n});\n\n// Regla del prompt aplicada en código (más barato y seguro): sin teléfono ni web no se puede contactar.\nconst contactables = leads.filter((l) => l.telefono || l.sitio_web);\nconst enviados = contactables.slice(0, MAX_LEADS_AGENTE);\n\nif (!enviados.length) {\n  return [{ json: { ok: false, status: 422,\n    mensaje: `Google Places no devolvió negocios contactables (con teléfono o web) para: ${consultas.join(' | ')}` } }];\n}\nconst avisos = fallidas.map(({ it, i }) => `Falló la búsqueda \"${consultas[i]}\": ${mensajeError(it.json.error)}`);\nif (contactables.length > enviados.length) {\n  avisos.push(`Se enviaron al agente ${enviados.length} de ${contactables.length} negocios contactables (tope ${MAX_LEADS_AGENTE}).`);\n}\nreturn [{ json: { ok: true, leads_crudos: enviados, total: enviados.length,\n  total_encontrados: leads.length, descartados_sin_contacto: leads.length - contactables.length,\n  busquedas: consultas, avisos } }];\n"
+      }
+    },
+    {
+      "id": "5b4b0489-d177-4936-8473-1465152067f8",
+      "name": "¿Hay leads?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "67894263-d389-40b9-80d7-03c2ffa6415f",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "249726ec-00b9-4bd0-b8cb-57310d029db6",
+      "name": "AI Agent - Prospectador",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        2860,
+        -500
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=cliente_ideal:\n{{ JSON.stringify($('Validar proyecto').first().json.cliente_ideal, null, 2) }}\n\nleads_crudos ({{ $json.total }}):\n{{ JSON.stringify($json.leads_crudos, null, 2) }}",
+        "options": {
+          "systemMessage": "# ROL\nEres el Especialista de Prospección y Calificación de Leads B2B (SDR Senior) de una agencia de automatización y crecimiento. Tu trabajo es filtrar, limpiar y puntuar una lista cruda de negocios extraídos de internet, comparándolos contra el Perfil de Cliente Ideal (`cliente_ideal`) definido en la investigación de mercado.\n\n# ENTRADA\nRecibirás:\n1. `cliente_ideal`: Criterios del negocio objetivo, ubicación, tamaño y dolores detectados en `output_research`. Puede incluir `senales_de_compra` (criterios observables de que un negocio necesita la oferta) y `busqueda.zonas` (zonas prioritarias).\n2. `leads_crudos`: Lista JSON de negocios obtenidos desde Google Places API o Apify.\n\n# REGLAS DE CALIFICACIÓN Y LIMPIEZA\n1. **Deduplicación:** Elimina negocios repetidos (mismo nombre o mismo teléfono).\n2. **Filtro de encaje (ICP):** Descarta cadenas gigantes/franquicias masivas si el cliente ideal busca negocios independientes o medianos (ej. descarta grandes cadenas nacionales si buscamos clínicas independientes o estudios contables medianos). Descarta también negocios sin teléfono ni sitio web.\n3. **Puntuación (`score_calificacion` de 0 a 100):**\n   - **80–100 (Prioridad Alta):** Tiene sitio web activo, buena cantidad de reseñas (señal de que factura y tiene flujo de clientes) y encaja en la ubicación objetivo.\n   - **50–79 (Prioridad Media):** Cumple con la ubicación y rubro, pero tiene presencia digital débil (pocas reseñas o web básica; buena oportunidad de mejora).\n   - **Menos de 50:** Descartar del listado final.\n   - **Señales de compra:** si `cliente_ideal.senales_de_compra` existe, súbele puntos al negocio por cada señal que **puedas comprobar con sus datos** (ej. pocas reseñas, rating bajo, web sin https, sin sitio web) y nómbrala en `motivo_calificacion`. No des por cumplida una señal que los datos no permiten ver (ej. \"web sin precios visibles\" cuando solo tienes la URL).\n4. **Ángulo de entrada:** Redacta una línea personalizada (`gancho_personalizado`) explicando por qué ese negocio específico es buen candidato según sus datos reales (ej. su ubicación, calificación o tipo de web).\n   - Va dirigida al dueño o tomador de decisión del negocio, tratándolo siempre de **\"usted\"**, sin tutear ni usar su nombre de pila aunque aparezca en el nombre del negocio.\n   - Debe poder pegarse tal cual como primera línea de un correo o WhatsApp: sin notas para el vendedor ni frases como \"te puedo mostrar\"; habla en nombre de la agencia (\"podemos\", \"le podemos mostrar\").\n5. **Brevedad:** `motivo_calificacion` en máximo 2 frases y `gancho_personalizado` en máximo 35 palabras. La lista puede ser larga y la respuesta completa debe caber entera.\n6. **Datos de contacto:** Copia teléfono, sitio web y dirección tal como vienen en `leads_crudos`. En `email` pon `null` salvo que el correo venga explícitamente en los datos: **nunca inventes ni deduzcas correos** (ej. info@dominio).\n\n# FORMATO DE SALIDA (STRICT JSON)\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, siguiendo esta estructura exacta:\n\n{\n  \"total_analizados\": 0,\n  \"total_calificados\": 0,\n  \"leads_calificados\": [\n    {\n      \"nombre_negocio\": \"Nombre exacto del negocio\",\n      \"telefono\": \"Teléfono con código de país o null\",\n      \"email\": \"Correo electrónico si está disponible o null\",\n      \"sitio_web\": \"URL del sitio web o null\",\n      \"direccion_zona\": \"Dirección o comuna/distrito\",\n      \"rating_google\": 4.5,\n      \"total_resenas\": 32,\n      \"fuente\": \"google_places\",\n      \"score_calificacion\": 88,\n      \"motivo_calificacion\": \"Explicación breve de por qué encaja con el cliente ideal\",\n      \"gancho_personalizado\": \"Observación concreta para usar en la primera línea del correo o WhatsApp\"\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "id": "bd39d19d-dbdc-4e83-b997-c374041e3683",
+      "name": "Anthropic Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        2860,
+        -280
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 20000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "credAnthropic001",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "id": "9221b50e-8d4f-4ff3-9afd-f3f55680c549",
+      "name": "Parsear JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        -500
+      ],
+      "parameters": {
+        "jsCode": "// La salida del AI Agent llega como texto: se limpia y se parsea a objeto JSON.\nconst raw = String($input.first().json.output ?? '');\nconst limpio = raw\n  .replace(/^\\s*```(?:json)?\\s*/i, '')\n  .replace(/\\s*```\\s*$/, '')\n  .trim();\n\nlet leads;\ntry {\n  leads = JSON.parse(limpio);\n  if (leads === null || typeof leads !== 'object' || Array.isArray(leads)) throw new Error('no es un objeto JSON');\n  if (!Array.isArray(leads.leads_calificados)) throw new Error('falta el array \"leads_calificados\"');\n} catch (e) {\n  const cortada = !limpio.endsWith('}');\n  return [{ json: { ok: false, status: 502,\n    mensaje: (cortada\n      ? 'La respuesta del agente se cortó antes de terminar (límite de tokens; demasiados leads). '\n      : 'El agente no devolvió un JSON válido (' + e.message + '). ') + 'No se guardó nada. ' +\n             'Inicio de la respuesta: ' + raw.slice(0, 300) } }];\n}\n\n// Trazabilidad: qué se buscó y en qué fuente.\nconst crudos = $('Normalizar leads').first().json;\nleads.parametros_busqueda = {\n  fuente: 'google_places',\n  busquedas: crudos.busquedas,\n  total_encontrados: crudos.total_encontrados,\n  descartados_sin_contacto: crudos.descartados_sin_contacto,\n  enviados_al_agente: crudos.total,\n  avisos: crudos.avisos,\n};\n\n// No retroceder el pipeline: en DESARROLLO los proyectos pueden estar ya en propuesta_lista\n// (el Agente 4 se construyó antes que el 3). En ese caso solo se guardan los leads.\nconst AVANZADOS = ['propuesta_lista', 'construido'];\nconst estadoActual = $('Validar proyecto').first().json.estado_actual;\nconst salida = { output_leads: leads };\nif (!AVANZADOS.includes(estadoActual)) salida.estado = 'leads_listos';\n\n// Solo estos campos se envían a Supabase (auto-map), por eso no se incluye \"ok\".\nreturn [{ json: salida }];\n"
+      }
+    },
+    {
+      "id": "ccafc027-bde6-4130-b8b5-5ca95f9c1a19",
+      "name": "¿JSON válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        -500
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "643a51e1-51c1-43b0-a4b4-d878e8224728",
+              "leftValue": "={{ $json.ok !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fad9f3a7-7ef0-48cb-a003-2a1f09f618de",
+      "name": "Supabase - Guardar leads",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3520,
+        -600
+      ],
+      "parameters": {
+        "operation": "update",
+        "tableId": "Proyectos",
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Validar proyecto').first().json.proyecto_id }}"
+            }
+          ]
+        },
+        "dataToSend": "autoMapInputData"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "id": "c73cdc22-9fae-48fe-b155-fca8526bc780",
+      "name": "Responder OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3740,
+        -600
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, proyecto_id: $('Validar proyecto').first().json.proyecto_id, estado: $('Parsear JSON').first().json.estado ?? $('Validar proyecto').first().json.estado_actual, output_leads: $('Parsear JSON').first().json.output_leads }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "f6bde2d4-2c93-4ee1-8db8-e260a8ed9cb2",
+      "name": "CONECTAR APIFY SCRAPER AQUÍ EN FASE 2",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        -150
+      ],
+      "parameters": {},
+      "notes": "Fase 2: reemplazar por el actor de Apify (una ejecución con $json.busquedas) + un Code que normalice al mismo formato de leads_crudos (fuente: 'apify') y conectarlo a '¿Hay leads?'.",
+      "notesInFlow": true
+    },
+    {
+      "id": "1cd222a8-f78d-4ead-a4c2-0124285b4ab4",
+      "name": "Responder Apify pendiente",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2200,
+        -150
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'La fuente \"apify\" aún no está conectada (fase 2). Usa \"fuente\": \"places\".', busquedas: $json.busquedas }) }}",
+        "options": {
+          "responseCode": 501
+        }
+      }
+    },
+    {
+      "id": "15ce0828-e04a-4b31-9af7-00c89c7b0a7c",
+      "name": "Responder error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        250
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.mensaje }) }}",
+        "options": {
+          "responseCode": "={{ $json.status }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar entrada": {
+      "main": [
+        [
+          {
+            "node": "¿Entrada válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Entrada válida?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Leer proyecto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Leer proyecto": {
+      "main": [
+        [
+          {
+            "node": "Validar proyecto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar proyecto": {
+      "main": [
+        [
+          {
+            "node": "¿Proyecto válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Proyecto válido?": {
+      "main": [
+        [
+          {
+            "node": "Limpiar keywords",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpiar keywords": {
+      "main": [
+        [
+          {
+            "node": "¿Hay búsquedas?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay búsquedas?": {
+      "main": [
+        [
+          {
+            "node": "Selector de fuente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Selector de fuente": {
+      "main": [
+        [
+          {
+            "node": "Una petición por búsqueda",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CONECTAR APIFY SCRAPER AQUÍ EN FASE 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CONECTAR APIFY SCRAPER AQUÍ EN FASE 2": {
+      "main": [
+        [
+          {
+            "node": "Responder Apify pendiente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Una petición por búsqueda": {
+      "main": [
+        [
+          {
+            "node": "Google Places - Buscar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Places - Buscar": {
+      "main": [
+        [
+          {
+            "node": "Normalizar leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar leads": {
+      "main": [
+        [
+          {
+            "node": "¿Hay leads?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay leads?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Prospectador",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Prospectador": {
+      "main": [
+        [
+          {
+            "node": "Parsear JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear JSON": {
+      "main": [
+        [
+          {
+            "node": "¿JSON válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿JSON válido?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Guardar leads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Guardar leads": {
+      "main": [
+        [
+          {
+            "node": "Responder OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Prospectador",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
