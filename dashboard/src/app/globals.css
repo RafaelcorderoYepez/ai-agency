@@ -100,4 +100,9 @@ body {
   @page {
     margin: 18mm 16mm;
   }
+  /* Propuesta personalizada (components/crm/PropuestaIA.tsx): solo se imprime su hoja,
+     que es un hijo directo de <body> para que el PDF no quede recortado por el modal. */
+  body.imprimir-hoja > :not(#hoja-impresion) {
+    display: none !important;
+  }
 }

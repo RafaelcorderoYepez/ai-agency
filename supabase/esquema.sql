@@ -106,6 +106,8 @@ create table if not exists public.leads (
   valor_estimado numeric(12, 2) null,
   moneda text null,
   diagnostico_id uuid null,
+  propuesta_ia jsonb null,                               -- propuesta personalizada (Agente 4.2)
+  propuesta_ia_fecha timestamp with time zone null,
   constraint leads_pkey primary key (id),
   constraint leads_proyecto_id_fkey foreign key (proyecto_id) references "Proyectos" (id) on delete cascade,
   constraint leads_diagnostico_id_fkey foreign key (diagnostico_id) references diagnosticos_clientes (id) on delete set null,
@@ -155,7 +157,7 @@ grant select, insert, update, delete on public.actividades to service_role;
 create table if not exists public.clientes (
   id uuid not null default gen_random_uuid(),
   proyecto_id bigint not null,
-  lead_id uuid null,
+  lead_id uuid not null,                   -- siempre viene de un lead del CRM
   diagnostico_id uuid null,
   created_at timestamp with time zone not null default now(),
   updated_at timestamp with time zone not null default now(),
@@ -178,7 +180,7 @@ create table if not exists public.clientes (
   onboarding jsonb not null default '[]'::jsonb,
   constraint clientes_pkey primary key (id),
   constraint clientes_proyecto_id_fkey foreign key (proyecto_id) references "Proyectos" (id) on delete cascade,
-  constraint clientes_lead_id_fkey foreign key (lead_id) references leads (id) on delete set null,
+  constraint clientes_lead_id_fkey foreign key (lead_id) references leads (id) on delete restrict,  -- un lead que es cliente no se borra
   constraint clientes_diagnostico_id_fkey foreign key (diagnostico_id) references diagnosticos_clientes (id) on delete set null,
   constraint clientes_lead_id_key unique (lead_id),
   -- Debe coincidir con ESTADOS_CLIENTE en dashboard/src/lib/clientes/tipos.ts

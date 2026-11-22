@@ -14,6 +14,10 @@ const POR_DEFECTO: Record<IdAgente, string> = {
   "5.2": "http://localhost:5678/webhook/agente-diagnostico",
 };
 
+/** Agente 4.2 (propuesta personalizada): trabaja por lead, no por proyecto, así que va aparte de webhookDe(). */
+export const WEBHOOK_PROPUESTA_PERSONALIZADA =
+  process.env.N8N_WEBHOOK_AGENTE_4_2 || "http://localhost:5678/webhook/agente-propuesta-personalizada";
+
 export function webhookDe(n: IdAgente): string {
   // "5.2" → N8N_WEBHOOK_AGENTE_5_2
   return process.env[`N8N_WEBHOOK_AGENTE_${String(n).replace(".", "_")}`] || POR_DEFECTO[n];

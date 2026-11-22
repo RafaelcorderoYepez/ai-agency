@@ -1,0 +1,813 @@
+{
+  "name": "Agente 4.2 - Propuesta personalizada",
+  "nodes": [
+    {
+      "id": "2a709040-2af2-52ec-a19d-769914c4d37a",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "d0b3bd99-0142-4ae2-a081-e88f846a272a",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agente-propuesta-personalizada",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Valida el body del webhook: { \"lead_id\": \"<uuid>\", \"forzar\"?: true }\nconst body = $input.first().json.body ?? {};\nconst id = String(body.lead_id ?? '');\nif (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {\n  return [{ json: { ok: false, status: 400, mensaje: 'Falta \"lead_id\" o no es un UUID. Body esperado: { \"lead_id\": \"<uuid>\" }' } }];\n}\nreturn [{ json: { ok: true, lead_id: id, forzar: body.forzar === true } }];\n"
+      },
+      "name": "Validar entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "id": "4600f3dc-7f94-559a-9189-3f5c9909bbd3"
+    },
+    {
+      "id": "d83d1cfd-7906-5c10-a343-88497390e0ea",
+      "name": "¿Entrada válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "d65cd8c8-2b27-4aea-957a-ee1ceb3c66da",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "leads",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.lead_id }}"
+            }
+          ]
+        }
+      },
+      "name": "Supabase - Lead",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -100
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "id": "2b9c3ab1-8be7-5d75-b59a-371d8edc9a83"
+    },
+    {
+      "parameters": {
+        "jsCode": "// El lead debe existir y haber respondido (desde \"respondio\"). Si ya tiene propuesta, se pide forzar.\nconst { lead_id: leadId, forzar } = $('Validar entrada').first().json;\nconst lead = $input.first()?.json ?? {};\nif (!lead.id) return [{ json: { ok: false, status: 404, mensaje: `No existe el lead ${leadId}.` } }];\nconst ETAPAS = ['respondio', 'reunion', 'propuesta_enviada', 'ganado'];\nif (!ETAPAS.includes(lead.etapa) && !forzar) {\n  return [{ json: { ok: false, status: 409, mensaje: `El lead está en etapa \"${lead.etapa}\": la propuesta personalizada se genera desde \"respondio\". Envía \"forzar\": true para generarla igualmente.` } }];\n}\nif (lead.propuesta_ia && !forzar) {\n  return [{ json: { ok: false, status: 409, mensaje: 'Este lead ya tiene propuesta personalizada. Envía \"forzar\": true para regenerarla (se sobrescribe).' } }];\n}\nreturn [{ json: { ok: true, lead } }];\n"
+      },
+      "name": "Validar lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -100
+      ],
+      "id": "23ec2ccd-d9b2-5a31-9e69-f0d868abc72b"
+    },
+    {
+      "id": "9430e27c-f9b8-5c66-aa57-53c6e8c81321",
+      "name": "¿Lead válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "d9704390-744b-43d5-8406-ef0ea0f80727",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "Proyectos",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.lead.proyecto_id }}"
+            }
+          ]
+        }
+      },
+      "name": "Supabase - Proyecto",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        -300
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "id": "14d93f83-e8f3-5b0d-97ed-7ba82d725c71"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "actividades",
+        "returnAll": true,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lead_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Validar lead').first().json.lead.id }}"
+            }
+          ]
+        }
+      },
+      "name": "Supabase - Historial",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        -300
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "id": "6109d6b1-bc46-5f3f-8f97-2640734c73fa"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "diagnosticos_clientes",
+        "returnAll": true,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Validar lead').first().json.lead.diagnostico_id || '00000000-0000-0000-0000-000000000000' }}"
+            }
+          ]
+        }
+      },
+      "name": "Supabase - Diagnóstico",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        -300
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "id": "2f047ae5-496e-5bb0-9cc1-b02a669abf74"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "clientes",
+        "returnAll": true,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lead_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Validar lead').first().json.lead.id }}"
+            }
+          ]
+        }
+      },
+      "name": "Supabase - Cliente",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        -300
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "id": "3df54e56-d90a-545d-b421-022891fee629"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reúne el contexto para el agente: nicho, propuesta base, lead, historial, diagnóstico, contrato.\nconst lead = $('Validar lead').first().json.lead;\nconst proyecto = $('Supabase - Proyecto').first()?.json ?? {};\nconst actividades = $('Supabase - Historial').all().map((i) => i.json).filter((a) => a && a.id);\nconst diag = $('Supabase - Diagnóstico').all().map((i) => i.json).find((d) => d && d.id) ?? null;\nconst cliente = $('Supabase - Cliente').all().map((i) => i.json).find((c) => c && c.id) ?? null;\n\nif (!proyecto.id || !proyecto.output_propuesta) {\n  return [{ json: { ok: false, status: 422, mensaje: `El proyecto ${lead.proyecto_id} no tiene propuesta base (output_propuesta). Ejecuta primero el Agente 4.` } }];\n}\n\nconst r = proyecto.output_research ?? {};\nconst ETIQUETA = { nota: 'Nota', whatsapp: 'WhatsApp enviado', llamada: 'Llamada', email: 'Email', reunion: 'Reunión', cambio_etapa: 'Cambio de etapa', diagnostico: 'Diagnóstico recibido', importacion: 'Importado' };\nconst historial = actividades\n  .filter((a) => a.tipo !== 'importacion')\n  .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))\n  .map((a) => ({\n    fecha: String(a.created_at).slice(0, 10),\n    tipo: ETIQUETA[a.tipo] ?? a.tipo,\n    texto: a.tipo === 'cambio_etapa' ? `${a.datos?.desde} → ${a.datos?.hasta}` : (a.descripcion || a.datos?.mensaje || ''),\n  }));\nconst conContenido = historial.filter((h) => ['Nota', 'Llamada', 'Reunión', 'Email'].includes(h.tipo) && h.texto).length;\n\nconst idioma = diag?.respuestas_survey?.idioma === 'en' ? 'en' : 'es';\nconst moneda = cliente?.moneda || diag?.moneda || lead.moneda || r.cliente_ideal?.moneda?.codigo_iso || proyecto.output_propuesta?.inversion_y_precios?.moneda || 'USD';\nconst dp = lead.datos_prospeccion ?? {};\n\nconst contexto = {\n  idioma_salida: idioma,\n  moneda,\n  nicho_objetivo: proyecto.nicho_objetivo,\n  research: { resumen_mercado: r.resumen_mercado, cliente_ideal: r.cliente_ideal, dolores_principales: r.dolores_principales, competidores_analizados: r.competidores_analizados },\n  propuesta_base: proyecto.output_propuesta,\n  negocio: {\n    nombre: lead.nombre_negocio, nombre_google_maps: dp.nombre_maps ?? null, persona_contacto: lead.contacto_nombre, zona: lead.direccion,\n    sitio_web: lead.sitio_web, rating_google: dp.rating_google ?? null, total_resenas: dp.total_resenas ?? null,\n    score: lead.score, motivo_calificacion: dp.motivo_calificacion ?? null, gancho: lead.gancho, etapa: lead.etapa,\n    valor_estimado: lead.valor_estimado, moneda_valor: lead.moneda,\n  },\n  historial_crm: historial,\n  diagnostico: diag ? { respuestas: diag.respuestas_survey, precio_calculado: diag.precio_calculado, moneda: diag.moneda, condiciones_pago: diag.condiciones_pago, notas_consultor: diag.notas_consultor } : null,\n  contrato: cliente ? { monto_total: cliente.monto_total, moneda: cliente.moneda, condiciones_pago: cliente.condiciones_pago, alcance: cliente.alcance, fecha_inicio: cliente.fecha_inicio } : null,\n  contenido_web: null,\n  datos_suficientes: !!diag || conContenido > 0,\n};\nconst url = /^https?:\\/\\//i.test(lead.sitio_web ?? '') ? lead.sitio_web : null;\nreturn [{ json: { ok: true, contexto, url_web: url } }];\n"
+      },
+      "name": "Preparar contexto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        -300
+      ],
+      "id": "40ffe963-001d-5859-b331-4e94e158ab82"
+    },
+    {
+      "id": "e3475a18-33c7-5e51-bcbf-f7c42cb93e99",
+      "name": "¿Contexto válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "3bd84e96-d0a2-43d4-9bdf-017f7424479e",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c2b98ac9-797f-57cd-bde1-8de674ef5090",
+      "name": "¿Tiene web?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "4deec7e7-6287-474f-99d0-e28ae1c9b8e4",
+              "leftValue": "={{ !!$json.url_web }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/extract",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ urls: [$json.url_web], extract_depth: 'basic' }) }}",
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "name": "Tavily - Leer web",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        -500
+      ],
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "credTavily000001",
+          "name": "Tavily"
+        }
+      },
+      "id": "ed052d99-abdb-5a79-9269-32ee197f2113"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Añade el texto de la web del negocio (si se pudo leer) al contexto. Sin web, sigue igual.\nconst { contexto } = $('Preparar contexto').first().json;\nconst r = $input.first()?.json ?? {};\nconst texto = (r.results ?? []).map((x) => x.raw_content ?? '').join('\\n').replace(/\\s+\\n/g, '\\n').replace(/\\n{3,}/g, '\\n\\n').trim();\n// Límite para no inflar el prompt: la portada y la página de contacto rara vez superan esto con contenido útil.\nconst contenido = texto ? texto.slice(0, 8000) : null;\nreturn [{ json: { contexto: { ...contexto, contenido_web: contenido }, web_leida: !!contenido } }];\n"
+      },
+      "name": "Unir web",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        -400
+      ],
+      "id": "51bcfcca-cff8-573f-91a0-a95f9f27c251"
+    },
+    {
+      "id": "c86f3948-71cf-5e51-aa62-658720a7490b",
+      "name": "AI Agent - Propuesta personalizada",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        3300,
+        -400
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json.contexto, null, 2) }}",
+        "options": {
+          "systemMessage": "# ROL\nEres el Director Comercial de una agencia de crecimiento y automatización con IA. Tu trabajo es convertir la propuesta base de un nicho en una **propuesta comercial personalizada para un negocio concreto**, usando todo lo que se sabe de él, y resolver los supuestos que la propuesta base dejó pendientes.\n\n# HERRAMIENTAS DISPONIBLES\nNinguna. Todo el contexto llega en el mensaje (incluido, si existe, el texto de la web del negocio).\n\n# ENTRADA\nRecibirás un objeto JSON con:\n- `idioma_salida`: `\"es\"` o `\"en\"`. Idioma de todos los campos dirigidos al cliente.\n- `moneda`: código ISO de la moneda que debes usar (ej. CLP, PEN, USD).\n- `nicho_objetivo` y `research`: contexto del nicho (dolores, competidores, cliente ideal).\n- `propuesta_base`: la propuesta genérica del nicho (Agente 4), con su misma estructura y sus `notas_internas` (supuestos, cifras estimadas y datos por confirmar).\n- `negocio`: el lead del CRM (nombre, persona de contacto, zona, web, rating y reseñas de Google Maps, score y motivo de calificación, gancho personalizado, valor estimado, etapa).\n- `historial_crm`: notas, llamadas, reuniones y mensajes registrados por el consultor, con fecha. Es la fuente más valiosa: lo que el negocio dijo en una llamada manda sobre cualquier estimación.\n- `diagnostico` (o `null`): las respuestas del negocio al survey (público, especialidades, funcionalidades y procesos que pidió, presencia digital), el desglose de precios y las condiciones de pago.\n- `contrato` (o `null`): si el negocio ya es cliente, lo acordado (monto total, moneda, condiciones de pago, alcance).\n- `contenido_web` (o `null`): texto extraído de la web del negocio (servicios, sedes, equipo, tono).\n- `datos_suficientes`: `false` si no hay diagnóstico ni historial con contenido; en ese caso personaliza con lo que haya (Google Maps, web) y deja más puntos en `pendientes_confirmar`.\n\n# INSTRUCCIONES\n1. **Misma estructura que la propuesta base**, pero escrita para este negocio: menciona su nombre, su zona, sus servicios reales (del diagnóstico o de su web) y sus dolores concretos (del historial o, si no hay, los del nicho que encajan con su perfil). Mantén el modelo de piloto y los KPIs, ajustados a su caso.\n2. **Resuelve los supuestos de `propuesta_base.notas_internas`**, uno por uno:\n   - Si un dato del contexto lo resuelve (ej. el ticket promedio que dijo en una llamada, el número de sedes de su web, los procesos que eligió en el survey), usa el dato real en los campos para el cliente y regístralo en `supuestos_resueltos` con su `fuente`.\n   - Si no hay dato, **no lo inventes**: en los campos para el cliente usa un rango referencial o redacción prudente, y añade una pregunta concreta a `pendientes_confirmar`.\n3. **Precios, en este orden de prioridad:**\n   - Si hay `contrato`: usa exactamente su monto, moneda y condiciones de pago. No los contradigas ni propongas otros.\n   - Si no hay contrato pero hay `diagnostico`: basa la inversión en su desglose y total, con sus condiciones de pago.\n   - Si no hay ninguno: parte de los rangos de la propuesta base, ajustados a lo que se sepa del negocio.\n   Usa siempre la `moneda` indicada.\n4. **Campos para el cliente:** escritos en `idioma_salida`, tratando de \"usted\" (o el registro formal equivalente en inglés), listos para enviar. No menciones de dónde salen los datos (\"según su web\", \"en el survey\", \"en nuestra llamada interna\"), ni \"IA\", ni notas internas. No inventes testimonios, cifras de resultados ni nombres de personas que no estén en el contexto. Sin placeholders entre corchetes cuando el dato se conoce.\n5. **Campos internos** (`supuestos_resueltos`, `pendientes_confirmar`, `notas_internas`): siempre en español, para el consultor. En `notas_internas` incluye riesgos, matices para la llamada y cualquier contradicción detectada entre fuentes (ej. el survey dice una cosa y la llamada otra).\n6. Si `contenido_web` trae texto irrelevante (avisos de cookies, menús), ignóralo.\n\n# FORMATO DE SALIDA (STRICT JSON)\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, con esta estructura exacta:\n\n{\n  \"titulo_propuesta\": \"Título ejecutivo con el nombre del negocio y su resultado principal\",\n  \"diagnostico_situacion_actual\": \"Resumen empático en 3 líneas de la situación concreta de este negocio\",\n  \"solucion_propuesta\": {\n    \"nombre_sistema\": \"Nombre comercial del sistema\",\n    \"entregables_clave\": [\n      { \"modulo\": \"Nombre del entregable\", \"que_incluye\": \"Qué se instala y configura para este negocio\", \"impacto_esperado\": \"Qué problema suyo resuelve\" }\n    ],\n    \"lo_que_no_incluye\": [\"Límite claro\"]\n  },\n  \"estructura_piloto\": {\n    \"duracion\": \"Ej. 60 días\",\n    \"fases_implementacion\": [{ \"semana\": \"Semana 1\", \"hito\": \"Hito concreto\" }],\n    \"kpis_exito\": [\"Métrica medible antes vs. después, con su punto de partida si se conoce\"]\n  },\n  \"inversion_y_precios\": {\n    \"moneda\": \"Código ISO (ej. CLP)\",\n    \"opcion_1_piloto\": {\n      \"nombre\": \"Nombre del programa\",\n      \"setup_inicial\": \"Monto y qué cubre\",\n      \"mensualidad_o_variable\": \"Monto mensual y/o variable, o 'No aplica'\",\n      \"justificacion_roi\": \"Cálculo simple con sus números si se conocen\"\n    },\n    \"opcion_2_escala\": { \"nombre\": \"Plan posterior\", \"condiciones\": \"Cómo evoluciona\" },\n    \"garantia_o_reversion_riesgo\": \"Condición que reduce el riesgo de contratar\"\n  },\n  \"manejo_objeciones\": [{ \"objecion\": \"Objeción probable de este negocio\", \"respuesta_comercial\": \"Respuesta\" }],\n  \"proximos_pasos\": [\"Paso 1\", \"Paso 2\", \"Paso 3\"],\n  \"supuestos_resueltos\": [\n    { \"supuesto\": \"Supuesto de la propuesta base\", \"resolucion\": \"Dato real usado\", \"fuente\": \"historial CRM | diagnóstico | web | Google Maps | contrato\" }\n  ],\n  \"pendientes_confirmar\": [\"Pregunta concreta para la próxima llamada\"],\n  \"notas_internas\": [\"Riesgo, matiz o contradicción para el consultor\"]\n}\n"
+        }
+      }
+    },
+    {
+      "id": "f413d941-febe-51ae-8677-5516641ebded",
+      "name": "Anthropic Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        3300,
+        -180
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 16000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "credAnthropic001",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// La salida del AI Agent llega como texto: se limpia, se parsea y se valida lo esencial.\nconst raw = String($input.first().json.output ?? '');\nconst limpio = raw.replace(/^\\s*```(?:json)?\\s*/i, '').replace(/\\s*```\\s*$/, '').trim();\nlet p;\ntry {\n  p = JSON.parse(limpio);\n  if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('no es un objeto JSON');\n} catch (e) {\n  return [{ json: { ok: false, status: 502, mensaje: 'El agente no devolvió un JSON válido (' + e.message + '). No se guardó nada. Inicio: ' + raw.slice(0, 300) } }];\n}\nconst faltan = ['titulo_propuesta', 'solucion_propuesta', 'inversion_y_precios'].filter((k) => !p[k]);\nif (faltan.length) return [{ json: { ok: false, status: 502, mensaje: 'Al JSON del agente le faltan: ' + faltan.join(', ') + '. No se guardó nada.' } }];\nconst ctx = $('Unir web').first().json;\np.meta = { idioma: ctx.contexto.idioma_salida, moneda: ctx.contexto.moneda, web_leida: ctx.web_leida, datos_suficientes: ctx.contexto.datos_suficientes, con_contrato: !!ctx.contexto.contrato, con_diagnostico: !!ctx.contexto.diagnostico };\n// Solo estos campos se envían a Supabase (auto-map).\nreturn [{ json: { propuesta_ia: p, propuesta_ia_fecha: new Date().toISOString() } }];\n"
+      },
+      "name": "Parsear JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3620,
+        -400
+      ],
+      "id": "11e83f7f-7a46-5005-b7db-9c79207a021c"
+    },
+    {
+      "id": "48123cd3-d642-5dfe-86ac-fa745bd81955",
+      "name": "¿JSON válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3840,
+        -400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "53fc19b7-8c95-444b-b6cc-090f2f3909de",
+              "leftValue": "={{ $json.ok !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "leads",
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Validar lead').first().json.lead.id }}"
+            }
+          ]
+        },
+        "dataToSend": "autoMapInputData"
+      },
+      "name": "Supabase - Guardar propuesta",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        4060,
+        -500
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "id": "c31e6a86-28b1-56e2-ba5d-5791b459f506"
+    },
+    {
+      "id": "10ee2975-b5f1-51d7-a896-b0322999c102",
+      "name": "Responder OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        4280,
+        -500
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, lead_id: $('Validar lead').first().json.lead.id, propuesta_ia: $('Parsear JSON').first().json.propuesta_ia }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "7d5f8a9d-0193-5c6f-959a-ab95583a995d",
+      "name": "Responder error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2420,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.mensaje }) }}",
+        "options": {
+          "responseCode": "={{ $json.status }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar entrada": {
+      "main": [
+        [
+          {
+            "node": "¿Entrada válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Entrada válida?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Lead": {
+      "main": [
+        [
+          {
+            "node": "Validar lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar lead": {
+      "main": [
+        [
+          {
+            "node": "¿Lead válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Lead válido?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Proyecto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Proyecto": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Historial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Historial": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Diagnóstico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Diagnóstico": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Cliente": {
+      "main": [
+        [
+          {
+            "node": "Preparar contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar contexto": {
+      "main": [
+        [
+          {
+            "node": "¿Contexto válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Contexto válido?": {
+      "main": [
+        [
+          {
+            "node": "¿Tiene web?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene web?": {
+      "main": [
+        [
+          {
+            "node": "Tavily - Leer web",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unir web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tavily - Leer web": {
+      "main": [
+        [
+          {
+            "node": "Unir web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unir web": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Propuesta personalizada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Propuesta personalizada": {
+      "main": [
+        [
+          {
+            "node": "Parsear JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Propuesta personalizada",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear JSON": {
+      "main": [
+        [
+          {
+            "node": "¿JSON válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿JSON válido?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Guardar propuesta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Guardar propuesta": {
+      "main": [
+        [
+          {
+            "node": "Responder OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "id": "agentePropPer042"
+}

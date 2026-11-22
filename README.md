@@ -41,12 +41,14 @@ Cada agente es un **flujo de n8n** que se dispara por webhook con `{ "proyecto_i
 | 3 | Prospectador | `agente-prospectador` | research (`cliente_ideal`) | `output_leads` | `leads_listos` |
 | 4 | Comercial | `agente-comercial` | research + copy | `output_propuesta` | `propuesta_lista` |
 | 5 | Constructor | `agente-constructor` | research + copy + propuesta | `output_construccion` | `construido` |
+| 4.2 | Propuesta personalizada | `agente-propuesta-personalizada` (body `{ "lead_id" }`) | un lead del CRM + propuesta base, diagnóstico, historial, contrato y su web | `leads.propuesta_ia` | _(no cambia)_ |
 | 5.2 | Configurador Diagnóstico | `agente-diagnostico` | research + propuesta | `config_diagnostico` | _(no cambia)_ |
 
 Notas:
 - **Agente 3:** llama a Google Places API (New), elimina duplicados y descarta los negocios sin teléfono ni web, con un máximo de 45 leads. Nunca hace retroceder el `estado` de un proyecto.
 - **Agente 4:** todo lo que genera va dirigido al cliente salvo `notas_internas`, que son supuestos y cifras que el vendedor debe confirmar. **Hay que quitarlas antes de enviar una propuesta.**
 - **Agente 5:** hace dos llamadas al modelo, una para la landing y otra para el flujo. Tarda unos 3 minutos. `python3 exportar_construccion.py <id>` exporta sus entregables a `entregables/proyecto_<id>/`.
+- **Agente 4.2:** reescribe la propuesta base del nicho para **un negocio concreto** (se lanza desde la ficha del lead en el CRM, desde la etapa "Respondió"). Usa su diagnóstico, tus notas del CRM, su contrato si ya es cliente (lo respeta exactamente) y el texto de su web (Tavily). Resuelve los supuestos de `notas_internas` y separa una parte **solo interna** (supuestos resueltos, pendientes de confirmar, notas) que nunca se exporta. Tarda 1–2 minutos. Convive con la propuesta de plantilla del Panel de Consultor.
 - **Agente 5.2:** genera la configuración en español (la versión canónica, con los precios) más `traduccion_en`, que contiene solo los textos en el mismo orden.
 - Si un proyecto ya tiene resultado o está en un estado inesperado, el webhook responde **409**. Para forzar la ejecución, añade `"forzar": true` al body.
 
@@ -92,6 +94,8 @@ Embudo de leads unificado, junto a "Agentes" en la cabecera del dashboard.
 
 Cuando un lead del CRM llega a **Ganado**, su ficha muestra **"Convertir en cliente"**. El cliente se crea con los datos del lead y, si llenó el survey, con el monto, la moneda, las condiciones de pago y el alcance de su diagnóstico.
 
+- **Todo cliente viene de un lead del CRM** (si llega por otra vía, crea antes un lead manual). Un lead que es cliente **no se puede borrar**: hay que eliminar primero el cliente.
+- **Propuesta personalizada:** la ficha muestra la del Agente 4.2, heredada de su lead.
 - **Estados:** `onboarding → construcción → piloto → activo / pausado / terminado`.
 - **Onboarding:** lista de 8 tareas estándar (contrato, primer pago, accesos, logo, textos, fotos, dominio, WhatsApp) más las que añadas; cada casilla guarda su fecha.
 - **Pagos por hitos:** se generan solos a partir de las condiciones (p. ej. "50% al iniciar, 50% contra entrega" → dos pagos). Cada pago tiene vencimiento, estado (pendiente / pagado / anulado), fecha de pago, método y referencia o nº de factura. Avisa si los pagos no suman el monto del contrato y marca los pagos **cobrados con retraso** (con un resumen de cuántos y la media de días), para ver qué clientes suelen pagar tarde.
@@ -137,7 +141,7 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 ### 2. Base de datos (Supabase)
 
 - **Base nueva:** ejecuta [`supabase/esquema.sql`](supabase/esquema.sql) en el SQL Editor de Supabase. Crea el enum `estados_proyecto`, las tablas `Proyectos` y `diagnosticos_clientes`, los índices, el trigger de `updated_at` y los permisos.
-- **Base existente:** aplica en orden los archivos de [`supabase/migraciones/`](supabase/migraciones/) que aún no tengas (cada uno se puede repetir sin problema). Por ahora: `2026-11-22_estados_ganado_perdido.sql`, `2026-11-22_crm_leads_actividades.sql` y `2026-11-22_clientes_pagos.sql`.
+- **Base existente:** aplica en orden los archivos de [`supabase/migraciones/`](supabase/migraciones/) que aún no tengas (cada uno se puede repetir sin problema). Por ahora: `2026-11-22_estados_ganado_perdido.sql`, `2026-11-22_crm_leads_actividades.sql`, `2026-11-22_clientes_pagos.sql` y `2026-11-22_propuesta_personalizada.sql`.
 
 | Tabla | Contenido |
 |---|---|
@@ -244,7 +248,7 @@ dashboard/                   App Next.js
 - [ ] **Fase 1.5 – Enriquecimiento:** obtener email, WhatsApp y redes desde la web de cada lead (Google Places no da emails)
 - [ ] **Despliegue:** publicar el dashboard para que el enlace del survey funcione fuera del equipo local (`NEXT_PUBLIC_URL_PUBLICA`)
 - [x] **Fase 3.1 – Clientes:** del lead ganado al cliente, onboarding y pagos por hitos con exportación a CSV
-- [ ] **Fase 3.2 – Propuesta personalizada con IA (agente 4b):** convive con la propuesta de plantilla del Panel de Consultor
+- [x] **Fase 3.2 – Propuesta personalizada con IA (agente 4.2):** desde el lead del CRM, con su web, diagnóstico, notas y contrato; convive con la de plantilla
 - [ ] **Fase 3.3 – Construcción por cliente:** agente 5 con los datos reales del cliente
 - [ ] **Fase 3.4 – Piloto y KPIs:** seguimiento semanal e informe mensual en PDF (más adelante, portal del cliente)
 

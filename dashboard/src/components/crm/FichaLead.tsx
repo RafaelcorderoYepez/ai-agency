@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, ClipboardList, ExternalLink, FileText, Globe, Loader2, Mail, MapPin, MessageCircle, Phone, Save, Star, Trash2, X } from "lucide-react";
+import { Briefcase, ClipboardList, ExternalLink, Sparkles, FileText, Globe, Loader2, Mail, MapPin, MessageCircle, Phone, Save, Star, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -10,6 +10,10 @@ import { useT } from "@/lib/i18n/idioma";
 import { BOTON_NEON, BOTON_PRIMARIO, INPUT_NEON } from "../diagnostico/estilosConsultor";
 import { cx } from "../ui";
 import { EtiquetaEtapa, Score, TipoTelefono } from "./comunes";
+import PropuestaIA from "./PropuestaIA";
+
+/** Etapas desde las que se puede generar la propuesta personalizada (el lead ya respondió). */
+const ETAPAS_PROPUESTA: Etapa[] = ["respondio", "reunion", "propuesta_enviada", "ganado"];
 
 type Formulario = Pick<
   Lead,
@@ -66,6 +70,8 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
   const [clienteId, setClienteId] = useState<string | null | undefined>(undefined);
+  const [generando, setGenerando] = useState(false);
+  const [verPropuesta, setVerPropuesta] = useState(false);
   const router = useRouter();
 
   const api = useCallback(
@@ -189,6 +195,24 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
     }
   };
 
+  // Propuesta personalizada (Agente 4.2): ~1 min; se avisa si hay poco con qué personalizar.
+  const notasUtiles = (actividades ?? []).filter((a) => ["nota", "llamada", "reunion", "email"].includes(a.tipo) && a.descripcion).length;
+  const pocosDatos = !lead.diagnostico_id && notasUtiles === 0;
+  const generarPropuesta = async () => {
+    if (lead.propuesta_ia && !confirm(c.confirmarRegenerar)) return;
+    setGenerando(true);
+    setAviso(null);
+    try {
+      const r = await api(`/api/crm/leads/${lead.id}/propuesta`, { method: "POST", body: JSON.stringify({ forzar: !!lead.propuesta_ia }) });
+      onActualizado({ ...lead, propuesta_ia: r.propuesta_ia, propuesta_ia_fecha: new Date().toISOString() });
+      setVerPropuesta(true);
+    } catch (e) {
+      if ((e as Error).message !== "401") setAviso({ ok: false, texto: (e as Error).message });
+    } finally {
+      setGenerando(false);
+    }
+  };
+
   const describir = (a: Actividad) => {
     if (a.tipo === "cambio_etapa" && a.datos.desde && a.datos.hasta) return `${c.etapas[a.datos.desde]} → ${c.etapas[a.datos.hasta]}`;
     return c.actividades[a.tipo];
@@ -281,6 +305,30 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
               </span>
             </div>
           </Bloque>
+
+          {/* Propuesta personalizada (Agente 4.2) */}
+          {(ETAPAS_PROPUESTA.includes(lead.etapa) || lead.propuesta_ia) && (
+            <Bloque titulo={c.propuestaIa}>
+              <p className="mb-3 text-xs text-slate-400">{c.propuestaIaAyuda}</p>
+              {pocosDatos && !lead.propuesta_ia && (
+                <p className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/5 px-2.5 py-1.5 text-xs text-amber-200">{c.avisoPocosDatos}</p>
+              )}
+              {lead.propuesta_ia && lead.propuesta_ia_fecha && (
+                <p className="mb-2 text-xs text-slate-500">{c.generadaEl(new Date(lead.propuesta_ia_fecha).toLocaleString(t.locale, { dateStyle: "medium", timeStyle: "short" }))}</p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {lead.propuesta_ia && (
+                  <button type="button" onClick={() => setVerPropuesta(true)} className={BOTON_PRIMARIO}>
+                    <FileText className="size-4" /> {c.verPropuesta}
+                  </button>
+                )}
+                <button type="button" onClick={generarPropuesta} disabled={generando} className={lead.propuesta_ia ? BOTON_NEON : BOTON_PRIMARIO}>
+                  {generando ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                  {generando ? c.generandoPropuesta : lead.propuesta_ia ? c.regenerarPropuesta : c.generarPropuesta}
+                </button>
+              </div>
+            </Bloque>
+          )}
 
           {/* Seguimiento */}
           <Bloque titulo={c.seguimiento}>
@@ -472,6 +520,9 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
           </button>
         </footer>
       </aside>
+      {verPropuesta && lead.propuesta_ia && (
+        <PropuestaIA propuesta={lead.propuesta_ia} negocio={lead.nombre_negocio} fecha={lead.propuesta_ia_fecha} onCerrar={() => setVerPropuesta(false)} />
+      )}
     </div>
   );
 }

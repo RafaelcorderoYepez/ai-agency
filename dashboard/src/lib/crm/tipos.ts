@@ -1,3 +1,5 @@
+import type { Propuesta } from "../tipos";
+
 // Tipos del CRM (tablas public.leads y public.actividades). Las listas deben coincidir
 // con los CHECK de supabase/esquema.sql.
 
@@ -48,6 +50,16 @@ export interface Lead {
   valor_estimado: number | null;
   moneda: string | null;
   diagnostico_id: string | null;
+  /** Propuesta personalizada del Agente 4.2 (el cliente la hereda por lead_id). */
+  propuesta_ia: PropuestaPersonalizada | null;
+  propuesta_ia_fecha: string | null;
+}
+
+/** Misma estructura que la propuesta base del nicho (Agente 4) + una parte solo interna. */
+export interface PropuestaPersonalizada extends Propuesta {
+  supuestos_resueltos?: { supuesto?: string; resolucion?: string; fuente?: string }[];
+  pendientes_confirmar?: string[];
+  meta?: { idioma?: "es" | "en"; moneda?: string; web_leida?: boolean; datos_suficientes?: boolean; con_contrato?: boolean; con_diagnostico?: boolean };
 }
 
 export interface Actividad {

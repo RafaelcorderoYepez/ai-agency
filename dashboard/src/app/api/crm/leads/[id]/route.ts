@@ -28,6 +28,17 @@ function sanear(campo: string, v: unknown): [unknown] | string {
   return [t || null];
 }
 
+// GET /api/crm/leads/:id → un lead (la ficha del cliente lo usa para mostrar su propuesta personalizada).
+export async function GET(_req: NextRequest, ctx: RouteContext<"/api/crm/leads/[id]">) {
+  if (!(await esAdmin())) return NO_AUTORIZADO();
+  const { id } = await ctx.params;
+  if (!UUID.test(id)) return Response.json({ ok: false, error: "id inválido" }, { status: 400 });
+  const { data, error } = await supabase().from(TABLA_LEADS).select("*").eq("id", id).maybeSingle();
+  if (error) return Response.json({ ok: false, error: errorCrm(error.message) }, { status: 502 });
+  if (!data) return Response.json({ ok: false, error: "No existe ese lead" }, { status: 404 });
+  return Response.json(data, { headers: { "Cache-Control": "no-store" } });
+}
+
 // PATCH /api/crm/leads/:id → edita campos; un cambio de etapa queda en el historial.
 export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/crm/leads/[id]">) {
   if (!(await esAdmin())) return NO_AUTORIZADO();
@@ -70,12 +81,20 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/crm/le
   }
 }
 
-// DELETE /api/crm/leads/:id → borra el lead y su historial (cascade).
+// DELETE /api/crm/leads/:id → borra el lead y su historial (cascade). Un lead que es cliente no se borra
+// (también lo impide la base de datos con ON DELETE RESTRICT; aquí se da un mensaje claro).
 export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/crm/leads/[id]">) {
   if (!(await esAdmin())) return NO_AUTORIZADO();
   const { id } = await ctx.params;
   if (!UUID.test(id)) return Response.json({ ok: false, error: "id inválido" }, { status: 400 });
   try {
+    const { data: cliente } = await supabase().from("clientes").select("id,nombre_negocio").eq("lead_id", id).maybeSingle();
+    if (cliente) {
+      return Response.json(
+        { ok: false, codigo: "es_cliente", error: `Este lead es cliente («${cliente.nombre_negocio}»): para borrarlo, elimina antes el cliente en Clientes.` },
+        { status: 409 },
+      );
+    }
     const { error } = await supabase().from(TABLA_LEADS).delete().eq("id", id);
     if (error) return Response.json({ ok: false, error: errorCrm(error.message) }, { status: 502 });
     return Response.json({ ok: true });

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleDollarSign, ClipboardCheck, Download, ExternalLink, FileText, Loader2, Plus, Save, Trash2, Wand2, X } from "lucide-react";
+import { Check, CircleDollarSign, ClipboardCheck, Download, ExternalLink, FileText, Loader2, Plus, Save, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { hoyISO } from "@/lib/crm/contacto";
@@ -17,9 +17,11 @@ import {
   type TareaOnboarding,
   type TareaEstandar,
 } from "@/lib/clientes/tipos";
+import type { Lead } from "@/lib/crm/tipos";
 import { useT } from "@/lib/i18n/idioma";
 import { BOTON_NEON, BOTON_PRIMARIO, INPUT_NEON } from "../diagnostico/estilosConsultor";
 import { cx } from "../ui";
+import PropuestaIA from "../crm/PropuestaIA";
 import { EtiquetaEstadoCliente } from "./comunes";
 
 type Formulario = Pick<
@@ -137,6 +139,9 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
   const [nuevaTarea, setNuevaTarea] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  // Propuesta personalizada: vive en el lead (el cliente la hereda).
+  const [lead, setLead] = useState<Lead | null>(null);
+  const [verPropuesta, setVerPropuesta] = useState(false);
   const moneda = form.moneda || cliente.moneda || "USD";
   const $ = (n: number) => importe(n, moneda);
 
@@ -156,10 +161,17 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
   const fallo = (e: unknown) => (e as Error).message !== "401" && setAviso({ ok: false, texto: (e as Error).message });
 
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
+    if (!cliente.lead_id) return;
+    api(`/api/crm/leads/${cliente.lead_id}`)
+      .then(setLead)
+      .catch(() => setLead(null));
+  }, [api, cliente.lead_id]);
+
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && !verPropuesta && onCerrar();
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [onCerrar]);
+  }, [onCerrar, verPropuesta]);
 
   const set = <K extends keyof Formulario>(k: K, v: Formulario[K]) => setForm((f) => ({ ...f, [k]: v }));
   const sinGuardar = JSON.stringify(form) !== JSON.stringify(aFormulario(cliente));
@@ -304,6 +316,31 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
               </Link>
             )}
           </div>
+
+          {/* Propuesta personalizada (heredada del lead) */}
+          <Bloque titulo={t.crm.propuestaIa} icono={<Sparkles className="size-4" />}>
+            {lead?.propuesta_ia ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" onClick={() => setVerPropuesta(true)} className={BOTON_PRIMARIO}>
+                  <FileText className="size-4" /> {t.crm.verPropuesta}
+                </button>
+                {lead.propuesta_ia_fecha && (
+                  <span className="text-xs text-slate-500">
+                    {t.crm.generadaEl(new Date(lead.propuesta_ia_fecha).toLocaleString(t.locale, { dateStyle: "medium", timeStyle: "short" }))}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-400">
+                {t.crm.sinPropuestaCliente}{" "}
+                {cliente.lead_id && (
+                  <Link href={`/crm?lead=${cliente.lead_id}`} className="text-fuchsia-300 hover:underline">
+                    {c.verLead} →
+                  </Link>
+                )}
+              </p>
+            )}
+          </Bloque>
 
           {/* Onboarding */}
           <Bloque titulo={c.onboarding} icono={<ClipboardCheck className="size-4" />} accion={<span className="text-xs text-slate-400">{c.progreso(hechas, tareas.length)}</span>}>
@@ -468,6 +505,9 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
           </button>
         </footer>
       </aside>
+      {verPropuesta && lead?.propuesta_ia && (
+        <PropuestaIA propuesta={lead.propuesta_ia} negocio={cliente.nombre_negocio} fecha={lead.propuesta_ia_fecha} onCerrar={() => setVerPropuesta(false)} />
+      )}
     </div>
   );
 }

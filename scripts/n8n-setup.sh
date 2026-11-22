@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SERVICE=n8n
-FLUJOS=(flujo_agente_1.json flujo_agente_2.json flujo_agente_3.json flujo_agente_4.json flujo_agente_5.json flujo_agente_5_2.json)
+FLUJOS=(flujo_agente_1.json flujo_agente_2.json flujo_agente_3.json flujo_agente_4.json flujo_agente_4_2.json flujo_agente_5.json flujo_agente_5_2.json)
 
 if ! docker compose ps --status running --services | grep -qx "$SERVICE"; then
   echo "El contenedor de n8n no está corriendo. Ejecuta primero: docker compose up -d" >&2
