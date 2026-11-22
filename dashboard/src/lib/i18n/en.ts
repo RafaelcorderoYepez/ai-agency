@@ -377,6 +377,7 @@ export const en: Textos = {
       `${n === 1 ? "1 payment was" : `${n} payments were`} collected after the due date (average: ${media} ${media === 1 ? "day" : "days"} late).`,
     pagadoConRetraso: (d) => (d === 1 ? "Paid 1 day late" : `Paid ${d} days late`),
     filtrando: (estado) => `Showing: ${estado}`,
+    masMonedas: (n) => `+${n} more currencies`,
     detallePorCobrar: "Receivable · per-client detail",
     detalleVencidos: "Overdue payments · detail",
     colPagosPend: "Pending payments",

@@ -378,6 +378,7 @@ export const es = {
       `${n === 1 ? "1 pago se cobró" : `${n} pagos se cobraron`} después de su vencimiento (media: ${media} ${media === 1 ? "día" : "días"} de retraso).`,
     pagadoConRetraso: (d: number) => (d === 1 ? "Pagado con 1 día de retraso" : `Pagado con ${d} días de retraso`),
     filtrando: (estado: string) => `Mostrando: ${estado}`,
+    masMonedas: (n: number) => `+${n} monedas más`,
     detallePorCobrar: "Por cobrar · detalle por cliente",
     detalleVencidos: "Pagos vencidos · detalle",
     colPagosPend: "Pagos pendientes",

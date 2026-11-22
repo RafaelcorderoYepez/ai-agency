@@ -41,6 +41,17 @@ const totalUSD = (items: [string, number][], tc: TiposCambio | null) => {
   return s;
 };
 
+/** Máximo de monedas que caben en una tarjeta; el resto se resume en "+N más" (detalle completo al desplegar). */
+const MAX_MONEDAS = 3;
+function lineasMoneda(items: [string, number][], masTexto: (n: number) => string, tc: TiposCambio | null): { lineas: string[]; titulo: string } {
+  // Se ordena por su valor en USD (comparar 4.000.000 COP con 1.800.000 CLP en bruto no tiene sentido).
+  const peso = ([m, v]: [string, number]) => enUSD(v, m, tc) ?? 0;
+  const orden = [...items].sort((a, b) => peso(b) - peso(a));
+  const todas = orden.map(([m, v]) => importe(v, m));
+  const lineas = todas.length > MAX_MONEDAS ? [...todas.slice(0, MAX_MONEDAS - 1), masTexto(todas.length - (MAX_MONEDAS - 1))] : todas;
+  return { lineas, titulo: todas.join("\n") };
+}
+
 /** Suma por moneda (los clientes pueden ser de países distintos). */
 function porMoneda(items: { monto: number; moneda: string | null }[]) {
   const m = new Map<string, number>();
@@ -124,8 +135,9 @@ export default function Clientes() {
     { titulo: c.kpiOnboarding, valor: String(todos.filter((x) => x.estado === "onboarding").length), icono: ClipboardCheck },
     {
       titulo: c.kpiPorCobrar,
-      // Una línea por moneda: así varias monedas no se desbordan de la tarjeta.
-      valor: porCobrar.length ? porCobrar.map(([m, v]) => importe(v, m)) : "—",
+      // Una línea por moneda (máximo 3, el resto como "+N más"): así no se desborda la tarjeta.
+      valor: porCobrar.length ? lineasMoneda(porCobrar, c.masMonedas, tc).lineas : "—",
+      detalleMonedas: lineasMoneda(porCobrar, c.masMonedas, tc).titulo,
       sub: porCobrar.length > 0 && usdPorCobrar != null ? usd(usdPorCobrar) : null,
       icono: CircleDollarSign,
       detalle: "porCobrar" as const,
@@ -188,7 +200,7 @@ export default function Clientes() {
         )}
 
         <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {kpis.map(({ titulo, valor, sub, icono: Icono, alerta, detalle: d }) => {
+          {kpis.map(({ titulo, valor, sub, icono: Icono, alerta, detalle: d, ...resto }) => {
             const abierto = !!d && detalle === d;
             const contenido = (
               <>
@@ -200,7 +212,10 @@ export default function Clientes() {
                   </span>
                 </div>
                 {Array.isArray(valor) ? (
-                  <div className={cx("mt-1.5 font-bold text-white tabular-nums", valor.length > 1 ? "space-y-0.5 text-lg leading-tight" : "text-2xl")}>
+                  <div
+                    title={"detalleMonedas" in resto ? String(resto.detalleMonedas) : undefined}
+                    className={cx("mt-1.5 font-bold text-white tabular-nums", valor.length > 1 ? "space-y-0.5 text-lg leading-tight" : "text-2xl")}
+                  >
                     {clientes ? valor.map((v) => <p key={v} className="break-words">{v}</p>) : "–"}
                   </div>
                 ) : (
@@ -224,16 +239,17 @@ export default function Clientes() {
 
         {/* Detalle desplegable de "Por cobrar" o "Pagos vencidos": qué cliente debe cuánto, en su moneda. */}
         {detalle && (
-          <section className="mb-5 overflow-hidden rounded-2xl border border-fuchsia-400/40 bg-panel/80">
+          <section className="mb-5 flex max-h-[28rem] flex-col overflow-hidden rounded-2xl border border-fuchsia-400/40 bg-panel/80">
             <header className="flex items-center justify-between gap-2 border-b border-borde px-4 py-3">
               <h2 className="text-sm font-semibold tracking-wide text-purple-200 uppercase">{detalle === "porCobrar" ? c.detallePorCobrar : c.detalleVencidos}</h2>
               <button type="button" onClick={() => setDetalle(null)} className="text-slate-400 hover:text-white" aria-label={t.comun.cerrar}>
                 <X className="size-4" />
               </button>
             </header>
-            <div className="overflow-x-auto">
+            {/* Altura máxima con scroll propio: 15 o 50 filas no empujan el resto de la página. */}
+            <div className="min-h-0 flex-1 overflow-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-borde text-xs text-purple-300 uppercase">
+                <thead className="sticky top-0 border-b border-borde bg-panel text-xs text-purple-300 uppercase">
                   {detalle === "porCobrar" ? (
                     <tr>
                       <th className="px-4 py-2.5 font-medium">{c.colCliente}</th>
@@ -328,8 +344,8 @@ export default function Clientes() {
               >
                 <span className={cx("inline-flex rounded-full border px-2 py-0.5 text-[11px]", COLOR_ESTADO_CLIENTE[estado])}>{c.estados[estado]}</span>
                 <p className="mt-2 text-2xl font-bold text-white tabular-nums">{clientes ? enEstado.length : "–"}</p>
-                <div className="text-[11px] leading-snug text-slate-400 tabular-nums">
-                  {valor.length ? valor.map(([m, v]) => <p key={m} className="break-words">{importe(v, m)}</p>) : "—"}
+                <div className="text-[11px] leading-snug text-slate-400 tabular-nums" title={lineasMoneda(valor, c.masMonedas, tc).titulo}>
+                  {valor.length ? lineasMoneda(valor, c.masMonedas, tc).lineas.map((l) => <p key={l} className="break-words">{l}</p>) : "—"}
                 </div>
                 {valor.length > 1 && totalUSD(valor, tc) != null && <p className="text-[11px] text-slate-500 tabular-nums">{usd(totalUSD(valor, tc)!)}</p>}
               </button>
