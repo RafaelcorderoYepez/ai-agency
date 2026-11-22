@@ -320,6 +320,8 @@ export const es = {
     colOnboarding: "Onboarding",
     colContrato: "Contrato",
     colCobrado: "Cobrado",
+    colPendiente: "Pendiente",
+    colVencido: "Vencido",
     colVence: "Próximo vencimiento",
     exportarCsv: "Exportar pagos (CSV)",
     separador: "Separador del CSV",

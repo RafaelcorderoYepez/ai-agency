@@ -319,6 +319,8 @@ export const en: Textos = {
     colOnboarding: "Onboarding",
     colContrato: "Contract",
     colCobrado: "Collected",
+    colPendiente: "Outstanding",
+    colVencido: "Overdue",
     colVence: "Next due date",
     exportarCsv: "Export payments (CSV)",
     separador: "CSV separator",

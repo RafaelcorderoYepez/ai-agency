@@ -381,13 +381,15 @@ export default function Clientes() {
                     <th className="px-4 py-3 font-medium">{c.colOnboarding}</th>
                     <th className="px-4 py-3 text-right font-medium">{c.colContrato}</th>
                     <th className="px-4 py-3 font-medium">{c.colCobrado}</th>
+                    <th className="px-4 py-3 text-right font-medium">{c.colPendiente}</th>
+                    <th className="px-4 py-3 text-right font-medium">{c.colVencido}</th>
                     <th className="px-4 py-3 font-medium">{c.colVence}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {!visibles.length && (
                     <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
+                      <td colSpan={8} className="px-4 py-10 text-center text-sm text-slate-500">
                         {c.sinEnEstado}
                       </td>
                     </tr>
@@ -398,6 +400,11 @@ export default function Clientes() {
                     const hechas = tareas.filter((y) => y.hecho).length;
                     const proximo = x.pagos.filter((p) => p.estado === "pendiente" && p.fecha_vencimiento).sort((a, b) => a.fecha_vencimiento!.localeCompare(b.fecha_vencimiento!))[0];
                     const moneda = x.moneda || "USD";
+                    // Pendiente = contrato − cobrado (sin monto de contrato, se usa la suma de sus pagos).
+                    const pendiente = Math.max(0, (x.monto_total != null ? Number(x.monto_total) : r.total) - r.pagado);
+                    const vencido = x.pagos
+                      .filter((p) => p.estado === "pendiente" && p.fecha_vencimiento && p.fecha_vencimiento < hoy)
+                      .reduce((s, p) => s + Number(p.monto), 0);
                     return (
                       <tr key={x.id} onClick={() => setAbiertoId(x.id)} className="cursor-pointer border-b border-borde/50 align-top transition hover:bg-white/[0.03]">
                         <td className="max-w-72 px-4 py-3">
@@ -420,6 +427,12 @@ export default function Clientes() {
                         <td className="px-4 py-3 text-right font-semibold whitespace-nowrap text-white tabular-nums">{x.monto_total != null ? importe(Number(x.monto_total), moneda) : "—"}</td>
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           <span className="text-emerald-300 tabular-nums">{importe(r.pagado, moneda)}</span> <span className="text-slate-500">({r.pct}%)</span>
+                        </td>
+                        <td className={cx("px-4 py-3 text-right text-xs whitespace-nowrap tabular-nums", pendiente > 0 ? "font-semibold text-amber-300" : "text-slate-600")}>
+                          {pendiente > 0 ? importe(pendiente, moneda) : "—"}
+                        </td>
+                        <td className={cx("px-4 py-3 text-right text-xs whitespace-nowrap tabular-nums", vencido > 0 ? "font-semibold text-rose-300" : "text-slate-600")}>
+                          {vencido > 0 ? importe(vencido, moneda) : "—"}
                         </td>
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {proximo ? (
