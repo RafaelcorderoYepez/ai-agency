@@ -100,18 +100,15 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 
 ### 2. Base de datos (Supabase)
 
-Hacen falta dos tablas en el esquema `public`:
+- **Base nueva:** ejecuta [`supabase/esquema.sql`](supabase/esquema.sql) en el SQL Editor de Supabase. Crea el enum `estados_proyecto`, las tablas `Proyectos` y `diagnosticos_clientes`, los índices, el trigger de `updated_at` y los permisos.
+- **Base existente:** aplica los archivos de [`supabase/migraciones/`](supabase/migraciones/) que aún no tengas.
 
-- **`Proyectos`**, con mayúscula: `id`, `created_at`, `nicho_objetivo`, `estado` (enum `estados_proyecto`) y las columnas `jsonb` `output_research`, `output_copy`, `output_leads`, `output_propuesta`, `output_construccion` y `config_diagnostico`.
-- **`diagnosticos_clientes`**: `id` (uuid), `proyecto_id`, `created_at`, `updated_at`, `estado`, `datos_cliente` y `respuestas_survey` (jsonb), `precio_calculado`, `moneda`, `condiciones_pago`, `notas_consultor`, y los documentos `propuesta_md`, `prd_md`, `trd_md`, `ux_ui_md` y `dev_notes_md`.
+| Tabla | Contenido |
+|---|---|
+| `Proyectos` (con mayúscula) | Un nicho por fila: `estado` (enum `pendiente` → `research_listo` → `copy_listo` → `leads_listos` → `propuesta_lista` → `construido`) y una columna `jsonb` por agente (`output_research` … `output_construccion`, `config_diagnostico`). |
+| `diagnosticos_clientes` | Un diagnóstico enviado desde el survey: datos de contacto, respuestas, desglose y precio, estado (`nuevo`, `en_revision`, `propuesta_enviada`, `ganado`, `perdido`, `cerrado`), notas y los 5 documentos. Se borra en cascada con su proyecto. |
 
-Valores del enum `estados_proyecto`: `pendiente`, `research_listo`, `copy_listo`, `leads_listos`, `propuesta_lista` y `construido`.
-
-La app usa la clave `service_role` desde el servidor. Dale permisos sobre la tabla de diagnósticos:
-
-```sql
-GRANT SELECT, INSERT, UPDATE ON public.diagnosticos_clientes TO service_role;
-```
+La app usa la clave `service_role` y solo desde el servidor. Si cambias los estados de diagnóstico, actualiza a la vez el `CHECK` de la tabla y `ESTADOS_DIAGNOSTICO` en `dashboard/src/lib/diagnostico/tipos.ts`.
 
 ### 3. n8n y los agentes
 
@@ -152,6 +149,8 @@ scripts/n8n-setup.sh         Credenciales + importación + publicación de flujo
 scripts/sync-prompts.py      Copia cada prompt dentro de su flujo (lo ejecuta el setup)
 exportar_construccion.py     Exporta los entregables del Agente 5 a entregables/
 docker-compose.yml           n8n local
+supabase/esquema.sql         Esquema completo de la base de datos
+supabase/migraciones/        Cambios a aplicar sobre una base existente
 dashboard/                   App Next.js
   src/app/                   Páginas y API (Route Handlers)
   src/app/diagnostico/       (publico)/ survey · (consultor)/ panel

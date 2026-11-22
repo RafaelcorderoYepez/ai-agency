@@ -273,6 +273,7 @@ export const es = {
     propuesta_enviada: "Propuesta enviada",
     ganado: "Ganado",
     perdido: "Perdido",
+    cerrado: "Cerrado",
   },
   admin: {
     titulo: "Panel de Consultor",

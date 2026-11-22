@@ -101,7 +101,9 @@ export interface PrecioDetalle {
   descuento_pct: number;
 }
 
-export const ESTADOS_DIAGNOSTICO = ["nuevo", "en_revision", "propuesta_enviada", "ganado", "perdido"] as const;
+// Debe coincidir con el CHECK diagnosticos_clientes_estado_check (supabase/esquema.sql).
+// "cerrado" es el estado final antiguo: se conserva para las filas que ya lo tengan.
+export const ESTADOS_DIAGNOSTICO = ["nuevo", "en_revision", "propuesta_enviada", "ganado", "perdido", "cerrado"] as const;
 export type EstadoDiagnostico = (typeof ESTADOS_DIAGNOSTICO)[number];
 
 export const ETIQUETA_ESTADO: Record<EstadoDiagnostico, string> = {
@@ -110,6 +112,7 @@ export const ETIQUETA_ESTADO: Record<EstadoDiagnostico, string> = {
   propuesta_enviada: "Propuesta enviada",
   ganado: "Ganado",
   perdido: "Perdido",
+  cerrado: "Cerrado",
 };
 
 /** Fila de public.diagnosticos_clientes. */

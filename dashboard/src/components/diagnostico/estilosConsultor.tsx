@@ -18,6 +18,7 @@ const TONO_ESTADO: Record<EstadoDiagnostico, string> = {
   propuesta_enviada: "border-purple-400/50 bg-purple-500/15 text-purple-200",
   ganado: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
   perdido: "border-slate-600 bg-slate-800/60 text-slate-400",
+  cerrado: "border-slate-600 bg-slate-800/60 text-slate-400",
 };
 
 export function EtiquetaEstado({ estado }: { estado: EstadoDiagnostico }) {

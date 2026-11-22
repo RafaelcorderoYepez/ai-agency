@@ -65,7 +65,7 @@ An "AI agency": a pipeline of specialized LLM agents for a B2B digital agency. E
 
 ### Supabase state
 
-Table `public."Proyectos"` (capitalized, so PostgREST/n8n must use `Proyectos`). Each agent writes its result to a `jsonb` column and advances `estado`, a single `estados_proyecto` enum (not an array):
+Table `public."Proyectos"` (capitalized, so PostgREST/n8n must use `Proyectos`). Full DDL lives in `supabase/esquema.sql` (fresh DB); changes to an existing DB go in `supabase/migraciones/` and must also be reflected in `esquema.sql`. `diagnosticos_clientes.estado` has a CHECK constraint that must match `ESTADOS_DIAGNOSTICO` in `dashboard/src/lib/diagnostico/tipos.ts`. Each agent writes its result to a `jsonb` column and advances `estado`, a single `estados_proyecto` enum (not an array):
 
 `pendiente` → `research_listo` (`output_research`) → `copy_listo` (`output_copy`) → `leads_listos` (`output_leads`) → `propuesta_lista` (`output_propuesta`) → `construido` (`output_construccion`).
 

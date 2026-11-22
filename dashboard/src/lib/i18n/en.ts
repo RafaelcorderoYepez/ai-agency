@@ -272,6 +272,7 @@ export const en: Textos = {
     propuesta_enviada: "Proposal sent",
     ganado: "Won",
     perdido: "Lost",
+    cerrado: "Closed",
   },
   admin: {
     titulo: "Consultant Panel",
