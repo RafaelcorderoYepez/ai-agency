@@ -1,0 +1,193 @@
+# Tu Agencia dentro de la IA
+
+Pipeline de agentes de IA para una agencia digital B2B. A partir de un **nicho** (por ejemplo, _"estudios contables para pymes en Lima, Perú"_), los agentes investigan el mercado, escriben el copy de venta, buscan prospectos, arman la propuesta comercial y construyen los entregables para el cliente: una landing y un flujo de automatización.
+
+El proyecto incluye además una **Herramienta de Diagnóstico y Preventa**: un formulario público por nicho que recoge las necesidades del cliente potencial y un panel donde el consultor ajusta el precio y genera la propuesta y la documentación técnica.
+
+**Stack:** n8n (orquestación) · Claude de Anthropic (agentes) · Tavily (búsqueda web) · Google Places (prospección) · Supabase/Postgres (datos) · Next.js (dashboard).
+
+---
+
+## Cómo funciona
+
+```
+          nicho_objetivo
+                │
+   ┌────────────▼────────────┐
+   │ 1. Investigador         │  mercado, competidores, dolores, cliente ideal (con búsqueda web)
+   │ 2. Marketing            │  landing, emails en frío, WhatsApp/LinkedIn, anuncios
+   │ 3. Prospectador         │  leads reales de Google Maps, calificados y con gancho personalizado
+   │ 4. Comercial            │  propuesta comercial base del nicho
+   │ 5. Constructor          │  landing HTML + flujo n8n importable para el cliente
+   │    └ 5.2 Config.        │  configuración de la app de diagnóstico (es/en)
+   └────────────┬────────────┘
+                │ cada agente guarda su resultado en una columna jsonb
+         Supabase: "Proyectos"
+                │
+   Dashboard (Next.js) ── ejecuta agentes, muestra entregables
+                └── /diagnostico/[id] ── survey público → diagnosticos_clientes → Panel de Consultor
+```
+
+Cada agente es un **flujo de n8n** que se dispara por webhook con `{ "proyecto_id": N }`. Todos siguen el mismo patrón:
+
+> validar entrada → leer fila → validar estado → agente de IA → parsear JSON → guardar → responder
+
+### Los agentes
+
+| # | Agente | Webhook | Lee | Escribe | Estado al terminar |
+|---|---|---|---|---|---|
+| 1 | Investigador | `agente-investigador` | `nicho_objetivo` | `output_research` | `research_listo` |
+| 2 | Marketing | `agente-marketing` | research | `output_copy` | `copy_listo` |
+| 3 | Prospectador | `agente-prospectador` | research (`cliente_ideal`) | `output_leads` | `leads_listos` |
+| 4 | Comercial | `agente-comercial` | research + copy | `output_propuesta` | `propuesta_lista` |
+| 5 | Constructor | `agente-constructor` | research + copy + propuesta | `output_construccion` | `construido` |
+| 5.2 | Configurador Diagnóstico | `agente-diagnostico` | research + propuesta | `config_diagnostico` | _(no cambia)_ |
+
+Notas:
+- **Agente 3:** llama a Google Places API (New), elimina duplicados y descarta los negocios sin teléfono ni web, con un máximo de 45 leads. Nunca hace retroceder el `estado` de un proyecto.
+- **Agente 4:** todo lo que genera va dirigido al cliente salvo `notas_internas`, que son supuestos y cifras que el vendedor debe confirmar. **Hay que quitarlas antes de enviar una propuesta.**
+- **Agente 5:** hace dos llamadas al modelo, una para la landing y otra para el flujo. Tarda unos 3 minutos. `python3 exportar_construccion.py <id>` exporta sus entregables a `entregables/proyecto_<id>/`.
+- **Agente 5.2:** genera la configuración en español (la versión canónica, con los precios) más `traduccion_en`, que contiene solo los textos en el mismo orden.
+- Si un proyecto ya tiene resultado o está en un estado inesperado, el webhook responde **409**. Para forzar la ejecución, añade `"forzar": true` al body.
+
+---
+
+## Herramienta de Diagnóstico y Preventa
+
+| Ruta | Acceso | Qué es |
+|---|---|---|
+| `/diagnostico/[id]` | **Pública** | Survey multi-step para el cliente potencial |
+| `/diagnostico/[id]/admin` | Consultor | Panel con leads, motor de precios y documentos |
+
+**Survey público.** Todo se alimenta de `config_diagnostico`: textos, opciones, moneda, ley de protección de datos y pasarelas de pago locales. Si el proyecto aún no tiene esa configuración, usa una genérica en USD.
+- **Pasos:** contacto → negocio → (si pide sitio web) presencia digital, especialidades y funcionalidades → automatización.
+- **Idiomas e interfaz:** español/inglés, modo claro/oscuro y un menú de accesibilidad (tamaño del texto, escala de grises, alto contraste, contraste negativo, contraste suave, enlaces subrayados y fuente legible).
+- **Validación en el servidor:** solo se aceptan opciones que existan en la configuración, y el precio se recalcula en el servidor.
+
+**Panel de Consultor.**
+- **Vista general:** KPIs (total, nuevos, propuestas enviadas) y tabla filtrable.
+- **Vista de detalle:** motor de precios editable (líneas, descuento y total en la moneda local), condiciones de pago, notas y estado del diagnóstico.
+- **Documentos:** 5 en Markdown (**Propuesta Comercial, PRD, TRD, UX/UI Specs y Dev Notes**), en español o inglés, con opciones para copiarlos, descargarlos en `.md` o `.pdf` y enviar la propuesta por email.
+- **Notas del consultor:** aparecen en el PRD y en Dev Notes, **nunca en la propuesta**.
+
+---
+
+## Puesta en marcha
+
+### Requisitos
+
+- Docker y Docker Compose
+- Node.js 20 o superior
+- Python 3, para los scripts (solo usa la biblioteca estándar)
+- Un proyecto de Supabase y claves de Anthropic, Tavily y, de forma opcional, Google Places
+
+### 1. Variables de entorno
+
+```bash
+cp .env.example .env                              # claves para n8n y los scripts
+cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (solo servidor)
+```
+
+| Variable | Dónde | Para qué |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | `.env` | Modelo Claude de los agentes |
+| `TAVILY_API_KEY` | `.env` | Búsqueda web del Investigador |
+| `GOOGLE_PLACES_API_KEY` | `.env` | Prospectador (opcional; sin ella, el flujo 3 no se publica) |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | ambos | Acceso a la base de datos |
+| `N8N_ENCRYPTION_KEY` | `.env` | Cifrado de credenciales en n8n. Genérala con `openssl rand -hex 32` y **no la cambies nunca después** |
+| `ADMIN_PASSWORD` | `dashboard/.env.local` | Login de consultor (mínimo 8 caracteres) |
+| `N8N_WEBHOOK_AGENTE_*` | `dashboard/.env.local` | Opcional: URLs de los webhooks si n8n no corre en local |
+
+### 2. Base de datos (Supabase)
+
+Hacen falta dos tablas en el esquema `public`:
+
+- **`Proyectos`**, con mayúscula: `id`, `created_at`, `nicho_objetivo`, `estado` (enum `estados_proyecto`) y las columnas `jsonb` `output_research`, `output_copy`, `output_leads`, `output_propuesta`, `output_construccion` y `config_diagnostico`.
+- **`diagnosticos_clientes`**: `id` (uuid), `proyecto_id`, `created_at`, `updated_at`, `estado`, `datos_cliente` y `respuestas_survey` (jsonb), `precio_calculado`, `moneda`, `condiciones_pago`, `notas_consultor`, y los documentos `propuesta_md`, `prd_md`, `trd_md`, `ux_ui_md` y `dev_notes_md`.
+
+Valores del enum `estados_proyecto`: `pendiente`, `research_listo`, `copy_listo`, `leads_listos`, `propuesta_lista` y `construido`.
+
+La app usa la clave `service_role` desde el servidor. Dale permisos sobre la tabla de diagnósticos:
+
+```sql
+GRANT SELECT, INSERT, UPDATE ON public.diagnosticos_clientes TO service_role;
+```
+
+### 3. n8n y los agentes
+
+```bash
+docker compose up -d --force-recreate   # n8n en http://localhost:5678 (--force-recreate tras editar .env)
+./scripts/n8n-setup.sh                  # crea las credenciales desde .env, importa y publica los flujos
+```
+
+El script se puede ejecutar varias veces sin problema. Vuelve a ejecutarlo cada vez que edites un flujo o un prompt.
+
+### 4. Dashboard
+
+```bash
+cd dashboard
+npm install
+npm run dev        # http://127.0.0.1:3100
+```
+
+Entra con `ADMIN_PASSWORD`, crea un proyecto con su nicho y ejecuta los agentes en orden desde las tarjetas o desde la consola (`/research`, `/copy`, `/prospectar`, `/propuesta`, `/construir`, `/diagnostico`; `/ayuda` lista todos los comandos).
+
+### Ejecutar un agente sin el dashboard
+
+```bash
+curl -X POST http://localhost:5678/webhook/agente-investigador \
+  -H 'Content-Type: application/json' -d '{"proyecto_id": 1}'
+```
+
+El webhook responde `200` con el resultado del agente, o `{ ok: false, error }` con código 400, 404, 409, 422 o 502.
+
+---
+
+## Estructura del repositorio
+
+```
+prompts/NN_<rol>.md          Prompts de sistema de cada agente (fuente de verdad)
+flujo_agente_N.json          Flujos de n8n importables (uno por agente; 5_2 = sub-agente)
+scripts/n8n-setup.sh         Credenciales + importación + publicación de flujos
+scripts/sync-prompts.py      Copia cada prompt dentro de su flujo (lo ejecuta el setup)
+exportar_construccion.py     Exporta los entregables del Agente 5 a entregables/
+docker-compose.yml           n8n local
+dashboard/                   App Next.js
+  src/app/                   Páginas y API (Route Handlers)
+  src/app/diagnostico/       (publico)/ survey · (consultor)/ panel
+  src/components/            Dashboard, tarjetas, visores, diagnóstico
+  src/lib/agentes.ts         Definición de los agentes (comando, columna, requisitos)
+  src/lib/diagnostico/       Config, precios, validación, documentos es/en
+  src/lib/i18n/              Textos de la interfaz (es.ts / en.ts)
+  src/lib/servidor/          Supabase, n8n y sesión (solo servidor)
+  src/proxy.ts               Protección de rutas con la sesión de consultor
+```
+
+---
+
+## Seguridad
+
+- **Ningún secreto llega al navegador.** Todo el acceso a Supabase y n8n pasa por las rutas de la API del dashboard, con variables sin `NEXT_PUBLIC_`.
+- **Login de consultor:** la contraseña solo existe en el servidor y la sesión es una cookie `httpOnly` firmada (HMAC) que dura 12 horas. Cambiar `ADMIN_PASSWORD` cierra todas las sesiones abiertas.
+- **Rutas protegidas:** el dashboard (`/`), el Panel de Consultor y sus APIs requieren sesión. Solo son públicos el survey, su configuración y el envío de respuestas.
+- **Survey público:** valida los datos en el servidor, recalcula el precio, incluye un campo trampa contra bots y nunca expone el research ni la propuesta.
+- **Documentos:** se renderizan como elementos React, nunca como HTML crudo, porque contienen texto escrito por visitantes.
+- **Archivos fuera del repositorio:** `.env`, `dashboard/.env.local` y `entregables/` están en `.gitignore`.
+- **n8n:** solo escucha en `127.0.0.1`.
+
+---
+
+## Convenciones para desarrollar
+
+- **Idioma:** los prompts, los campos JSON y el código del dominio están en español. La interfaz es bilingüe y cada texto nuevo va en `es.ts` y en `en.ts`; si falta una clave en inglés, `tsc` falla.
+- **Prompts:** cada uno tiene las secciones `# ROL`, `# HERRAMIENTAS DISPONIBLES`, `# INSTRUCCIONES` y `# FORMATO DE SALIDA (STRICT JSON)`.
+- **Salida de los agentes:** devuelven **solo JSON** (sin texto ni bloques de código markdown). El esquema JSON de cada prompt es el contrato con el siguiente agente; si cambias un campo, actualiza también a quien lo lee.
+- **Editar un prompt:** modifica el `.md` y ejecuta `./scripts/n8n-setup.sh`, o al menos `python3 scripts/sync-prompts.py`. No edites el prompt dentro del JSON del flujo.
+- **Agentes genéricos:** ningún agente debe tener un nicho fijo. Leen las particularidades del nicho (país, moneda, ley) desde los datos.
+- **Next.js 16:** antes de usar una API, revisa `dashboard/AGENTS.md`. Antes de compilar, ejecuta:
+
+  ```bash
+  cd dashboard && npx next typegen && npx tsc --noEmit && npm run lint
+  ```
+
+`CLAUDE.md` contiene la referencia técnica detallada para trabajar en el proyecto con Claude Code.
