@@ -84,7 +84,7 @@ Embudo de leads unificado, junto a "Agentes" en la cabecera del dashboard.
 - **Survey ↔ lead:** desde la ficha, "Preparar enlace del diagnóstico" escribe un WhatsApp con el enlace del survey (`/diagnostico/<proyecto>?lead=<id>`). Cuando llega un diagnóstico se vincula a su lead (por ese enlace, por teléfono o por email) y el lead pasa a "respondió"; si no existe, se crea uno nuevo. "Importar" también vincula los diagnósticos recibidos antes del CRM.
 - **Sincronización con el Panel de Consultor:** propuesta enviada, ganado y perdido se reflejan en ambos sentidos entre el diagnóstico y su lead.
 - **Cadencia:** al abrir WhatsApp, si el lead no tiene un seguimiento futuro, se agenda uno a 3 días.
-- **Recordatorio diario por email** (lunes a viernes, 8:00, `flujo_recordatorio_crm.json`): lista los seguimientos de hoy y vencidos. Se activa rellenando `SMTP_*` en `.env`; el destinatario es `RECORDATORIO_EMAIL_PARA` o, si está vacío, `SMTP_USER`.
+- **Recordatorio diario por email** (lunes a viernes, 8:00, `flujo_recordatorio_crm.json`): lista los seguimientos de hoy y vencidos. Se activa rellenando `SMTP_*` en `.env`; el destinatario es `RECORDATORIO_EMAIL_PARA` o, si está vacío, `SMTP_USER`. Si un día no hay seguimientos, no se envía nada. Para enviarlo en el momento, abre el flujo "CRM - Recordatorio diario de seguimientos" en n8n y pulsa **Ejecutar ahora**.
 
 ---
 
@@ -104,6 +104,8 @@ cp .env.example .env                              # claves para n8n y los script
 cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (solo servidor)
 ```
 
+**Formato:** una variable por línea, `NOMBRE=valor`, **sin comillas, sin espacios alrededor del `=` y sin comentarios al final de la línea** (Docker los tomaría como parte del valor; los comentarios van en su propia línea con `#`). Tras editar `.env`, aplica los cambios con `docker compose up -d --force-recreate && ./scripts/n8n-setup.sh`; tras editar `dashboard/.env.local`, reinicia `npm run dev`.
+
 | Variable | Dónde | Para qué |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | `.env` | Modelo Claude de los agentes |
@@ -117,10 +119,12 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | `.env` | Opcional: correo del recordatorio diario del CRM (Gmail: `smtp.gmail.com`, `587` y una contraseña de aplicación; desde Docker el 465 puede no responder) |
 | `RECORDATORIO_EMAIL_PARA`, `RECORDATORIO_EMAIL_DE`, `URL_DASHBOARD` | `.env` | Opcional: destinatario, remitente y enlace "Abrir el CRM" del recordatorio |
 
+**Correo del recordatorio.** Con Gmail, `SMTP_PASSWORD` debe ser una [contraseña de aplicación](https://myaccount.google.com/apppasswords) (16 letras, requiere la verificación en 2 pasos), no la contraseña normal. Para usar una cuenta de tu propio dominio, cambia `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` y `SMTP_PASSWORD` por los de tu proveedor (y `RECORDATORIO_EMAIL_PARA` si quieres recibirlo en otra dirección) y aplica los cambios como se indica arriba.
+
 ### 2. Base de datos (Supabase)
 
 - **Base nueva:** ejecuta [`supabase/esquema.sql`](supabase/esquema.sql) en el SQL Editor de Supabase. Crea el enum `estados_proyecto`, las tablas `Proyectos` y `diagnosticos_clientes`, los índices, el trigger de `updated_at` y los permisos.
-- **Base existente:** aplica los archivos de [`supabase/migraciones/`](supabase/migraciones/) que aún no tengas.
+- **Base existente:** aplica en orden los archivos de [`supabase/migraciones/`](supabase/migraciones/) que aún no tengas (cada uno se puede repetir sin problema). Por ahora: `2026-11-22_estados_ganado_perdido.sql` y `2026-11-22_crm_leads_actividades.sql`.
 
 | Tabla | Contenido |
 |---|---|
@@ -196,6 +200,34 @@ dashboard/                   App Next.js
 - **Documentos:** se renderizan como elementos React, nunca como HTML crudo, porque contienen texto escrito por visitantes.
 - **Archivos fuera del repositorio:** `.env`, `dashboard/.env.local` y `entregables/` están en `.gitignore`.
 - **n8n:** solo escucha en `127.0.0.1`.
+
+---
+
+## Solución de problemas
+
+| Síntoma | Causa y solución |
+|---|---|
+| El webhook de un agente responde 404 | El flujo no está publicado (importar un flujo lo desactiva). Ejecuta `./scripts/n8n-setup.sh`. |
+| `Could not find the table 'public.leads'` u otra tabla | Falta aplicar una migración de `supabase/migraciones/` en el SQL Editor de Supabase. |
+| `permission denied for table …` | Falta el `GRANT … TO service_role` de esa tabla (está al final de cada migración y de `esquema.sql`). |
+| Al guardar un estado, Supabase lo rechaza (`…_check`) | El `CHECK` de la tabla no incluye ese valor: aplica la migración correspondiente. Las listas de estados del código y de la base deben coincidir. |
+| El email del recordatorio se queda colgado (`connection timed out`) | Problema de MTU entre Docker y WSL: la red de `docker-compose.yml` usa MTU 1400 para evitarlo. Si cambiaste la red, ejecuta `docker compose down && docker compose up -d`. |
+| Gmail responde `535 Username and Password not accepted` | `SMTP_USER` debe ser la dirección completa y `SMTP_PASSWORD` una contraseña de aplicación (no la normal). |
+| Variables de `.env` que n8n no ve | El contenedor no se recreó: `docker compose up -d --force-recreate`. |
+| El dashboard redirige siempre a `/login` | La sesión caducó (dura 12 horas) o cambió `ADMIN_PASSWORD`. Vuelve a entrar. |
+| En desarrollo aparece un aviso de hidratación con atributos como `cz-shortcut-listen` | Lo añade una extensión del navegador (p. ej. ColorZilla), no la app. El `<body>` ya lo ignora; si aparece en otro elemento, prueba en una ventana sin extensiones. |
+| El puerto 3000 está ocupado | El dashboard usa el 3100 a propósito (`npm run dev` → http://127.0.0.1:3100). |
+
+---
+
+## Hoja de ruta
+
+- [x] Pipeline de 5 agentes + configurador del diagnóstico (5.2), bilingüe
+- [x] Herramienta de Diagnóstico y Preventa (survey + Panel de Consultor)
+- [x] CRM fases 1 y 2 (embudo, ficha, historial, survey ↔ lead, recordatorio diario)
+- [ ] **Fase 1.5 – Enriquecimiento:** obtener email, WhatsApp y redes desde la web de cada lead (Google Places no da emails)
+- [ ] **Despliegue:** publicar el dashboard para que el enlace del survey funcione fuera del equipo local (`NEXT_PUBLIC_URL_PUBLICA`)
+- [ ] **Fase 3 – Nivel cliente:** del lead ganado al cliente (propuesta personalizada, onboarding, construcción con datos reales y seguimiento del piloto)
 
 ---
 
