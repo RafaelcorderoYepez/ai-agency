@@ -43,7 +43,7 @@ export default function HojaPropuesta({ params }: { params: Promise<{ leadId: st
   return (
     <div className="min-h-screen bg-white text-slate-900" data-listo="1">
       <article lang={idioma} className="mx-auto max-w-4xl px-6 py-10 sm:px-12 print:max-w-none print:p-0" style={estiloMarca(agencia)}>
-        <Membrete agencia={agencia} para={para} fecha={new Date(lead.propuesta_ia_fecha ?? Date.now())} numero={`P-${lead.id.slice(0, 8).toUpperCase()}`} idioma={idioma} />
+        <Membrete agencia={agencia} para={para} fecha={new Date(lead.propuesta_ia_fecha ?? lead.updated_at)} numero={`P-${lead.id.slice(0, 8).toUpperCase()}`} idioma={idioma} />
         <Markdown texto={propuestaAMarkdown(lead.propuesta_ia)} />
         <FirmaYPie agencia={agencia} para={para} idioma={idioma} />
       </article>

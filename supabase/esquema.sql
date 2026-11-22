@@ -178,6 +178,9 @@ create table if not exists public.clientes (
   -- Lista de verificación: [{ id, hecho, fecha?, texto? }]. Los id estándar se traducen en la interfaz;
   -- las tareas añadidas a mano llevan su propio texto.
   onboarding jsonb not null default '[]'::jsonb,
+  -- Entregables del Agente 5.3 (landing + flujo n8n para este cliente; migración 2026-11-22_construccion_cliente.sql)
+  construccion jsonb null,
+  construccion_fecha timestamp with time zone null,
   constraint clientes_pkey primary key (id),
   constraint clientes_proyecto_id_fkey foreign key (proyecto_id) references "Proyectos" (id) on delete cascade,
   constraint clientes_lead_id_fkey foreign key (lead_id) references leads (id) on delete restrict,  -- un lead que es cliente no se borra

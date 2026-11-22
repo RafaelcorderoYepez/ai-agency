@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { CAMPOS_CLIENTE, ESTADOS_CLIENTE } from "@/lib/clientes/tipos";
 import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
-import { errorClientes, sanearCampo, TABLA_CLIENTES, UUID } from "@/lib/servidor/clientes";
+import { errorClientes, SELECT_CLIENTE, sanearCampo, TABLA_CLIENTES, UUID } from "@/lib/servidor/clientes";
 import { supabase } from "@/lib/servidor/supabase";
 
 type Ctx = RouteContext<"/api/clientes/[id]">;
@@ -11,7 +11,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   if (!(await esAdmin())) return NO_AUTORIZADO();
   const { id } = await ctx.params;
   if (!UUID.test(id)) return Response.json({ ok: false, error: "id inválido" }, { status: 400 });
-  const { data, error } = await supabase().from(TABLA_CLIENTES).select("*, pagos(*)").eq("id", id).maybeSingle();
+  const { data, error } = await supabase().from(TABLA_CLIENTES).select(SELECT_CLIENTE).eq("id", id).maybeSingle();
   if (error) return Response.json({ ok: false, error: errorClientes(error.message) }, { status: 502 });
   if (!data) return Response.json({ ok: false, error: "No existe ese cliente" }, { status: 404 });
   return Response.json(data, { headers: { "Cache-Control": "no-store" } });
@@ -37,7 +37,7 @@ export async function PATCH(request: NextRequest, ctx: Ctx) {
   }
   if (typeof cambios.email === "string") cambios.email = cambios.email.toLowerCase();
   if (!Object.keys(cambios).length) return Response.json({ ok: false, error: "Nada que actualizar" }, { status: 400 });
-  const { data, error } = await supabase().from(TABLA_CLIENTES).update(cambios).eq("id", id).select("*, pagos(*)").maybeSingle();
+  const { data, error } = await supabase().from(TABLA_CLIENTES).update(cambios).eq("id", id).select(SELECT_CLIENTE).maybeSingle();
   if (error) return Response.json({ ok: false, error: errorClientes(error.message) }, { status: 502 });
   if (!data) return Response.json({ ok: false, error: "No existe ese cliente" }, { status: 404 });
   return Response.json(data);

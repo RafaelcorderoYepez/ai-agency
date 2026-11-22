@@ -43,7 +43,29 @@ export interface Cliente {
   condiciones_pago: string | null;
   notas: string | null;
   onboarding: TareaOnboarding[];
+  /** Fecha de los entregables del Agente 5.3 (la construcción en sí se pide aparte: es grande). */
+  construccion_fecha?: string | null;
 }
+
+/** Entregables del Agente 5.3 (columna clientes.construccion), sin el HTML de la landing. */
+export interface ConstruccionCliente {
+  resumen_construccion?: {
+    activos_generados?: string[];
+    instrucciones_despliegue?: string;
+    modulos_implementados?: { modulo?: string; disparador?: string; que_hace?: string }[];
+    configuracion_pendiente?: string[];
+  };
+  n8n_workflow_json?: { name?: string; nodes?: unknown[] } & Record<string, unknown>;
+  control_calidad?: { avisos?: string[]; html_caracteres?: number; nodos_flujo?: number };
+  meta?: { incluir_landing?: boolean; idioma?: string; fuente_propuesta?: "personalizada" | "base"; web_leida?: boolean; con_diagnostico?: boolean; estado_anterior?: string };
+}
+
+/** Estados en los que se pueden generar los entregables (igual que el flujo del Agente 5.3). */
+export const ESTADOS_CONSTRUCCION: readonly EstadoCliente[] = ["onboarding", "construccion"];
+
+/** ¿El alcance contratado incluye sitio web? Sin alcance escrito, se asume que sí (valor por defecto de la casilla). */
+export const alcanceIncluyeWeb = (alcance: string | null | undefined) =>
+  !alcance?.trim() || /\b(web|sitio|landing|p[aá]gina|website)\b/i.test(alcance);
 
 export interface Pago {
   id: string;

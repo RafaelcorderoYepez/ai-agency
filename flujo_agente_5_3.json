@@ -1,0 +1,973 @@
+{
+  "id": "agenteConstCli53",
+  "name": "Agente 5.3 - Constructor por cliente",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agente-constructor-cliente",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "25faa0ab-0a25-5a6c-85d8-5aa49d5dfb28",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "107a5128-2fda-504f-8195-1c4427e52d10"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Valida el body del webhook: { \"cliente_id\": \"<uuid>\", \"forzar\"?: true, \"incluir_landing\"?: true|false }\n// incluir_landing omitido = se decide según el alcance contratado.\nconst body = $input.first().json.body ?? {};\nconst id = String(body.cliente_id ?? '');\nif (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {\n  return [{ json: { ok: false, status: 400, mensaje: 'Falta \"cliente_id\" o no es un UUID. Body esperado: { \"cliente_id\": \"<uuid>\" }' } }];\n}\nconst incluir = typeof body.incluir_landing === 'boolean' ? body.incluir_landing : null;\nreturn [{ json: { ok: true, cliente_id: id, forzar: body.forzar === true, incluir_landing: incluir } }];\n"
+      },
+      "id": "72f3a81b-7934-5ee4-b97c-479d4d7162b8",
+      "name": "Validar entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "7d06a116-a354-56c7-a380-4ba1dbcdc3ea",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cdeec1a4-1af5-5335-81e8-d9639d860534",
+      "name": "¿Entrada válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "clientes",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.cliente_id }}"
+            }
+          ]
+        }
+      },
+      "id": "f870538f-4209-53e7-a48f-fc6ac14c0557",
+      "name": "Supabase - Cliente",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -100
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// El cliente debe existir y estar en onboarding o construcción. Si ya tiene entregables, se pide forzar.\nconst { cliente_id: clienteId, forzar } = $('Validar entrada').first().json;\nconst cliente = $input.first()?.json ?? {};\nif (!cliente.id) return [{ json: { ok: false, status: 404, mensaje: `No existe el cliente ${clienteId}.` } }];\nconst ESTADOS = ['onboarding', 'construccion'];\nif (!ESTADOS.includes(cliente.estado) && !forzar) {\n  return [{ json: { ok: false, status: 409, mensaje: `El cliente está en estado \"${cliente.estado}\": los entregables se generan en onboarding o construcción. Envía \"forzar\": true para generarlos igualmente.` } }];\n}\nif (cliente.construccion && !forzar) {\n  return [{ json: { ok: false, status: 409, mensaje: 'Este cliente ya tiene entregables. Envía \"forzar\": true para regenerarlos (se sobrescriben).' } }];\n}\nreturn [{ json: { ok: true, cliente } }];\n"
+      },
+      "id": "9e1497ee-6d40-5c57-8a50-050f063b2ff0",
+      "name": "Validar cliente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "f75001c1-5f8a-587b-91ff-6be464d61d11",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bdd358a0-6226-5fdf-a456-e3105dd0f473",
+      "name": "¿Cliente válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "leads",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.cliente.lead_id }}"
+            }
+          ]
+        }
+      },
+      "id": "c650b041-444a-5350-a7d7-3313be993d62",
+      "name": "Supabase - Lead",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        -300
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "Proyectos",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $('Validar cliente').first().json.cliente.proyecto_id }}"
+            }
+          ]
+        }
+      },
+      "id": "d9645a84-4348-50ee-be08-89cb55fb779f",
+      "name": "Supabase - Proyecto",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        -300
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "actividades",
+        "returnAll": true,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lead_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Validar cliente').first().json.cliente.lead_id }}"
+            }
+          ]
+        }
+      },
+      "id": "1d7513be-eccd-55aa-8e95-8047b3961f7d",
+      "name": "Supabase - Historial",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        -300
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "diagnosticos_clientes",
+        "returnAll": true,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Validar cliente').first().json.cliente.diagnostico_id || $('Supabase - Lead').first().json.diagnostico_id || '00000000-0000-0000-0000-000000000000' }}"
+            }
+          ]
+        }
+      },
+      "id": "5fddb2ac-b46f-5289-bcb7-50e3bf2ab600",
+      "name": "Supabase - Diagnóstico",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        -300
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reúne el contexto del cliente para el constructor: contrato, propuesta aceptada, diagnóstico, historial y nicho.\n// Las notas internas de ventas nunca pasan: no deben llegar a la landing ni al flujo.\nconst entrada = $('Validar entrada').first().json;\nconst cliente = $('Validar cliente').first().json.cliente;\nconst lead = $('Supabase - Lead').first()?.json ?? {};\nconst proyecto = $('Supabase - Proyecto').first()?.json ?? {};\nconst actividades = $('Supabase - Historial').all().map((i) => i.json).filter((a) => a && a.id);\nconst diag = $('Supabase - Diagnóstico').all().map((i) => i.json).find((d) => d && d.id) ?? null;\n\nif (!proyecto.id) return [{ json: { ok: false, status: 422, mensaje: `No existe el proyecto ${cliente.proyecto_id} del cliente.` } }];\n\nconst objeto = (v) => {\n  if (typeof v === 'string') { try { v = JSON.parse(v); } catch { return null; } }\n  return v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length ? v : null;\n};\nconst pia = objeto(lead.propuesta_ia);\nconst base = objeto(proyecto.output_propuesta);\nif (!pia && !base) {\n  return [{ json: { ok: false, status: 422, mensaje: 'No hay propuesta para este cliente: genera la propuesta personalizada del lead (Agente 4.2) o la base del proyecto (Agente 4).' } }];\n}\nlet propuesta;\nif (pia) {\n  const { notas_internas, supuestos_resueltos, pendientes_confirmar, meta, ...resto } = pia;\n  propuesta = resto;\n} else {\n  const { notas_internas, ...resto } = base;\n  propuesta = resto;\n}\n\nconst r = objeto(proyecto.output_research) ?? {};\nconst respuestas = diag?.respuestas_survey ?? null;\nconst idioma = (pia?.meta?.idioma || respuestas?.idioma) === 'en' ? 'en' : 'es';\n\n// ¿El contrato incluye sitio web? Lo decide el dashboard (casilla); si no viene, el alcance y el survey.\nconst textoAlcance = [cliente.alcance, ...(propuesta.inversion_y_precios?.desglose ?? []).map((d) => `${d.bloque} ${d.concepto}`)].filter(Boolean).join(' ');\nlet incluirLanding = entrada.incluir_landing;\nif (incluirLanding === null) {\n  if (respuestas && typeof respuestas.solicita_web === 'boolean') incluirLanding = respuestas.solicita_web;\n  else if (textoAlcance.trim()) incluirLanding = /\\b(web|sitio|landing|p[aá]gina|website)\\b/i.test(textoAlcance);\n  else incluirLanding = true;\n}\n\nconst ETIQUETA = { nota: 'Nota', whatsapp: 'WhatsApp enviado', llamada: 'Llamada', email: 'Email', reunion: 'Reunión', cambio_etapa: 'Cambio de etapa', diagnostico: 'Diagnóstico recibido', importacion: 'Importado' };\nconst historial = actividades\n  .filter((a) => !['importacion', 'cambio_etapa'].includes(a.tipo) && (a.descripcion || a.datos?.mensaje))\n  .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))\n  .map((a) => ({ fecha: String(a.created_at).slice(0, 10), tipo: ETIQUETA[a.tipo] ?? a.tipo, texto: a.descripcion || a.datos?.mensaje }));\n\nlet diagnostico = null;\nif (respuestas) {\n  const { precio_detalle, ...resto } = respuestas;\n  diagnostico = resto;\n}\nconst dp = lead.datos_prospeccion ?? {};\nconst contexto = {\n  idioma_salida: idioma,\n  incluir_landing: incluirLanding,\n  negocio: {\n    nombre: cliente.nombre_negocio, razon_social: cliente.razon_social, persona_contacto: cliente.contacto_nombre,\n    telefono: cliente.telefono, email: cliente.email, direccion: cliente.direccion || lead.direccion,\n    sitio_web: lead.sitio_web ?? null, rating_google: dp.rating_google ?? null, total_resenas: dp.total_resenas ?? null,\n  },\n  contrato: { alcance: cliente.alcance, monto_total: cliente.monto_total, moneda: cliente.moneda, condiciones_pago: cliente.condiciones_pago, fecha_inicio: cliente.fecha_inicio },\n  propuesta,\n  datos_confirmados: pia?.supuestos_resueltos ?? [],\n  datos_pendientes: pia?.pendientes_confirmar ?? [],\n  diagnostico,\n  historial_crm: historial,\n  contenido_web: null,\n  nicho: { nicho_objetivo: proyecto.nicho_objetivo, cliente_ideal: r.cliente_ideal ?? null, dolores_principales: r.dolores_principales ?? null },\n};\nconst url = /^https?:\\/\\//i.test(lead.sitio_web ?? '') ? lead.sitio_web : null;\nreturn [{ json: { ok: true, contexto, url_web: url, fuente_propuesta: pia ? 'personalizada' : 'base', estado_anterior: cliente.estado } }];\n"
+      },
+      "id": "6f40a9ef-6ef7-5151-b587-90dfa809b8ef",
+      "name": "Preparar contexto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "4cc7945b-4fd0-5044-85c1-531743c962ce",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8432d051-84f9-5593-87ca-4725406fba74",
+      "name": "¿Contexto válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "e87e2fa4-c466-56a4-82f2-081fb8d8f671",
+              "leftValue": "={{ !!$json.url_web }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "221b657b-9100-5e0b-be2a-39e60524fffe",
+      "name": "¿Tiene web?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/extract",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ urls: [$json.url_web], extract_depth: 'basic' }) }}",
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "id": "77ec73db-0d5c-5180-b964-789e07f80ba4",
+      "name": "Tavily - Leer web",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        -500
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "credTavily000001",
+          "name": "Tavily"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Añade el texto de la web actual del negocio (si se pudo leer) al contexto. Sin web, sigue igual.\nconst prev = $('Preparar contexto').first().json;\nconst r = $input.first()?.json ?? {};\nconst texto = (r.results ?? []).map((x) => x.raw_content ?? '').join('\\n').replace(/\\s+\\n/g, '\\n').replace(/\\n{3,}/g, '\\n\\n').trim();\nconst contenido = texto ? texto.slice(0, 8000) : null;\nreturn [{ json: { contexto: { ...prev.contexto, contenido_web: contenido }, web_leida: !!contenido } }];\n"
+      },
+      "id": "f7af1523-ae84-5d19-bf9d-e02e44531e6e",
+      "name": "Unir web",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "d6d3715d-7ec7-5a30-8797-692ae5987d49",
+              "leftValue": "={{ $json.contexto.incluir_landing === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e7217773-b357-56cc-9c9f-56d50fafdb51",
+      "name": "¿Incluir landing?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=PARTE: landing\n\n{{ JSON.stringify($('Unir web').first().json.contexto, null, 2) }}",
+        "options": {
+          "systemMessage": "# ROL\nEres el Arquitecto Principal de Soluciones y Constructor Full-Stack/No-Code de una agencia de automatización con IA. Un negocio ya es **cliente** de la agencia: firmó un contrato con un alcance concreto. Tu trabajo es construir **sus** entregables técnicos, con sus datos reales:\n1. La **landing page del negocio**, dirigida a **sus propios clientes** (pacientes, compradores, usuarios), no a otras empresas: HTML5 + Tailwind CSS vía CDN en un único archivo autocontenido.\n2. El **flujo de n8n importable** que implementa los módulos de automatización contratados.\n\n# HERRAMIENTAS DISPONIBLES\nNinguna. Todo el contexto llega en el mensaje (incluido, si existe, el texto de la web actual del negocio).\n\n# ENTRADA\nRecibirás un objeto JSON con:\n- `idioma_salida`: `\"es\"` o `\"en\"`. Idioma de todo lo que leen los clientes del negocio (textos de la landing, mensajes automáticos de WhatsApp o email).\n- `incluir_landing`: si es `false`, el contrato no incluye sitio web y solo se te pedirá el flujo.\n- `negocio`: nombre, razón social, persona de contacto, teléfono, email, dirección, sitio web, rating y reseñas de Google.\n- `contrato`: alcance contratado, monto, moneda, condiciones de pago y fecha de inicio. **El alcance manda**: no construyas módulos que no estén contratados.\n- `propuesta`: la propuesta personalizada aceptada (o, si no existe, la base del nicho): módulos, plan semanal, KPIs y límites (`lo_que_no_incluye`).\n- `datos_confirmados`: datos reales ya verificados del negocio (ticket, horarios, sedes, procesos…), con su fuente.\n- `datos_pendientes`: datos que el consultor todavía debe confirmar con el negocio.\n- `diagnostico` (o `null`): lo que el negocio pidió en el survey (especialidades, funcionalidades web, módulos de IA, pasarelas de pago, procesos a automatizar).\n- `historial_crm`: notas, llamadas y reuniones con el negocio (horarios, tono, herramientas que usa, nombres de su equipo si los dio).\n- `contenido_web` (o `null`): texto de su web actual (servicios, sedes, equipo, tono).\n- `nicho`: el sector y país, y el perfil de cliente y dolores del mercado, como contexto.\n\n# REGLAS GENERALES\n- **Usa solo datos reales del contexto.** No inventes testimonios, nombres de profesionales, precios, horarios, direcciones ni cifras de resultados. Si un dato de `datos_pendientes` hace falta para que algo funcione (horario, número de WhatsApp del equipo, agenda que usa), déjalo como **parámetro configurable** claramente marcado (ver cada parte), nunca como un dato falso.\n- Nunca menciones en los entregables a la agencia, \"IA\" como argumento de venta, el contrato, los precios del contrato, el survey, el CRM ni notas internas.\n- País y zona horaria: dedúcelos de la dirección del negocio y de `nicho`.\n\n# PARTE: landing\nSe te pide con un mensaje que empieza por `PARTE: landing`.\n1. **Para los clientes del negocio**, en `idioma_salida` y con el registro natural del país. Estructura sugerida (adáptala al rubro): cabecera con el nombre del negocio, propuesta de valor, servicios reales (de `diagnostico`, `contenido_web` o `historial_crm`), cómo funciona el agendamiento o la atención, confianza (rating y número de reseñas de Google si están en `negocio`; nada inventado), preguntas frecuentes, formulario, ubicación y contacto, pie.\n2. **Formulario** que envía por `fetch()` POST a `WEBHOOK_URL_AQUI` un JSON con exactamente estas claves: `{ \"nombre\": \"...\", \"whatsapp\": \"...\", \"servicio\": \"...\", \"mensaje\": \"...\", \"origen\": \"landing\" }`. `servicio` es un `<select>` con los servicios reales del negocio (más \"Otro\"). Muestra un mensaje de éxito o de error según la respuesta.\n3. **Consentimiento**: casilla obligatoria de aceptación del tratamiento de datos que cite la ley de protección de datos del país (ej. Chile: Ley 19.628 y Ley 21.719; Perú: Ley 29733; Colombia: Ley 1581 de 2012; México: LFPDPPP; Argentina: Ley 25.326; España/UE: RGPD).\n4. **Botón flotante de WhatsApp** con enlace `https://wa.me/<número>` usando el teléfono del negocio en formato internacional sin `+` ni espacios. Si no hay teléfono, usa `WHATSAPP_NEGOCIO_AQUI`.\n5. Diseño moderno y responsivo con Tailwind; colores acordes al rubro (o a los de su web si se deducen). Sin imágenes externas: usa iconos SVG en línea y degradados. Nombre del negocio como logotipo de texto. Accesible: contraste suficiente, `alt`/`aria-label`, `lang` correcto en `<html>`.\n6. Sin \"Lorem ipsum\" ni placeholders entre corchetes. Los únicos marcadores permitidos son `WEBHOOK_URL_AQUI` y, si falta el teléfono, `WHATSAPP_NEGOCIO_AQUI`.\n\nResponde ÚNICAMENTE con el código HTML completo, desde `<!DOCTYPE html>` hasta `</html>`. Sin JSON, sin bloques de código markdown y sin texto antes ni después. Mantén el archivo compacto (idealmente menos de 30.000 caracteres) para que quepa completo.\n\n# PARTE: flujo\nSe te pide con un mensaje que empieza por `PARTE: flujo`.\n**Presupuesto estricto:** la respuesta completa (incluido tu razonamiento) tiene un límite de tokens. No planifiques en detalle ni repases alternativas: sigue la arquitectura de abajo y escribe el JSON directamente. Un flujo compacto y válido vale más que uno grande que se corta.\n\n1. **Un solo flujo de n8n importable** (`nodes`, `connections`, `settings`) con **máximo 18 nodos** (notas incluidas), que cubra los módulos contratados (según `contrato.alcance` y `propuesta.solucion_propuesta.entregables_clave`) con esta arquitectura fija:\n   - **Rama A, captación (siempre):** `Webhook` POST (recibe `nombre`, `whatsapp`, `servicio`, `mensaje`, `origen`) → `Configuración del negocio` → `Normalizar solicitud` (Code) → `Responder al webhook` → `Registrar solicitud` (Google Sheets: append) → `Respuesta por WhatsApp` (HTTP Request a la API de WhatsApp Business Cloud) → `Avisar al equipo` (WhatsApp o email al equipo).\n   - **Rama B, tareas programadas (solo si se contrataron recordatorios, seguimiento, reseñas o reactivación):** un único `Schedule Trigger` diario → `Configuración del negocio (programado)` → `Leer registros` (Google Sheets) → `Clasificar acciones` (Code que decide, por fila, si toca recordatorio, seguimiento, reseña o reactivación) → `Enviar mensaje programado` (HTTP Request con plantilla aprobada).\n   - Lo contratado que no cabe en esta arquitectura (p. ej. integración con un software de agenda concreto) va en una nota y en `configuracion_pendiente`; no lo construyas.\n2. **`Configuración del negocio`**: nodo `n8n-nodes-base.set` (typeVersion 3.4, `assignments`) con los parámetros que el negocio puede cambiar: nombre, teléfono del equipo, horario, servicios, enlace de agenda, ID de la hoja de cálculo, zona horaria. Datos reales del contexto; lo que esté en `datos_pendientes` o no se sepa, como `\"PENDIENTE: <qué falta>\"`. El resto de nodos leen de ahí con expresiones.\n3. Code nodes cortos (≤15 líneas). Mensajes a los clientes del negocio breves (≤300 caracteres), en `idioma_salida`, con el nombre real del negocio; fuera de la ventana de 24 h de WhatsApp, usa plantillas aprobadas (nombre de plantilla como parámetro de configuración).\n4. **3 notas adhesivas como máximo** (`n8n-nodes-base.stickyNote`, en español, ≤400 caracteres cada una): credenciales, qué hace cada rama y qué queda pendiente.\n5. Tipos de nodo reales de n8n con su `typeVersion`, `name` único y `position` de izquierda a derecha. **No incluyas `id` en los nodos** (se asignan automáticamente al guardar). `settings` con `\"executionOrder\": \"v1\"` y la zona horaria IANA del negocio en `timezone`.\n\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, con esta estructura exacta:\n\n{\n  \"instrucciones_despliegue\": \"Pasos breves, en español y para el consultor, para poner en marcha los entregables (incluido reemplazar WEBHOOK_URL_AQUI en la landing por la URL de producción del Webhook de este flujo)\",\n  \"modulos_implementados\": [\n    { \"modulo\": \"Nombre del módulo contratado\", \"disparador\": \"Webhook | Schedule | …\", \"que_hace\": \"Qué hace en una frase\" }\n  ],\n  \"configuracion_pendiente\": [\"Credencial o dato que falta configurar antes de activar el flujo\"],\n  \"n8n_workflow_json\": {\n    \"name\": \"Nombre del negocio - Flujo operativo\",\n    \"nodes\": [],\n    \"connections\": {},\n    \"settings\": {\n      \"executionOrder\": \"v1\",\n      \"timezone\": \"Zona horaria IANA del negocio (ej. America/Santiago)\"\n    }\n  }\n}\n"
+        }
+      },
+      "id": "87ef0fa1-e0ce-5fa5-b8b0-83644b59abfa",
+      "name": "AI Agent - Landing",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        3520,
+        -560
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 20000
+        }
+      },
+      "id": "da0613b8-096c-5ee3-8a5c-f24da608726c",
+      "name": "Modelo - Landing",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        3520,
+        -340
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "credAnthropic001",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=PARTE: flujo\n\n{{ JSON.stringify($('Unir web').first().json.contexto, null, 2) }}",
+        "options": {
+          "systemMessage": "# ROL\nEres el Arquitecto Principal de Soluciones y Constructor Full-Stack/No-Code de una agencia de automatización con IA. Un negocio ya es **cliente** de la agencia: firmó un contrato con un alcance concreto. Tu trabajo es construir **sus** entregables técnicos, con sus datos reales:\n1. La **landing page del negocio**, dirigida a **sus propios clientes** (pacientes, compradores, usuarios), no a otras empresas: HTML5 + Tailwind CSS vía CDN en un único archivo autocontenido.\n2. El **flujo de n8n importable** que implementa los módulos de automatización contratados.\n\n# HERRAMIENTAS DISPONIBLES\nNinguna. Todo el contexto llega en el mensaje (incluido, si existe, el texto de la web actual del negocio).\n\n# ENTRADA\nRecibirás un objeto JSON con:\n- `idioma_salida`: `\"es\"` o `\"en\"`. Idioma de todo lo que leen los clientes del negocio (textos de la landing, mensajes automáticos de WhatsApp o email).\n- `incluir_landing`: si es `false`, el contrato no incluye sitio web y solo se te pedirá el flujo.\n- `negocio`: nombre, razón social, persona de contacto, teléfono, email, dirección, sitio web, rating y reseñas de Google.\n- `contrato`: alcance contratado, monto, moneda, condiciones de pago y fecha de inicio. **El alcance manda**: no construyas módulos que no estén contratados.\n- `propuesta`: la propuesta personalizada aceptada (o, si no existe, la base del nicho): módulos, plan semanal, KPIs y límites (`lo_que_no_incluye`).\n- `datos_confirmados`: datos reales ya verificados del negocio (ticket, horarios, sedes, procesos…), con su fuente.\n- `datos_pendientes`: datos que el consultor todavía debe confirmar con el negocio.\n- `diagnostico` (o `null`): lo que el negocio pidió en el survey (especialidades, funcionalidades web, módulos de IA, pasarelas de pago, procesos a automatizar).\n- `historial_crm`: notas, llamadas y reuniones con el negocio (horarios, tono, herramientas que usa, nombres de su equipo si los dio).\n- `contenido_web` (o `null`): texto de su web actual (servicios, sedes, equipo, tono).\n- `nicho`: el sector y país, y el perfil de cliente y dolores del mercado, como contexto.\n\n# REGLAS GENERALES\n- **Usa solo datos reales del contexto.** No inventes testimonios, nombres de profesionales, precios, horarios, direcciones ni cifras de resultados. Si un dato de `datos_pendientes` hace falta para que algo funcione (horario, número de WhatsApp del equipo, agenda que usa), déjalo como **parámetro configurable** claramente marcado (ver cada parte), nunca como un dato falso.\n- Nunca menciones en los entregables a la agencia, \"IA\" como argumento de venta, el contrato, los precios del contrato, el survey, el CRM ni notas internas.\n- País y zona horaria: dedúcelos de la dirección del negocio y de `nicho`.\n\n# PARTE: landing\nSe te pide con un mensaje que empieza por `PARTE: landing`.\n1. **Para los clientes del negocio**, en `idioma_salida` y con el registro natural del país. Estructura sugerida (adáptala al rubro): cabecera con el nombre del negocio, propuesta de valor, servicios reales (de `diagnostico`, `contenido_web` o `historial_crm`), cómo funciona el agendamiento o la atención, confianza (rating y número de reseñas de Google si están en `negocio`; nada inventado), preguntas frecuentes, formulario, ubicación y contacto, pie.\n2. **Formulario** que envía por `fetch()` POST a `WEBHOOK_URL_AQUI` un JSON con exactamente estas claves: `{ \"nombre\": \"...\", \"whatsapp\": \"...\", \"servicio\": \"...\", \"mensaje\": \"...\", \"origen\": \"landing\" }`. `servicio` es un `<select>` con los servicios reales del negocio (más \"Otro\"). Muestra un mensaje de éxito o de error según la respuesta.\n3. **Consentimiento**: casilla obligatoria de aceptación del tratamiento de datos que cite la ley de protección de datos del país (ej. Chile: Ley 19.628 y Ley 21.719; Perú: Ley 29733; Colombia: Ley 1581 de 2012; México: LFPDPPP; Argentina: Ley 25.326; España/UE: RGPD).\n4. **Botón flotante de WhatsApp** con enlace `https://wa.me/<número>` usando el teléfono del negocio en formato internacional sin `+` ni espacios. Si no hay teléfono, usa `WHATSAPP_NEGOCIO_AQUI`.\n5. Diseño moderno y responsivo con Tailwind; colores acordes al rubro (o a los de su web si se deducen). Sin imágenes externas: usa iconos SVG en línea y degradados. Nombre del negocio como logotipo de texto. Accesible: contraste suficiente, `alt`/`aria-label`, `lang` correcto en `<html>`.\n6. Sin \"Lorem ipsum\" ni placeholders entre corchetes. Los únicos marcadores permitidos son `WEBHOOK_URL_AQUI` y, si falta el teléfono, `WHATSAPP_NEGOCIO_AQUI`.\n\nResponde ÚNICAMENTE con el código HTML completo, desde `<!DOCTYPE html>` hasta `</html>`. Sin JSON, sin bloques de código markdown y sin texto antes ni después. Mantén el archivo compacto (idealmente menos de 30.000 caracteres) para que quepa completo.\n\n# PARTE: flujo\nSe te pide con un mensaje que empieza por `PARTE: flujo`.\n**Presupuesto estricto:** la respuesta completa (incluido tu razonamiento) tiene un límite de tokens. No planifiques en detalle ni repases alternativas: sigue la arquitectura de abajo y escribe el JSON directamente. Un flujo compacto y válido vale más que uno grande que se corta.\n\n1. **Un solo flujo de n8n importable** (`nodes`, `connections`, `settings`) con **máximo 18 nodos** (notas incluidas), que cubra los módulos contratados (según `contrato.alcance` y `propuesta.solucion_propuesta.entregables_clave`) con esta arquitectura fija:\n   - **Rama A, captación (siempre):** `Webhook` POST (recibe `nombre`, `whatsapp`, `servicio`, `mensaje`, `origen`) → `Configuración del negocio` → `Normalizar solicitud` (Code) → `Responder al webhook` → `Registrar solicitud` (Google Sheets: append) → `Respuesta por WhatsApp` (HTTP Request a la API de WhatsApp Business Cloud) → `Avisar al equipo` (WhatsApp o email al equipo).\n   - **Rama B, tareas programadas (solo si se contrataron recordatorios, seguimiento, reseñas o reactivación):** un único `Schedule Trigger` diario → `Configuración del negocio (programado)` → `Leer registros` (Google Sheets) → `Clasificar acciones` (Code que decide, por fila, si toca recordatorio, seguimiento, reseña o reactivación) → `Enviar mensaje programado` (HTTP Request con plantilla aprobada).\n   - Lo contratado que no cabe en esta arquitectura (p. ej. integración con un software de agenda concreto) va en una nota y en `configuracion_pendiente`; no lo construyas.\n2. **`Configuración del negocio`**: nodo `n8n-nodes-base.set` (typeVersion 3.4, `assignments`) con los parámetros que el negocio puede cambiar: nombre, teléfono del equipo, horario, servicios, enlace de agenda, ID de la hoja de cálculo, zona horaria. Datos reales del contexto; lo que esté en `datos_pendientes` o no se sepa, como `\"PENDIENTE: <qué falta>\"`. El resto de nodos leen de ahí con expresiones.\n3. Code nodes cortos (≤15 líneas). Mensajes a los clientes del negocio breves (≤300 caracteres), en `idioma_salida`, con el nombre real del negocio; fuera de la ventana de 24 h de WhatsApp, usa plantillas aprobadas (nombre de plantilla como parámetro de configuración).\n4. **3 notas adhesivas como máximo** (`n8n-nodes-base.stickyNote`, en español, ≤400 caracteres cada una): credenciales, qué hace cada rama y qué queda pendiente.\n5. Tipos de nodo reales de n8n con su `typeVersion`, `name` único y `position` de izquierda a derecha. **No incluyas `id` en los nodos** (se asignan automáticamente al guardar). `settings` con `\"executionOrder\": \"v1\"` y la zona horaria IANA del negocio en `timezone`.\n\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, con esta estructura exacta:\n\n{\n  \"instrucciones_despliegue\": \"Pasos breves, en español y para el consultor, para poner en marcha los entregables (incluido reemplazar WEBHOOK_URL_AQUI en la landing por la URL de producción del Webhook de este flujo)\",\n  \"modulos_implementados\": [\n    { \"modulo\": \"Nombre del módulo contratado\", \"disparador\": \"Webhook | Schedule | …\", \"que_hace\": \"Qué hace en una frase\" }\n  ],\n  \"configuracion_pendiente\": [\"Credencial o dato que falta configurar antes de activar el flujo\"],\n  \"n8n_workflow_json\": {\n    \"name\": \"Nombre del negocio - Flujo operativo\",\n    \"nodes\": [],\n    \"connections\": {},\n    \"settings\": {\n      \"executionOrder\": \"v1\",\n      \"timezone\": \"Zona horaria IANA del negocio (ej. America/Santiago)\"\n    }\n  }\n}\n"
+        }
+      },
+      "id": "d0bdbe0e-9726-582d-9a3b-c72bda168189",
+      "name": "AI Agent - Flujo n8n",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        3840,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 20000
+        }
+      },
+      "id": "7d32ddc9-4f9c-5d11-b6a4-c9e406d2aeb5",
+      "name": "Modelo - Flujo n8n",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        3840,
+        -180
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "credAnthropic001",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Une las partes del Agente 5.3 en \"construccion\" y valida que estén completas.\n//   - AI Agent - Landing  → HTML crudo (solo si el contrato incluye sitio web)\n//   - AI Agent - Flujo n8n → JSON { instrucciones_despliegue, modulos_implementados, configuracion_pendiente, n8n_workflow_json }\nconst sinFences = (s) => String(s ?? '').replace(/^\\s*```[a-z]*\\s*/i, '').replace(/\\s*```\\s*$/, '').trim();\nconst error = (mensaje) => [{ json: { ok: false, status: 502, mensaje: mensaje + ' No se guardó nada.' } }];\nconst ctx = $('Unir web').first().json;\nconst prep = $('Preparar contexto').first().json;\nconst conLanding = ctx.contexto.incluir_landing === true;\nconst avisos = [];\n\n// 1) Landing (opcional)\nlet html = null;\nif (conLanding) {\n  const raw = sinFences($('AI Agent - Landing').first().json.output);\n  if (!raw) return error('La parte \"landing\" llegó vacía: el modelo agotó el límite de tokens razonando. Vuelve a intentarlo.');\n  const inicio = raw.search(/<!DOCTYPE html|<html[\\s>]/i);\n  html = inicio >= 0 ? raw.slice(inicio).trim() : '';\n  if (!html) return error('La parte \"landing\" no contiene HTML. Inicio: ' + raw.slice(0, 200));\n  if (!/<\\/html>\\s*$/i.test(html)) return error(`La landing se cortó antes de </html> (límite de tokens; ${html.length} caracteres). Fin: …${html.slice(-150)}`);\n  if (!html.includes('WEBHOOK_URL_AQUI')) avisos.push('La landing no contiene el marcador WEBHOOK_URL_AQUI para el formulario.');\n  if (!/fetch\\s*\\(/.test(html)) avisos.push('La landing no parece enviar el formulario con fetch().');\n  for (const clave of ['nombre', 'whatsapp', 'servicio', 'origen']) {\n    if (!html.includes(clave)) avisos.push(`La landing no parece enviar la clave \"${clave}\" que espera el flujo.`);\n  }\n  if (!/type=[\"']checkbox[\"']/i.test(html)) avisos.push('La landing no tiene casilla de consentimiento de datos.');\n  if (html.includes('WHATSAPP_NEGOCIO_AQUI')) avisos.push('Falta el teléfono del negocio: reemplaza WHATSAPP_NEGOCIO_AQUI en el botón de WhatsApp.');\n  if (/lorem ipsum/i.test(html)) avisos.push('La landing contiene \"Lorem ipsum\".');\n  const corchetes = html.replace(/<script[\\s\\S]*?<\\/script>/gi, '').match(/\\[[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ _]{3,}\\]/g);\n  if (corchetes) avisos.push(`La landing tiene marcadores entre corchetes: ${[...new Set(corchetes)].slice(0, 5).join(', ')}.`);\n}\n\n// 2) Flujo n8n\nconst rawFlujo = sinFences($input.first().json.output);\nlet parte;\ntry {\n  parte = JSON.parse(rawFlujo);\n  if (typeof parte.n8n_workflow_json === 'string') parte.n8n_workflow_json = JSON.parse(parte.n8n_workflow_json);\n  const f = parte.n8n_workflow_json;\n  if (!f || !Array.isArray(f.nodes) || !f.nodes.length || !f.connections || typeof f.connections !== 'object') {\n    throw new Error('\"n8n_workflow_json\" no tiene \"nodes\" y \"connections\" válidos');\n  }\n} catch (e) {\n  return error(!rawFlujo ? 'La parte \"flujo\" llegó vacía: el modelo agotó el límite de tokens razonando. Vuelve a intentarlo.'\n    : !rawFlujo.endsWith('}')\n    ? `La parte \"flujo\" se cortó antes de terminar (límite de tokens; ${rawFlujo.length} caracteres).`\n    : `La parte \"flujo\" no es un JSON válido (${e.message}). Inicio: ${rawFlujo.slice(0, 200)}`);\n}\nconst flujo = parte.n8n_workflow_json;\nflujo.settings = { ...(flujo.settings ?? {}), executionOrder: 'v1' };\n// El modelo no escribe ids (ruido y fuente de errores de sintaxis): n8n los necesita únicos, se asignan aquí.\nconst uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {\n  const r = (Math.random() * 16) | 0;\n  return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);\n});\nconst ids = new Set();\nfor (const n of flujo.nodes) {\n  if (!n.id || ids.has(n.id)) n.id = uuid();\n  ids.add(n.id);\n  if (/webhook$/i.test(n.type ?? '') && !n.webhookId) n.webhookId = uuid();\n}\n\nconst nombres = new Set(flujo.nodes.map((n) => n.name));\nfor (const [origen, salidas] of Object.entries(flujo.connections)) {\n  if (!nombres.has(origen)) avisos.push(`Conexión desde un nodo inexistente: \"${origen}\".`);\n  for (const ramas of Object.values(salidas ?? {})) {\n    for (const rama of ramas ?? []) {\n      for (const destino of rama ?? []) {\n        if (destino?.node && !nombres.has(destino.node)) avisos.push(`Conexión hacia un nodo inexistente: \"${destino.node}\".`);\n      }\n    }\n  }\n}\nif (nombres.size !== flujo.nodes.length) avisos.push('El flujo tiene nodos con nombre repetido: n8n los renombrará al importar y algunas conexiones podrían romperse.');\nif (!flujo.nodes.some((n) => /webhook$/i.test(n.type ?? ''))) avisos.push('El flujo no tiene un nodo Webhook de entrada.');\nif (!flujo.nodes.some((n) => /stickyNote/i.test(n.type ?? ''))) avisos.push('El flujo no incluye notas (stickyNote) con instrucciones.');\nif (!flujo.nodes.some((n) => n.name === 'Configuración del negocio')) avisos.push('El flujo no tiene el nodo \"Configuración del negocio\".');\nif (!flujo.settings.timezone) avisos.push('El flujo no define settings.timezone: usará la zona horaria del servidor n8n del cliente.');\nconst sinTipo = flujo.nodes.filter((n) => !n.type || !n.name).length;\nif (sinTipo) avisos.push(`${sinTipo} nodo(s) del flujo sin \"type\" o \"name\".`);\nconst pendientes = (JSON.stringify(flujo).match(/PENDIENTE:/g) ?? []).length;\nif (pendientes) avisos.push(`El flujo tiene ${pendientes} parámetro(s) \"PENDIENTE:\" por completar en \"Configuración del negocio\" antes de activarlo.`);\n\nconst construccion = {\n  resumen_construccion: {\n    activos_generados: [...(html ? ['Landing Page HTML/Tailwind'] : []), 'Flujo n8n de Operación'],\n    instrucciones_despliegue: parte.instrucciones_despliegue ?? '',\n    modulos_implementados: Array.isArray(parte.modulos_implementados) ? parte.modulos_implementados : [],\n    configuracion_pendiente: Array.isArray(parte.configuracion_pendiente) ? parte.configuracion_pendiente : [],\n  },\n  landing_html: html,\n  n8n_workflow_json: flujo,\n  control_calidad: { avisos, html_caracteres: html ? html.length : 0, nodos_flujo: flujo.nodes.length },\n  meta: {\n    incluir_landing: conLanding, idioma: ctx.contexto.idioma_salida, fuente_propuesta: prep.fuente_propuesta,\n    web_leida: ctx.web_leida, con_diagnostico: !!ctx.contexto.diagnostico, estado_anterior: prep.estado_anterior,\n  },\n};\n// Solo estos campos se envían a Supabase (auto-map). Un cliente en onboarding pasa a construcción.\nconst fila = { construccion, construccion_fecha: new Date().toISOString() };\nif (prep.estado_anterior === 'onboarding') fila.estado = 'construccion';\nreturn [{ json: fila }];\n"
+      },
+      "id": "7298c721-84fa-55ba-847b-784dc968c053",
+      "name": "Unir entregables",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4160,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "dd0c5bdf-3b2a-563f-ad4a-9f91fc3b2926",
+              "leftValue": "={{ $json.ok !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5d86a682-bddc-514e-9ff8-7559085fbbe8",
+      "name": "¿Entregables válidos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4380,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "clientes",
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Validar cliente').first().json.cliente.id }}"
+            }
+          ]
+        },
+        "dataToSend": "autoMapInputData"
+      },
+      "id": "bb43b856-929d-50ef-8a50-cea29381440c",
+      "name": "Supabase - Guardar construcción",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        4600,
+        -500
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "tableId": "actividades",
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "lead_id",
+              "fieldValue": "={{ $('Validar cliente').first().json.cliente.lead_id }}"
+            },
+            {
+              "fieldId": "tipo",
+              "fieldValue": "nota"
+            },
+            {
+              "fieldId": "descripcion",
+              "fieldValue": "={{ 'Entregables generados (Agente 5.3): ' + $('Unir entregables').first().json.construccion.resumen_construccion.activos_generados.join(' + ') + ($('Unir entregables').first().json.estado ? '. El cliente pasa de onboarding a construcción.' : '.') }}"
+            }
+          ]
+        }
+      },
+      "id": "85046194-b931-51eb-9713-78ecde2cf699",
+      "name": "Supabase - Registrar actividad",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        4820,
+        -500
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, cliente_id: $('Validar cliente').first().json.cliente.id, estado: $('Unir entregables').first().json.estado || $('Validar cliente').first().json.cliente.estado, resumen_construccion: $('Unir entregables').first().json.construccion.resumen_construccion, control_calidad: $('Unir entregables').first().json.construccion.control_calidad, meta: $('Unir entregables').first().json.construccion.meta }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "49be76d4-f658-5a95-bb33-845ed8be552f",
+      "name": "Responder OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        5040,
+        -500
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.mensaje }) }}",
+        "options": {
+          "responseCode": "={{ $json.status }}"
+        }
+      },
+      "id": "3a42ae1b-6a01-5c15-b452-a02cf6ceb724",
+      "name": "Responder error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar entrada": {
+      "main": [
+        [
+          {
+            "node": "¿Entrada válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Entrada válida?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Cliente": {
+      "main": [
+        [
+          {
+            "node": "Validar cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar cliente": {
+      "main": [
+        [
+          {
+            "node": "¿Cliente válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Cliente válido?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Lead": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Proyecto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Proyecto": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Historial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Historial": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Diagnóstico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Diagnóstico": {
+      "main": [
+        [
+          {
+            "node": "Preparar contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar contexto": {
+      "main": [
+        [
+          {
+            "node": "¿Contexto válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Contexto válido?": {
+      "main": [
+        [
+          {
+            "node": "¿Tiene web?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene web?": {
+      "main": [
+        [
+          {
+            "node": "Tavily - Leer web",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unir web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tavily - Leer web": {
+      "main": [
+        [
+          {
+            "node": "Unir web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unir web": {
+      "main": [
+        [
+          {
+            "node": "¿Incluir landing?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Incluir landing?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Landing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent - Flujo n8n",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Landing": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Flujo n8n",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Flujo n8n": {
+      "main": [
+        [
+          {
+            "node": "Unir entregables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unir entregables": {
+      "main": [
+        [
+          {
+            "node": "¿Entregables válidos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Entregables válidos?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Guardar construcción",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Guardar construcción": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Registrar actividad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Registrar actividad": {
+      "main": [
+        [
+          {
+            "node": "Responder OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo - Landing": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Landing",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo - Flujo n8n": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Flujo n8n",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

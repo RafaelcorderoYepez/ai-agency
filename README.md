@@ -20,6 +20,7 @@ El proyecto incluye además una **Herramienta de Diagnóstico y Preventa**: un f
    │ 4. Comercial            │  propuesta comercial base del nicho
    │ 5. Constructor          │  landing HTML + flujo n8n importable para el cliente
    │    └ 5.2 Config.        │  configuración de la app de diagnóstico (es/en)
+   │    └ 5.3 Por cliente    │  landing + flujo n8n con los datos reales de un cliente
    └────────────┬────────────┘
                 │ cada agente guarda su resultado en una columna jsonb
          Supabase: "Proyectos"
@@ -43,12 +44,14 @@ Cada agente es un **flujo de n8n** que se dispara por webhook con `{ "proyecto_i
 | 5 | Constructor | `agente-constructor` | research + copy + propuesta | `output_construccion` | `construido` |
 | 4.2 | Propuesta personalizada | `agente-propuesta-personalizada` (body `{ "lead_id" }`) | un lead del CRM + propuesta base, diagnóstico, historial, contrato y su web | `leads.propuesta_ia` | _(no cambia)_ |
 | 5.2 | Configurador Diagnóstico | `agente-diagnostico` | research + propuesta | `config_diagnostico` | _(no cambia)_ |
+| 5.3 | Constructor por cliente | `agente-constructor-cliente` (body `{ "cliente_id", "incluir_landing"?, "forzar"? }`) | un cliente: contrato, propuesta personalizada, diagnóstico, notas del CRM y su web | `clientes.construccion` | cliente `onboarding` → `construccion` |
 
 Notas:
 - **Agente 3:** llama a Google Places API (New), elimina duplicados y descarta los negocios sin teléfono ni web, con un máximo de 45 leads. Nunca hace retroceder el `estado` de un proyecto.
 - **Agente 4:** todo lo que genera va dirigido al cliente salvo `notas_internas`, que son supuestos y cifras que el vendedor debe confirmar. **Hay que quitarlas antes de enviar una propuesta.**
 - **Agente 5:** hace dos llamadas al modelo, una para la landing y otra para el flujo. Tarda unos 3 minutos. `python3 exportar_construccion.py <id>` exporta sus entregables a `entregables/proyecto_<id>/`.
 - **Agente 4.2:** reescribe la propuesta base del nicho para **un negocio concreto** (se lanza desde la ficha del lead en el CRM, desde la etapa "Respondió"). Usa su diagnóstico, tus notas del CRM, su contrato si ya es cliente (lo respeta exactamente) y el texto de su web (Tavily). Resuelve los supuestos de `notas_internas` y separa una parte **solo interna** (supuestos resueltos, pendientes de confirmar, notas) que nunca se exporta. Tarda 1–2 minutos. Convive con la propuesta de plantilla del Panel de Consultor.
+- **Agente 5.3:** construye los entregables de **un cliente** (se lanza desde su ficha en `/clientes`, en Onboarding o Construcción). La landing es para **los clientes del negocio** (pacientes, compradores): sus servicios reales, formulario `{nombre, whatsapp, servicio, mensaje, origen}`, consentimiento según la ley de datos del país y botón de WhatsApp. Solo se genera si el contrato incluye sitio web (casilla marcada según el alcance). El flujo de n8n implementa **todos los módulos contratados**, con un nodo "Configuración del negocio" donde lo que falta confirmar queda como `PENDIENTE: …`. Nunca inventa datos (testimonios, precios, horarios) ni usa las notas internas. Tarda unos 3 minutos. `python3 exportar_construccion.py --cliente <uuid>` lo exporta a `entregables/cliente_<nombre>/`.
 - **Agente 5.2:** genera la configuración en español (la versión canónica, con los precios) más `traduccion_en`, que contiene solo los textos en el mismo orden.
 - Si un proyecto ya tiene resultado o está en un estado inesperado, el webhook responde **409**. Para forzar la ejecución, añade `"forzar": true` al body.
 
@@ -96,6 +99,7 @@ Cuando un lead del CRM llega a **Ganado**, su ficha muestra **"Convertir en clie
 
 - **Todo cliente viene de un lead del CRM** (si llega por otra vía, crea antes un lead manual). Un lead que es cliente **no se puede borrar**: hay que eliminar primero el cliente.
 - **Propuesta personalizada:** la ficha muestra la del Agente 4.2, heredada de su lead.
+- **Entregables (Agente 5.3):** genera la landing y el flujo de n8n del cliente; vista previa, descarga de `index.html` y del flujo `.json`, módulos implementados, configuración pendiente y avisos de calidad. Al generarlos, un cliente en Onboarding pasa a Construcción (queda anotado en el historial de su lead).
 - **Estados:** `onboarding → construcción → piloto → activo / pausado / terminado`.
 - **Onboarding:** lista de 8 tareas estándar (contrato, primer pago, accesos, logo, textos, fotos, dominio, WhatsApp) más las que añadas; cada casilla guarda su fecha.
 - **Pagos por hitos:** se generan solos a partir de las condiciones (p. ej. "50% al iniciar, 50% contra entrega" → dos pagos). Cada pago tiene vencimiento, estado (pendiente / pagado / anulado), fecha de pago, método y referencia o nº de factura. Avisa si los pagos no suman el monto del contrato y marca los pagos **cobrados con retraso** (con un resumen de cuántos y la media de días), para ver qué clientes suelen pagar tarde.
@@ -161,7 +165,7 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 |---|---|
 | `Proyectos` (con mayúscula) | Un nicho por fila: `estado` (enum `pendiente` → `research_listo` → `copy_listo` → `leads_listos` → `propuesta_lista` → `construido`) y una columna `jsonb` por agente (`output_research` … `output_construccion`, `config_diagnostico`). |
 | `leads` | Un negocio del embudo del CRM: origen, etapa, contacto, score y gancho del agente 3, próxima acción y valor. No se repite dentro de un proyecto (`clave_dedupe`: teléfono > dominio web > nombre). |
-| `clientes` | Un lead ganado: contrato (alcance, monto, condiciones), estado, datos fiscales y lista de onboarding (`jsonb`). |
+| `clientes` | Un lead ganado: contrato (alcance, monto, condiciones), estado, datos fiscales, lista de onboarding (`jsonb`) y sus entregables del Agente 5.3 (`construccion`). |
 | `pagos` | Hitos de cobro de cada cliente: monto, vencimiento, estado, fecha de pago, método y referencia. |
 | `agencia` | Una sola fila con los datos y el branding de la agencia (membrete y firma de las propuestas). |
 | `actividades` | Historial de cada lead: WhatsApp, llamadas, notas, reuniones, cambios de etapa, importaciones. |
@@ -203,11 +207,11 @@ El webhook responde `200` con el resultado del agente, o `{ ok: false, error }` 
 
 ```
 prompts/NN_<rol>.md          Prompts de sistema de cada agente (fuente de verdad)
-flujo_agente_N.json          Flujos de n8n importables (uno por agente; 5_2 = sub-agente)
+flujo_agente_N.json          Flujos de n8n importables (uno por agente; 4_2, 5_2, 5_3 = sub-agentes)
 flujo_recordatorio_crm.json  Email diario con cobros pendientes y seguimientos del CRM (opcional)
 scripts/n8n-setup.sh         Credenciales + importación + publicación de flujos
 scripts/sync-prompts.py      Copia cada prompt dentro de su flujo (lo ejecuta el setup)
-exportar_construccion.py     Exporta los entregables del Agente 5 a entregables/
+exportar_construccion.py     Exporta los entregables del Agente 5 (o 5.3 con --cliente) a entregables/
 docker-compose.yml           n8n local
 supabase/esquema.sql         Esquema completo de la base de datos
 supabase/migraciones/        Cambios a aplicar sobre una base existente
@@ -265,7 +269,7 @@ dashboard/                   App Next.js
 - [ ] **Despliegue:** publicar el dashboard para que el enlace del survey funcione fuera del equipo local (`NEXT_PUBLIC_URL_PUBLICA`)
 - [x] **Fase 3.1 – Clientes:** del lead ganado al cliente, onboarding y pagos por hitos con exportación a CSV
 - [x] **Fase 3.2 – Propuesta personalizada con IA (agente 4.2):** desde el lead del CRM, con su web, diagnóstico, notas y contrato; convive con la de plantilla
-- [ ] **Fase 3.3 – Construcción por cliente:** agente 5 con los datos reales del cliente
+- [x] **Fase 3.3 – Construcción por cliente (agente 5.3):** landing para los clientes del negocio y flujo n8n con los módulos contratados
 - [ ] **Fase 3.4 – Piloto y KPIs:** seguimiento semanal e informe mensual en PDF (más adelante, portal del cliente)
 
 ---

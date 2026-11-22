@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleDollarSign, ClipboardCheck, Download, ExternalLink, FileText, Loader2, Plus, Save, Sparkles, Trash2, Wand2, X } from "lucide-react";
+import { Check, CircleDollarSign, Hammer, ClipboardCheck, Download, ExternalLink, FileText, Loader2, Plus, Save, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { hoyISO } from "@/lib/crm/contacto";
@@ -23,6 +23,7 @@ import { BOTON_NEON, BOTON_PRIMARIO, INPUT_NEON } from "../diagnostico/estilosCo
 import { cx } from "../ui";
 import PropuestaIA from "../crm/PropuestaIA";
 import { EtiquetaEstadoCliente } from "./comunes";
+import EntregablesCliente from "./EntregablesCliente";
 
 type Formulario = Pick<
   ClienteConPagos,
@@ -158,7 +159,9 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
     },
     [onSesionCaducada],
   );
-  const fallo = (e: unknown) => (e as Error).message !== "401" && setAviso({ ok: false, texto: (e as Error).message });
+  const fallo = useCallback((e: unknown) => {
+    if ((e as Error).message !== "401") setAviso({ ok: false, texto: (e as Error).message });
+  }, []);
 
   useEffect(() => {
     if (!cliente.lead_id) return;
@@ -340,6 +343,11 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
                 )}
               </p>
             )}
+          </Bloque>
+
+          {/* Entregables (Agente 5.3) */}
+          <Bloque titulo={c.entregables} icono={<Hammer className="size-4" />}>
+            <EntregablesCliente cliente={cliente} api={api} onCambio={recargar} onError={fallo} />
           </Bloque>
 
           {/* Onboarding */}

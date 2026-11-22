@@ -18,6 +18,10 @@ const POR_DEFECTO: Record<IdAgente, string> = {
 export const WEBHOOK_PROPUESTA_PERSONALIZADA =
   process.env.N8N_WEBHOOK_AGENTE_4_2 || "http://localhost:5678/webhook/agente-propuesta-personalizada";
 
+/** Agente 5.3 (constructor por cliente): trabaja por cliente, no por proyecto. */
+export const WEBHOOK_CONSTRUCTOR_CLIENTE =
+  process.env.N8N_WEBHOOK_AGENTE_5_3 || "http://localhost:5678/webhook/agente-constructor-cliente";
+
 export function webhookDe(n: IdAgente): string {
   // "5.2" → N8N_WEBHOOK_AGENTE_5_2
   return process.env[`N8N_WEBHOOK_AGENTE_${String(n).replace(".", "_")}`] || POR_DEFECTO[n];

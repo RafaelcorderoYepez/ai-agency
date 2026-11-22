@@ -7,10 +7,21 @@ import { supabase } from "./supabase";
 
 export const TABLA_CLIENTES = "clientes";
 export const TABLA_PAGOS = "pagos";
+/**
+ * Columnas de un cliente para listas y fichas: todas menos "construccion" (la landing y el flujo del
+ * Agente 5.3 pesan decenas de KB; se piden con GET /api/clientes/:id/construccion).
+ */
+const COLUMNAS_CLIENTE =
+  "id,proyecto_id,lead_id,diagnostico_id,created_at,updated_at,estado,nombre_negocio,razon_social,identificador_fiscal," +
+  "contacto_nombre,email,telefono,direccion,fecha_inicio,alcance,monto_total,moneda,condiciones_pago,notas,onboarding,construccion_fecha";
+export const SELECT_CLIENTE = `${COLUMNAS_CLIENTE}, pagos(*)`;
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Errores de Supabase traducidos a una instrucción accionable. */
 export function errorClientes(mensaje: string): string {
+  if (/construccion/i.test(mensaje) && /does not exist|schema cache/i.test(mensaje)) {
+    return `${mensaje}. Falta aplicar supabase/migraciones/2026-11-22_construccion_cliente.sql en el SQL Editor de Supabase.`;
+  }
   if (/does not exist|could not find the table|schema cache/i.test(mensaje)) {
     return `${mensaje}. Falta aplicar supabase/migraciones/2026-11-22_clientes_pagos.sql en el SQL Editor de Supabase.`;
   }
