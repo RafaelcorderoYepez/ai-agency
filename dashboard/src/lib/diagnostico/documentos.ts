@@ -2,6 +2,7 @@
 // Son plantillas deterministas (sin LLM): se regeneran en vivo al editar precio, condiciones o notas.
 // Este archivo: plantillas en español y utilidades compartidas. Inglés: documentos_en.ts. Entrada: generar.ts.
 import { leyDatos } from "./config";
+import { inversionMarkdown, normasCumplimiento, slaMarkdown, type ItemInversion } from "../propuestas/comun";
 import { formatoMoneda, subtotal, total } from "./precios";
 import type { ColumnaDocumento, ConfigDiagnostico, DatosCliente, PrecioDetalle, RespuestasSurvey } from "./tipos";
 
@@ -54,109 +55,108 @@ export function tablaInversion(
 }
 
 // ---------- 1. Propuesta comercial ----------
+// El membrete (agencia, destinatario, fecha, validez) y la firma NO van aquí: los pinta
+// components/propuestas/Membrete.tsx alrededor del documento (y se añaden como texto al exportar .md).
+
+/** Bloques de la tabla de inversión según la categoría de cada línea del motor de precios. */
+const BLOQUES = {
+  es: { web: "Sitio web", ia: "Inteligencia artificial", automatizacion: "Automatización operativa", otro: "Otros" },
+  en: { web: "Website", ia: "Artificial intelligence", automatizacion: "Operational automation", otro: "Other" },
+};
+const DETALLE_BASE = {
+  es: {
+    "web-core": "Páginas principales, formulario de contacto, WhatsApp, SEO local y hosting con HTTPS",
+    "auto-base": "Levantamiento de procesos, configuración de la plataforma de automatización y alertas",
+  },
+  en: {
+    "web-core": "Core pages, contact form, WhatsApp, local SEO and HTTPS hosting",
+    "auto-base": "Process mapping, automation platform setup and alerts",
+  },
+} as Record<"es" | "en", Record<string, string>>;
+
+/** Líneas del motor de precios → filas de la tabla (con el detalle de cada ítem desde la config del nicho). */
+export function itemsInversion(c: ContextoDocumento, idioma: "es" | "en"): ItemInversion[] {
+  const f = c.config.paso_5_funcionalidades;
+  const desc = new Map<string, string>();
+  for (const it of [...f.addons_web, ...f.modulos_ia, ...c.config.paso_6_automatizacion.procesos_operativos]) {
+    if (it.descripcion) desc.set(it.nombre, it.descripcion);
+  }
+  return c.detalle.lineas.map((l) => ({
+    bloque: BLOQUES[idioma][l.categoria],
+    concepto: l.concepto,
+    detalle: DETALLE_BASE[idioma][l.id] ?? desc.get(l.concepto) ?? null,
+    monto: l.monto,
+  }));
+}
+
+/** Plan en 3 sprints, SLA y exclusiones: comunes a las dos versiones de la propuesta. */
+function bloquesContrato(web: boolean, auto: boolean) {
+  return {
+    sprints: [
+      "| Sprint | Entregables | Duración |",
+      "|---|---|---|",
+      `| Sprint 1 | Levantamiento, ${web ? "arquitectura de contenidos, diseño visual" : "mapa de procesos actuales"} y configuración de la infraestructura | 1-2 semanas |`,
+      `| Sprint 2 | ${[web && "Desarrollo del sitio y sus funcionalidades", auto && "configuración de las automatizaciones"].filter(Boolean).join(" y ") || "Construcción de los componentes acordados"}, integraciones | 2 semanas |`,
+      "| Sprint 3 | Pruebas de calidad y accesibilidad, capacitación del equipo y puesta en producción | 1-2 semanas |",
+    ].join("\n"),
+    sla: slaMarkdown("es"),
+  };
+}
+
 function propuesta(c: ContextoDocumento): string {
-  const { r, empresa, moneda, f, ley, web, auto } = datosBase(c);
-  const hoy = c.fecha;
+  const { r, empresa, moneda, f, web, auto } = datosBase(c);
+  const ctr = bloquesContrato(web, auto);
+  const p = r.presencia;
+  const procesos = r.procesos_operativos ?? [];
+
+  const situacion = [
+    `- ${empresa}${c.nicho ? `, en el sector de ${e(c.nicho)},` : ""} busca ${web && auto ? "fortalecer su presencia digital y ordenar su operación" : web ? "una presencia digital que convierta búsquedas en clientes" : "ordenar y automatizar su operación"}${r.negocio.publico_objetivo.length ? `, con foco en ${r.negocio.publico_objetivo.map(e).join(", ")}` : ""}.`,
+    ...(web && p && !p.tiene_dominio ? ["- No cuenta con dominio propio: su identidad digital y su correo dependen de terceros, lo que resta confianza."] : []),
+    ...(web && f?.addons_web?.some((a) => /agend|reserv|cita/i.test(a)) ? ["- La captación de citas depende hoy de llamadas o mensajes, con pérdida de demanda fuera del horario de atención."] : []),
+    ...(auto && procesos.length ? [`- Hay ${procesos.length} proceso${procesos.length === 1 ? "" : "s"} administrativo${procesos.length === 1 ? "" : "s"} que hoy se ${procesos.length === 1 ? "hace" : "hacen"} a mano, con riesgo de errores y sobrecarga del equipo.`] : []),
+  ];
+
   const alcance: string[] = [];
   if (web) {
     alcance.push(
-      "### Sitio web corporativo",
-      "Sitio web profesional, responsive y optimizado para buscadores (SEO local), con formulario de contacto conectado a su equipo comercial.",
-      "",
-      `**${o(c.config.paso_4_especialidades.titulo_paso)} a destacar:**`,
-      lista(r.especialidades),
-      "",
-      "**Funcionalidades adicionales:**",
-      lista(f?.addons_web),
-      "",
-      "**Módulos de inteligencia artificial:**",
-      lista(f?.modulos_ia),
-      "",
-      "**Medios de pago integrados:**",
-      lista(f?.pasarelas_pago, "_Sin pasarela de pago en esta etapa._"),
-      "",
+      "### 3.1 Sitio web",
+      "Sitio profesional y responsive, con SEO local, formulario de contacto con consentimiento de datos, botón de WhatsApp y analítica de conversión.",
+      ...(r.especialidades?.length ? [`**${o(c.config.paso_4_especialidades.titulo_paso)}:**`, lista(r.especialidades)] : []),
+      ...(f?.addons_web?.length ? ["**Funcionalidades:**", lista(f.addons_web)] : []),
+      ...(f?.modulos_ia?.length ? ["**Inteligencia artificial:**", lista(f.modulos_ia)] : []),
+      ...(f?.pasarelas_pago?.length ? ["**Medios de pago:**", lista(f.pasarelas_pago)] : []),
     );
   }
-  if (auto) {
-    alcance.push(
-      "### Automatización operativa",
-      "Flujos automatizados que eliminan tareas manuales repetitivas, con alertas a su equipo y trazabilidad de cada ejecución.",
-      "",
-      "**Procesos incluidos:**",
-      lista(r.procesos_operativos, "- Proceso operativo a definir en el levantamiento inicial."),
-      "",
-    );
-  }
+  if (auto) alcance.push(`### ${web ? "3.2" : "3.1"} Automatización operativa`, "Flujos automatizados con alertas al equipo y registro de cada ejecución.", lista(procesos, "- Proceso a definir en el levantamiento inicial."));
 
-  return `# Propuesta comercial: ${empresa}
-
-**Preparada para:** ${o(c.cliente.nombre)}${r.negocio.razon_social ? ` · ${e(r.negocio.razon_social)}` : ""}
-**Fecha:** ${fechaLarga(hoy)} · **Validez:** hasta el ${fechaLarga(sumarDias(hoy, 30))}
-**Preparada por:** ${o(c.config.branding.titulo_header)}
-
----
-
-## 1. Contexto
-
-Gracias por completar nuestro diagnóstico. A partir de sus respuestas, proponemos un plan concreto para ${empresa}${c.nicho ? ` dentro del sector de ${e(c.nicho)}` : ""}, orientado a ${r.negocio.publico_objetivo.length ? `atraer y atender mejor a: ${r.negocio.publico_objetivo.map(e).join(", ")}` : "atraer y atender mejor a sus clientes"}.
-
-## 2. Alcance del proyecto
-
-${alcance.join("\n")}
-### Fuera de alcance
-- Producción de fotografía, video o redacción de contenidos extensos (se pueden cotizar aparte).
-- Costos de terceros: dominio, hosting, licencias, comisiones de pasarelas de pago o tarifas de mensajería.
-- Cambios de alcance posteriores a la aprobación del diseño, que se cotizan por separado.
-
-## 3. Inversión
-
-${tablaInversion(c)}
-
-Valores expresados en ${moneda}. Los impuestos se aplican según la legislación vigente.
-
-**Condiciones de pago:** ${o(c.condiciones)}
-
-## 4. Marco legal y protección de datos
-
-${e(c.config.branding.aviso_legal_pie)}
-
-- Tratamos los datos personales de sus clientes${ley ? ` conforme a la ${ley}` : " conforme a la normativa local de protección de datos"}, solo para los fines del proyecto.
-- Firmamos un acuerdo de confidencialidad y, si corresponde, un acuerdo de encargo de tratamiento de datos.
-- El código, los contenidos y las cuentas creadas para el proyecto quedan a nombre de ${empresa}.
-
-## 5. Plan de trabajo (3 sprints de 2 semanas)
-
-| Sprint | Objetivo | Entregables |
-|---|---|---|
-| Sprint 1 (sem. 1-2) | Descubrimiento y diseño | Levantamiento de requerimientos, ${web ? "mapa del sitio y diseño visual aprobado" : "mapa de procesos actuales"}, accesos a herramientas |
-| Sprint 2 (sem. 3-4) | Construcción | ${[web && "sitio web funcional en entorno de pruebas", auto && "flujos de automatización configurados"].filter(Boolean).join(" y ") || "componentes acordados"}, integraciones |
-| Sprint 3 (sem. 5-6) | Pruebas y lanzamiento | QA, ajustes, capacitación a su equipo y puesta en producción |
-
-## 6. Nivel de servicio (SLA)
-
-| Indicador | Compromiso |
-|---|---|
-| Respuesta a consultas | 24 horas hábiles |
-| Incidencias críticas (servicio caído) | Atención en 4 horas hábiles |
-| Incidencias menores | Resolución en 3 días hábiles |
-| Garantía post-lanzamiento | 30 días de corrección de errores sin costo |
-| Disponibilidad del hosting recomendado | 99,5% mensual |
-
-## 7. Próximos pasos
-
-1. Revisión de esta propuesta y resolución de dudas en una llamada de 30 minutos.
-2. Firma de la propuesta y pago del primer hito.
-3. Reunión de inicio del Sprint 1.
-
-## 8. Aceptación
-
-| | Por el cliente | Por la consultora |
-|---|---|---|
-| Nombre | ${o(c.cliente.nombre, "")} | |
-| Empresa | ${o(r.negocio.razon_social || r.negocio.nombre_negocio, "")} | ${e(c.config.branding.titulo_header)} |
-| Firma | | |
-| Fecha | | |
-`;
+  return [
+    "## 1. Resumen ejecutivo",
+    `Proponemos un programa para que ${empresa} ${web && auto ? "capte más clientes desde internet y libere horas de trabajo administrativo" : web ? "capte más clientes desde internet, con una experiencia digital profesional y medible" : "libere horas de trabajo administrativo y reduzca errores operativos"}, en ${web && auto ? "unas 4 a 6 semanas" : "unas 4 a 5 semanas"}, con resultados medibles desde el lanzamiento.`,
+    "## 2. Situación actual",
+    situacion.join("\n"),
+    "## 3. Alcance",
+    alcance.join("\n\n"),
+    "\\pagebreak",
+    "## 4. Inversión",
+    inversionMarkdown(itemsInversion(c, "es"), moneda, c.detalle.descuento_pct, "es"),
+    `> Valores netos en ${moneda}; el impuesto se agrega según la legislación vigente. Precios válidos durante la vigencia de esta propuesta.`,
+    "## 5. Condiciones de pago",
+    `- ${o(c.condiciones)}\n- Facturación electrónica según la normativa local.`,
+    "## 6. Cumplimiento regulatorio y accesibilidad",
+    normasCumplimiento(moneda, "es").map((n) => `- **${n.norma}:** ${n.detalle}`).join("\n"),
+    "## 7. Plan de trabajo",
+    ctr.sprints,
+    "## 8. Nivel de servicio (SLA)",
+    ctr.sla,
+    "## 9. Supuestos y exclusiones",
+    [
+      `- ${empresa} entrega contenidos, imágenes y accesos (dominio, redes, herramientas) durante el Sprint 1.`,
+      "- No incluye inversión en publicidad, producción fotográfica o de video, ni licencias o comisiones de terceros.",
+      "- Los cambios de alcance tras la aprobación del diseño se gestionan como adenda valorizada.",
+    ].join("\n"),
+    "## 10. Próximos pasos",
+    "> 1. Revisión de esta propuesta y resolución de dudas en una llamada de 30 minutos.\n> 2. Firma de la propuesta y pago del primer hito.\n> 3. Reunión de inicio del Sprint 1.",
+  ].join("\n\n") + "\n";
 }
 
 // ---------- 2. PRD ----------

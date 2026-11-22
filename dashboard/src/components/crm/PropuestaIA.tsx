@@ -4,10 +4,13 @@ import { AlertTriangle, Check, CheckCircle2, Copy, Download, FileQuestion, Globe
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { propuestaAMarkdown } from "@/lib/crm/propuesta";
+import { documentoCompletoMd } from "@/lib/propuestas/comun";
 import type { PropuestaPersonalizada } from "@/lib/crm/tipos";
 import { useT } from "@/lib/i18n/idioma";
 import { BOTON_NEON } from "../diagnostico/estilosConsultor";
 import Markdown from "../diagnostico/Markdown";
+import { estiloMarca, FirmaYPie, Membrete, type Destinatario } from "../propuestas/Membrete";
+import { useAgencia } from "../propuestas/useAgencia";
 import { cx } from "../ui";
 
 const slug = (t: string) =>
@@ -29,11 +32,32 @@ function Lista({ items, vacio }: { items?: string[]; vacio: string }) {
  * Visor de la propuesta personalizada (Agente 4.2). A la izquierda, el documento para el cliente
  * (papel blanco, igual que el PDF); a la derecha, la parte interna, que nunca se exporta.
  */
-export default function PropuestaIA({ propuesta, negocio, fecha, onCerrar }: { propuesta: PropuestaPersonalizada; negocio: string; fecha: string | null; onCerrar: () => void }) {
+export default function PropuestaIA({ propuesta, negocio, fecha, para, numero, onCerrar }: {
+  propuesta: PropuestaPersonalizada;
+  negocio: string;
+  fecha: string | null;
+  /** Destinatario del membrete (empresa, contacto, email, teléfono). */
+  para: Destinatario;
+  /** Nº de propuesta que aparece en el membrete. */
+  numero: string;
+  onCerrar: () => void;
+}) {
   const t = useT();
   const c = t.crm;
-  const md = propuestaAMarkdown(propuesta);
+  const agencia = useAgencia();
   const m = propuesta.meta ?? {};
+  const idioma = m.idioma === "en" ? "en" : "es";
+  const fechaDoc = fecha ? new Date(fecha) : new Date();
+  const cuerpo = propuestaAMarkdown(propuesta);
+  // Lo que se copia o descarga lleva también el membrete y la firma (en texto).
+  const md = documentoCompletoMd(cuerpo, agencia, para, fechaDoc, numero, idioma);
+  const documento = (
+    <div style={estiloMarca(agencia)}>
+      <Membrete agencia={agencia} para={para} fecha={fechaDoc} numero={numero} idioma={idioma} />
+      <Markdown texto={cuerpo} />
+      <FirmaYPie agencia={agencia} para={para} idioma={idioma} />
+    </div>
+  );
   const [copiado, setCopiado] = useState(false);
   const [montado, setMontado] = useState(false);
 
@@ -85,7 +109,7 @@ export default function PropuestaIA({ propuesta, negocio, fecha, onCerrar }: { p
           <button type="button" onClick={descargar} className={BOTON_NEON}>
             <Download className="size-4" /> .MD
           </button>
-          <button type="button" onClick={imprimir} className={BOTON_NEON}>
+          <button type="button" onClick={imprimir} className={BOTON_NEON} title={t.comun.consejoPdf}>
             <Printer className="size-4" /> PDF
           </button>
           <button type="button" onClick={onCerrar} className="grid size-10 place-items-center rounded-xl text-slate-400 hover:bg-white/5 hover:text-white" aria-label={t.comun.cerrar}>
@@ -97,9 +121,10 @@ export default function PropuestaIA({ propuesta, negocio, fecha, onCerrar }: { p
       <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto p-5 lg:grid-cols-[1fr_380px] lg:overflow-hidden">
         {/* Documento para el cliente */}
         <div className="min-h-0 lg:overflow-y-auto">
-          <article lang={m.idioma ?? "es"} className="mx-auto max-w-4xl rounded-xl bg-white px-6 py-8 shadow-2xl shadow-black/40 sm:px-12">
-            <Markdown texto={md} />
+          <article lang={idioma} className="mx-auto max-w-4xl rounded-xl bg-white px-6 py-8 shadow-2xl shadow-black/40 sm:px-12">
+            {documento}
           </article>
+          <p className="mx-auto mt-2 max-w-4xl text-center text-[11px] text-slate-500">{t.comun.consejoPdf}</p>
         </div>
 
         {/* Parte interna: nunca se exporta */}
@@ -154,8 +179,8 @@ export default function PropuestaIA({ propuesta, negocio, fecha, onCerrar }: { p
       {/* Copia para imprimir: fuera del modal (que tiene scroll y recortaría el PDF a una página). */}
       {montado &&
         createPortal(
-          <div id="hoja-impresion" className={cx("hidden bg-white text-slate-900 print:block")} lang={m.idioma ?? "es"}>
-            <Markdown texto={md} />
+          <div id="hoja-impresion" className={cx("hidden bg-white text-slate-900 print:block")} lang={idioma}>
+            {documento}
           </div>,
           document.body,
         )}

@@ -129,6 +129,9 @@ export interface Propuesta {
     };
     opcion_2_escala?: { nombre?: string; condiciones?: string };
     garantia_o_reversion_riesgo?: string;
+    /** Solo en la propuesta personalizada (Agente 4.2): inversión desglosada, montos netos. */
+    desglose?: { bloque?: string; concepto?: string; detalle?: string; monto?: number }[];
+    descuento_pct?: number;
   };
   manejo_objeciones?: { objecion?: string; respuesta_comercial?: string }[];
   proximos_pasos?: string[];

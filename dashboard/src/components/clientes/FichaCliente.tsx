@@ -506,7 +506,14 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
         </footer>
       </aside>
       {verPropuesta && lead?.propuesta_ia && (
-        <PropuestaIA propuesta={lead.propuesta_ia} negocio={cliente.nombre_negocio} fecha={lead.propuesta_ia_fecha} onCerrar={() => setVerPropuesta(false)} />
+        <PropuestaIA
+          propuesta={lead.propuesta_ia}
+          negocio={cliente.nombre_negocio}
+          fecha={lead.propuesta_ia_fecha}
+          para={{ empresa: cliente.nombre_negocio, razon_social: cliente.razon_social, contacto: cliente.contacto_nombre, email: cliente.email, telefono: cliente.telefono }}
+          numero={`P-${lead.id.slice(0, 8).toUpperCase()}`}
+          onCerrar={() => setVerPropuesta(false)}
+        />
       )}
     </div>
   );

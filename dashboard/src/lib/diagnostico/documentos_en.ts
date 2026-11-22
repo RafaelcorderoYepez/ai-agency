@@ -1,118 +1,72 @@
 // English templates for the 5 consultant documents. Same structure as documentos.ts (Spanish).
 // The context arrives already localized (config_en, translated selections and price lines).
-import { datosBase, e, fechaLarga, lista as listaEs, sumarDias, tablaInversion, type ContextoDocumento } from "./documentos";
+import { inversionMarkdown, normasCumplimiento, slaMarkdown } from "../propuestas/comun";
+import { datosBase, e, itemsInversion, lista as listaEs, type ContextoDocumento } from "./documentos";
 import type { ColumnaDocumento } from "./tipos";
 
 const o = (v: string | undefined | null, defecto = "To be defined") => e(v) || defecto;
 const lista = (items: string[] | undefined, vacio = "_None selected._") => listaEs(items, vacio);
-const fecha = (d: Date) => fechaLarga(d, "en-US");
 const TONO: Record<string, string> = { Tradicional: "Traditional", Moderno: "Modern", Cálido: "Warm" };
 const citar = (notas: string) => notas.trim().split("\n").map((l) => `> ${e(l)}`).join("\n");
 
 function proposal(c: ContextoDocumento): string {
-  const { r, empresa: emp, moneda, f, ley, web, auto } = datosBase(c);
+  const { r, empresa: emp, moneda, f, web, auto } = datosBase(c);
   const empresa = r.negocio.nombre_negocio ? emp : "your company";
+  const p = r.presencia;
+  const procesos = r.procesos_operativos ?? [];
+  const situacion = [
+    `- ${empresa}${c.nicho ? `, in the ${e(c.nicho)} sector,` : ""} wants to ${web && auto ? "strengthen its online presence and streamline its operations" : web ? "build an online presence that turns searches into clients" : "streamline and automate its operations"}${r.negocio.publico_objetivo.length ? `, focused on ${r.negocio.publico_objetivo.map(e).join(", ")}` : ""}.`,
+    ...(web && p && !p.tiene_dominio ? ["- It has no domain of its own: its online identity and email depend on third parties, which reduces trust."] : []),
+    ...(web && f?.addons_web?.some((a) => /book|reserv|appoint/i.test(a)) ? ["- Appointments currently depend on calls or messages, losing demand outside business hours."] : []),
+    ...(auto && procesos.length ? [`- ${procesos.length} administrative process${procesos.length === 1 ? " is" : "es are"} done manually today, with a risk of errors and team overload.`] : []),
+  ];
   const alcance: string[] = [];
   if (web) {
     alcance.push(
-      "### Corporate website",
-      "A professional, responsive website optimized for local search (local SEO), with a contact form connected to your sales team.",
-      "",
-      `**${o(c.config.paso_4_especialidades.titulo_paso)} to highlight:**`,
-      lista(r.especialidades),
-      "",
-      "**Additional features:**",
-      lista(f?.addons_web),
-      "",
-      "**Artificial intelligence modules:**",
-      lista(f?.modulos_ia),
-      "",
-      "**Integrated payment methods:**",
-      lista(f?.pasarelas_pago, "_No payment gateway at this stage._"),
-      "",
+      "### 3.1 Website",
+      "Professional, responsive website with local SEO, a contact form with data consent, a WhatsApp button and conversion analytics.",
+      ...(r.especialidades?.length ? [`**${o(c.config.paso_4_especialidades.titulo_paso)}:**`, lista(r.especialidades)] : []),
+      ...(f?.addons_web?.length ? ["**Features:**", lista(f.addons_web)] : []),
+      ...(f?.modulos_ia?.length ? ["**Artificial intelligence:**", lista(f.modulos_ia)] : []),
+      ...(f?.pasarelas_pago?.length ? ["**Payment methods:**", lista(f.pasarelas_pago)] : []),
     );
   }
-  if (auto) {
-    alcance.push(
-      "### Operational automation",
-      "Automated workflows that remove repetitive manual tasks, with alerts to your team and traceability of every run.",
-      "",
-      "**Included processes:**",
-      lista(r.procesos_operativos, "- Operational process to be defined during the initial discovery."),
-      "",
-    );
-  }
-  const hoy = c.fecha;
+  if (auto) alcance.push(`### ${web ? "3.2" : "3.1"} Operational automation`, "Automated workflows with team alerts and a log of every run.", lista(procesos, "- Process to be defined during the initial discovery."));
 
-  return `# Commercial proposal: ${empresa}
-
-**Prepared for:** ${o(c.cliente.nombre)}${r.negocio.razon_social ? ` · ${e(r.negocio.razon_social)}` : ""}
-**Date:** ${fecha(hoy)} · **Valid until:** ${fecha(sumarDias(hoy, 30))}
-**Prepared by:** ${o(c.config.branding.titulo_header)}
-
----
-
-## 1. Context
-
-Thank you for completing our diagnostic. Based on your answers, we propose a concrete plan for ${empresa}${c.nicho ? ` in the ${e(c.nicho)} sector` : ""}, focused on ${r.negocio.publico_objetivo.length ? `attracting and better serving: ${r.negocio.publico_objetivo.map(e).join(", ")}` : "attracting and better serving your clients"}.
-
-## 2. Project scope
-
-${alcance.join("\n")}
-### Out of scope
-- Photography, video production or long-form copywriting (can be quoted separately).
-- Third-party costs: domain, hosting, licenses, payment gateway fees or messaging rates.
-- Scope changes after the design is approved, which are quoted separately.
-
-## 3. Investment
-
-${tablaInversion(c, { concepto: "Item", inversion: "Investment", subtotal: "Subtotal", descuento: "Discount", total: "Total" })}
-
-Amounts in ${moneda}. Taxes apply according to current legislation.
-
-**Payment terms:** ${o(c.condiciones)}
-
-## 4. Legal framework and data protection
-
-${e(c.config.branding.aviso_legal_pie)}
-
-- We process your clients' personal data${ley ? ` in accordance with ${ley}` : " in accordance with local data protection regulations"}, solely for the purposes of the project.
-- We sign a non-disclosure agreement and, where applicable, a data processing agreement.
-- The code, content and accounts created for the project belong to ${empresa}.
-
-## 5. Work plan (3 two-week sprints)
-
-| Sprint | Goal | Deliverables |
-|---|---|---|
-| Sprint 1 (wk. 1-2) | Discovery and design | Requirements gathering, ${web ? "sitemap and approved visual design" : "map of current processes"}, access to tools |
-| Sprint 2 (wk. 3-4) | Build | ${[web && "working website in a staging environment", auto && "configured automation workflows"].filter(Boolean).join(" and ") || "agreed components"}, integrations |
-| Sprint 3 (wk. 5-6) | Testing and launch | QA, adjustments, team training and go-live |
-
-## 6. Service level agreement (SLA)
-
-| Indicator | Commitment |
-|---|---|
-| Response to inquiries | 24 business hours |
-| Critical incidents (service down) | Response within 4 business hours |
-| Minor incidents | Resolution within 3 business days |
-| Post-launch warranty | 30 days of bug fixes at no cost |
-| Recommended hosting availability | 99.5% monthly |
-
-## 7. Next steps
-
-1. Review this proposal and answer any questions in a 30-minute call.
-2. Sign the proposal and pay the first milestone.
-3. Sprint 1 kickoff meeting.
-
-## 8. Acceptance
-
-| | For the client | For the consultancy |
-|---|---|---|
-| Name | ${o(c.cliente.nombre, "")} | |
-| Company | ${o(r.negocio.razon_social || r.negocio.nombre_negocio, "")} | ${e(c.config.branding.titulo_header)} |
-| Signature | | |
-| Date | | |
-`;
+  return [
+    "## 1. Executive summary",
+    `We propose a program for ${empresa} to ${web && auto ? "win more clients online and free up administrative hours" : web ? "win more clients online with a professional, measurable digital experience" : "free up administrative hours and reduce operational errors"} in ${web && auto ? "about 4 to 6 weeks" : "about 4 to 5 weeks"}, with measurable results from launch.`,
+    "## 2. Current situation",
+    situacion.join("\n"),
+    "## 3. Scope",
+    alcance.join("\n\n"),
+    "\\pagebreak",
+    "## 4. Investment",
+    inversionMarkdown(itemsInversion(c, "en"), moneda, c.detalle.descuento_pct, "en"),
+    `> Net amounts in ${moneda}; tax is added according to current legislation. Prices are valid for the term of this proposal.`,
+    "## 5. Payment terms",
+    `- ${o(c.condiciones)}\n- Electronic invoicing according to local regulations.`,
+    "## 6. Regulatory compliance and accessibility",
+    normasCumplimiento(moneda, "en").map((n) => `- **${n.norma}:** ${n.detalle}`).join("\n"),
+    "## 7. Work plan",
+    [
+      "| Sprint | Deliverables | Duration |",
+      "|---|---|---|",
+      `| Sprint 1 | Discovery, ${web ? "content architecture, visual design" : "current process map"} and infrastructure setup | 1-2 weeks |`,
+      `| Sprint 2 | ${[web && "Website and features build", auto && "automation setup"].filter(Boolean).join(" and ") || "Build of the agreed components"}, integrations | 2 weeks |`,
+      "| Sprint 3 | Quality and accessibility testing, team training and go-live | 1-2 weeks |",
+    ].join("\n"),
+    "## 8. Service level agreement (SLA)",
+    slaMarkdown("en"),
+    "## 9. Assumptions and exclusions",
+    [
+      `- ${empresa} provides content, images and access (domain, social media, tools) during Sprint 1.`,
+      "- Advertising spend, photo or video production, and third-party licenses or fees are not included.",
+      "- Scope changes after design approval are handled as a priced addendum.",
+    ].join("\n"),
+    "## 10. Next steps",
+    "> 1. Review this proposal and answer any questions in a 30-minute call.\n> 2. Sign the proposal and pay the first milestone.\n> 3. Sprint 1 kickoff meeting.",
+  ].join("\n\n") + "\n";
 }
 
 function prd(c: ContextoDocumento): string {

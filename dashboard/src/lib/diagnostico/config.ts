@@ -91,7 +91,11 @@ const items = (v: unknown, defecto: ItemConPrecio[]): ItemConPrecio[] => {
   const lista = (Array.isArray(v) ? v : [])
     .map((x) => objeto(x))
     .filter((x) => typeof x.nombre === "string" && x.nombre.trim())
-    .map((x) => ({ nombre: (x.nombre as string).trim(), precio_base: numero(x.precio_base, 0) }))
+    .map((x) => ({
+      nombre: (x.nombre as string).trim(),
+      ...(typeof x.descripcion === "string" && x.descripcion.trim() ? { descripcion: x.descripcion.trim() } : {}),
+      precio_base: numero(x.precio_base, 0),
+    }))
     .filter((x) => !vistos.has(x.nombre) && vistos.add(x.nombre));
   return lista.length ? lista : defecto;
 };
@@ -207,7 +211,21 @@ function traducir(es: ConfigDiagnostico, crudaEs: Record<string, unknown>, tCrud
   };
   const conPrecio = (seccion: string, campo: string, valores: ItemConPrecio[]) => {
     const m = mapaTraduccion(sec(crudaEs, seccion)[campo], sec(t, seccion)[campo]);
-    return valores.map((v) => ({ nombre: m.get(v.nombre) ?? v.nombre, precio_base: v.precio_base }));
+    // Descripción en inglés: mismo emparejamiento por posición que los nombres.
+    const crudaEsLista = sec(crudaEs, seccion)[campo];
+    const crudaEnLista = sec(t, seccion)[campo];
+    const desc = new Map<string, string>();
+    if (Array.isArray(crudaEsLista) && Array.isArray(crudaEnLista) && crudaEsLista.length === crudaEnLista.length) {
+      crudaEsLista.forEach((x, i) => {
+        const d = objeto(crudaEnLista[i]).descripcion;
+        if (typeof d === "string" && d.trim()) desc.set(nombreCrudo(x), d.trim());
+      });
+    }
+    return valores.map((v) => ({
+      nombre: m.get(v.nombre) ?? v.nombre,
+      ...(desc.get(v.nombre) || v.descripcion ? { descripcion: desc.get(v.nombre) ?? v.descripcion } : {}),
+      precio_base: v.precio_base,
+    }));
   };
   const b = sec(t, "branding");
   const p2 = sec(t, "paso_2_negocio");

@@ -1,0 +1,233 @@
+"use client";
+
+import { ImageUp, Loader2, LogOut, Save, Settings, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { AGENCIA_VACIA, COLOR_MARCA_DEFECTO, type Agencia } from "@/lib/propuestas/comun";
+import { SelectorIdioma, useT } from "@/lib/i18n/idioma";
+import { NavPrincipal } from "../crm/Crm";
+import { BOTON_NEON, BOTON_PRIMARIO, INPUT_NEON } from "../diagnostico/estilosConsultor";
+import { estiloMarca, FirmaYPie, Membrete } from "../propuestas/Membrete";
+import { invalidarAgencia } from "../propuestas/useAgencia";
+import { cx } from "../ui";
+
+const MAX_LOGO_BYTES = 300 * 1024;
+
+function Grupo({ titulo, ayuda, children }: { titulo: string; ayuda?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-borde bg-panel/80 p-5">
+      <h2 className="text-sm font-semibold tracking-wide text-purple-200 uppercase">{titulo}</h2>
+      {ayuda && <p className="mt-1 text-xs text-slate-500">{ayuda}</p>}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">{children}</div>
+    </section>
+  );
+}
+
+function Campo({ etiqueta, ancho, children }: { etiqueta: string; ancho?: boolean; children: React.ReactNode }) {
+  return (
+    <label className={cx("block", ancho && "sm:col-span-2")}>
+      <span className="mb-1 block text-xs text-slate-400">{etiqueta}</span>
+      {children}
+    </label>
+  );
+}
+
+export default function Configuracion() {
+  const router = useRouter();
+  const t = useT();
+  const c = t.config;
+  const [a, setA] = useState<Agencia | null>(null);
+  const [original, setOriginal] = useState<Agencia | null>(null);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [guardando, setGuardando] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/agencia", { cache: "no-store" })
+      .then(async (r) => {
+        if (r.status === 401) return router.replace("/login?siguiente=%2Fconfiguracion");
+        const j = await r.json();
+        const datos = { ...AGENCIA_VACIA, ...j };
+        setA(datos);
+        setOriginal(datos);
+        if (j.aviso) setAviso({ ok: false, texto: j.aviso });
+      })
+      .catch((e: Error) => setAviso({ ok: false, texto: e.message }));
+  }, [router]);
+
+  if (!a) {
+    return (
+      <div className="grid min-h-screen place-items-center text-purple-300">
+        <Loader2 className="size-6 animate-spin" />
+      </div>
+    );
+  }
+
+  const set = <K extends keyof Agencia>(k: K, v: Agencia[K]) => setA((x) => ({ ...x!, [k]: v }));
+  const texto = (k: keyof Agencia, etiqueta: string, opciones: { ancho?: boolean; placeholder?: string; tipo?: string } = {}) => (
+    <Campo etiqueta={etiqueta} ancho={opciones.ancho}>
+      <input
+        type={opciones.tipo ?? "text"}
+        value={(a[k] as string | null) ?? ""}
+        placeholder={opciones.placeholder}
+        onChange={(e) => set(k, (e.target.value || null) as never)}
+        className={INPUT_NEON}
+      />
+    </Campo>
+  );
+  const sinGuardar = JSON.stringify(a) !== JSON.stringify(original);
+
+  const subirLogo = (archivo: File | undefined) => {
+    if (!archivo) return;
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(archivo.type)) return setAviso({ ok: false, texto: c.logoFormato });
+    if (archivo.size > MAX_LOGO_BYTES) return setAviso({ ok: false, texto: c.logoGrande });
+    const lector = new FileReader();
+    lector.onload = () => set("logo", String(lector.result));
+    lector.readAsDataURL(archivo);
+  };
+
+  const guardar = async () => {
+    setGuardando(true);
+    setAviso(null);
+    try {
+      const r = await fetch("/api/agencia", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(a) });
+      if (r.status === 401) return router.replace("/login?siguiente=%2Fconfiguracion");
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error ?? `Error ${r.status}`);
+      const datos = { ...AGENCIA_VACIA, ...j };
+      setA(datos);
+      setOriginal(datos);
+      invalidarAgencia();
+      setAviso({ ok: true, texto: c.guardado });
+    } catch (e) {
+      setAviso({ ok: false, texto: (e as Error).message });
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const ejemplo = { empresa: c.ejemploEmpresa, contacto: c.ejemploContacto, email: "contacto@ejemplo.com", telefono: "+56 9 1234 5678" };
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-30 border-b border-borde bg-fondo/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-4 px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 shadow-lg shadow-fuchsia-900/50">
+              <Settings className="size-5 text-white" />
+            </div>
+            <div>
+              <h1 className="text-lg leading-tight font-bold text-white">{c.titulo}</h1>
+              <p className="text-xs text-purple-300/70">{c.subtitulo}</p>
+            </div>
+          </div>
+          <NavPrincipal activa="configuracion" />
+          <div className="ml-auto flex items-center gap-2">
+            <SelectorIdioma variante="neon" />
+            <button
+              type="button"
+              onClick={async () => {
+                await fetch("/api/diagnostico/sesion", { method: "DELETE" });
+                router.replace("/login");
+              }}
+              className="grid size-10 place-items-center rounded-xl border border-borde text-purple-200 transition hover:border-purple-400"
+              title={t.comun.cerrarSesion}
+            >
+              <LogOut className="size-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto grid w-full max-w-[1600px] flex-1 items-start gap-6 px-6 py-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="space-y-5">
+          {aviso && (
+            <p className={cx("rounded-xl border px-4 py-3 text-sm break-words", aviso.ok ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200" : "border-rose-500/40 bg-rose-500/10 text-rose-200")}>
+              {aviso.texto}
+            </p>
+          )}
+
+          <Grupo titulo={c.identidad} ayuda={c.identidadAyuda}>
+            {texto("nombre_comercial", c.nombreComercial)}
+            {texto("lema", c.lema)}
+            <Campo etiqueta={c.logo} ancho>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="grid h-16 w-40 place-items-center rounded-lg border border-borde bg-white p-1">
+                  {a.logo ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- data URL
+                    <img src={a.logo} alt="" className="max-h-full max-w-full object-contain" />
+                  ) : (
+                    <span className="text-xs text-slate-400">{c.sinLogo}</span>
+                  )}
+                </div>
+                <label className={cx(BOTON_NEON, "cursor-pointer")}>
+                  <ImageUp className="size-4" /> {c.subirLogo}
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only" onChange={(e) => subirLogo(e.target.files?.[0])} />
+                </label>
+                {a.logo && (
+                  <button type="button" onClick={() => set("logo", null)} className="inline-flex items-center gap-1 text-xs text-rose-300/80 hover:text-rose-300">
+                    <Trash2 className="size-3.5" /> {c.quitarLogo}
+                  </button>
+                )}
+              </div>
+              <span className="mt-1 block text-[11px] text-slate-500">{c.logoAyuda}</span>
+            </Campo>
+            <Campo etiqueta={c.color}>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={a.color_marca || COLOR_MARCA_DEFECTO}
+                  onChange={(e) => set("color_marca", e.target.value)}
+                  className="h-10 w-14 cursor-pointer rounded-lg border border-borde bg-transparent"
+                  aria-label={c.color}
+                />
+                <input value={a.color_marca ?? ""} placeholder={COLOR_MARCA_DEFECTO} onChange={(e) => set("color_marca", e.target.value || null)} className={cx(INPUT_NEON, "w-32 font-mono")} />
+              </div>
+            </Campo>
+          </Grupo>
+
+          <Grupo titulo={c.legal}>
+            {texto("razon_social", c.razonSocial)}
+            {texto("identificador_fiscal", c.identificadorFiscal, { placeholder: "RUT / RUC / NIT" })}
+            {texto("direccion", c.direccion, { ancho: true })}
+          </Grupo>
+
+          <Grupo titulo={c.contacto}>
+            {texto("email", c.email, { tipo: "email" })}
+            {texto("telefonos", c.telefonos, { placeholder: "+56 9 …, +51 9 …" })}
+            {texto("web", c.web, { ancho: true, placeholder: "https://" })}
+          </Grupo>
+
+          <Grupo titulo={c.propuestas} ayuda={c.propuestasAyuda}>
+            {texto("firmante_nombre", c.firmanteNombre)}
+            {texto("firmante_cargo", c.firmanteCargo)}
+            <Campo etiqueta={c.validez}>
+              <input type="number" min={1} max={365} value={a.validez_dias} onChange={(e) => set("validez_dias", Number(e.target.value) || 30)} className={cx(INPUT_NEON, "w-28")} />
+            </Campo>
+            <Campo etiqueta={c.nota} ancho>
+              <textarea rows={2} value={a.nota_confidencialidad ?? ""} placeholder={c.notaPlaceholder} onChange={(e) => set("nota_confidencialidad", e.target.value || null)} className={INPUT_NEON} />
+            </Campo>
+          </Grupo>
+
+          <div className="flex justify-end">
+            <button type="button" onClick={guardar} disabled={guardando || !sinGuardar} className={BOTON_PRIMARIO}>
+              {guardando ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} {c.guardar}
+            </button>
+          </div>
+        </div>
+
+        {/* Vista previa en vivo del membrete y la firma */}
+        <div className="xl:sticky xl:top-24">
+          <p className="mb-2 text-xs font-semibold tracking-wide text-purple-300 uppercase">{c.vistaPrevia}</p>
+          <div className="rounded-xl bg-white px-6 py-6 shadow-2xl shadow-black/40" style={estiloMarca(a)}>
+            <Membrete agencia={a} para={ejemplo} fecha={new Date()} numero="P-EJEMPLO" idioma={t.locale === "en" ? "en" : "es"} />
+            <h2 className="mb-4 border-l-4 bg-slate-50 py-1.5 pl-3 font-display text-xl font-semibold text-slate-800" style={{ borderColor: "var(--marca)" }}>
+              1. {c.seccionEjemplo}
+            </h2>
+            <p className="text-sm text-slate-600">{c.textoEjemplo}</p>
+            <FirmaYPie agencia={a} para={ejemplo} idioma={t.locale === "en" ? "en" : "es"} />
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

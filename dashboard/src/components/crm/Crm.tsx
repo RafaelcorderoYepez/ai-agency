@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, CalendarClock, Columns3, Download, Kanban, List, Loader2, LogOut, Plus, RefreshCw, Search, Sparkles, Trophy, Users, X } from "lucide-react";
+import { Briefcase, CalendarClock, Settings, Columns3, Download, Kanban, List, Loader2, LogOut, Plus, RefreshCw, Search, Sparkles, Trophy, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -16,12 +16,13 @@ const CLAVE_PROYECTO = "crm:proyecto";
 const CLAVE_VISTA = "crm:vista";
 
 /** Navegación entre las secciones protegidas del dashboard. */
-export function NavPrincipal({ activa }: { activa: "agentes" | "crm" | "clientes" }) {
+export function NavPrincipal({ activa }: { activa: "agentes" | "crm" | "clientes" | "configuracion" }) {
   const t = useT();
   const enlaces = [
     { id: "agentes", href: "/", etiqueta: t.crm.agentes, icono: Sparkles },
     { id: "crm", href: "/crm", etiqueta: t.crm.titulo, icono: Users },
     { id: "clientes", href: "/clientes", etiqueta: t.clientes.titulo, icono: Briefcase },
+    { id: "configuracion", href: "/configuracion", etiqueta: t.config.titulo, icono: Settings },
   ] as const;
   return (
     <nav className="flex gap-1 rounded-xl border border-borde bg-black/30 p-1">

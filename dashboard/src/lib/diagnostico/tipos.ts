@@ -3,6 +3,8 @@
 
 export interface ItemConPrecio {
   nombre: string;
+  /** Qué incluye, en una frase (columna "Detalle" de la propuesta). Configs antiguas pueden no traerla. */
+  descripcion?: string;
   precio_base: number;
 }
 

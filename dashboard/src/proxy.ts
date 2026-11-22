@@ -20,6 +20,7 @@ export const config = {
     "/",
     "/crm",
     "/clientes",
+    "/configuracion",
     "/diagnostico/:proyectoId/admin",
     "/api/proyectos/:path*",
     "/api/agentes/:path*",
@@ -27,5 +28,6 @@ export const config = {
     "/api/clientes/:path*",
     "/api/pagos/:path*",
     "/api/tipos-cambio",
+    "/api/agencia",
   ],
 };

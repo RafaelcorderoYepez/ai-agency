@@ -105,6 +105,19 @@ Cuando un lead del CRM llega a **Ganado**, su ficha muestra **"Convertir en clie
 
 ---
 
+## Propuestas: formato y branding
+
+Las dos propuestas (la de plantilla del Panel de Consultor y la personalizada del Agente 4.2) comparten formato:
+
+- **Membrete:** logo, nombre y datos de la agencia; "Preparada para" con empresa, contacto, email y teléfono; nº de propuesta, fecha y validez. **Firma** al final (cliente y agencia) y nota de confidencialidad.
+- **Secciones numeradas** con una barra del color de la marca, recuadros destacados y salto de página antes de la inversión.
+- **Inversión:** tabla Concepto · Detalle · Monto (moneda en la cabecera), agrupada por bloques con subtotales, y resumen subtotal → descuento → neto → **impuesto del país** → total. Los precios son **netos**: el impuesto se suma aparte (IVA 19% en Chile, IGV 18% en Perú, IVA 19% en Colombia, 16% en México, 21% en Argentina y España; sin impuesto para USD).
+- **Cumplimiento regulatorio y accesibilidad** según el país (en Chile: Ley 19.628, Ley 19.799 y SII; en Perú: Ley 29733, Ley 27269 y SUNAT…) más WCAG 2.1 AA.
+- Los datos de la agencia se rellenan en **Configuración** (`/configuracion`): nombre comercial, lema, logo (PNG/JPG/WebP/SVG hasta 300 KB), color de marca, razón social, identificador fiscal, dirección, contacto, quién firma, validez y nota de confidencialidad. Los campos vacíos no se muestran.
+- **PDF:** al imprimir, desmarca "Encabezados y pies de página" en el diálogo del navegador para que no aparezcan la fecha ni "about:blank".
+
+---
+
 ## Puesta en marcha
 
 ### Requisitos
@@ -141,7 +154,7 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 ### 2. Base de datos (Supabase)
 
 - **Base nueva:** ejecuta [`supabase/esquema.sql`](supabase/esquema.sql) en el SQL Editor de Supabase. Crea el enum `estados_proyecto`, las tablas `Proyectos` y `diagnosticos_clientes`, los índices, el trigger de `updated_at` y los permisos.
-- **Base existente:** aplica en orden los archivos de [`supabase/migraciones/`](supabase/migraciones/) que aún no tengas (cada uno se puede repetir sin problema). Por ahora: `2026-11-22_estados_ganado_perdido.sql`, `2026-11-22_crm_leads_actividades.sql`, `2026-11-22_clientes_pagos.sql` y `2026-11-22_propuesta_personalizada.sql`.
+- **Base existente:** aplica en orden los archivos de [`supabase/migraciones/`](supabase/migraciones/) que aún no tengas (cada uno se puede repetir sin problema). Por ahora: `2026-11-22_estados_ganado_perdido.sql`, `2026-11-22_crm_leads_actividades.sql`, `2026-11-22_clientes_pagos.sql`, `2026-11-22_propuesta_personalizada.sql` y `2026-11-22_agencia_branding.sql`.
 
 | Tabla | Contenido |
 |---|---|
@@ -149,6 +162,7 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 | `leads` | Un negocio del embudo del CRM: origen, etapa, contacto, score y gancho del agente 3, próxima acción y valor. No se repite dentro de un proyecto (`clave_dedupe`: teléfono > dominio web > nombre). |
 | `clientes` | Un lead ganado: contrato (alcance, monto, condiciones), estado, datos fiscales y lista de onboarding (`jsonb`). |
 | `pagos` | Hitos de cobro de cada cliente: monto, vencimiento, estado, fecha de pago, método y referencia. |
+| `agencia` | Una sola fila con los datos y el branding de la agencia (membrete y firma de las propuestas). |
 | `actividades` | Historial de cada lead: WhatsApp, llamadas, notas, reuniones, cambios de etapa, importaciones. |
 | `diagnosticos_clientes` | Un diagnóstico enviado desde el survey: datos de contacto, respuestas, desglose y precio, estado (`nuevo`, `en_revision`, `propuesta_enviada`, `ganado`, `perdido`, `cerrado`), notas y los 5 documentos. Se borra en cascada con su proyecto. |
 
@@ -203,6 +217,7 @@ dashboard/                   App Next.js
   src/lib/agentes.ts         Definición de los agentes (comando, columna, requisitos)
   src/lib/crm/               Tipos del CRM, teléfonos (móvil/fijo, WhatsApp) y anti-duplicados
   src/lib/clientes/          Tipos de clientes y pagos, hitos desde las condiciones, CSV
+  src/lib/propuestas/        Agencia, impuesto y normativa por país, tabla de inversión, SLA (común a las dos propuestas)
   src/lib/diagnostico/       Config, precios, validación, documentos es/en
   src/lib/i18n/              Textos de la interfaz (es.ts / en.ts)
   src/lib/servidor/          Supabase, n8n y sesión (solo servidor)
@@ -215,7 +230,7 @@ dashboard/                   App Next.js
 
 - **Ningún secreto llega al navegador.** Todo el acceso a Supabase y n8n pasa por las rutas de la API del dashboard, con variables sin `NEXT_PUBLIC_`.
 - **Login de consultor:** la contraseña solo existe en el servidor y la sesión es una cookie `httpOnly` firmada (HMAC) que dura 12 horas. Cambiar `ADMIN_PASSWORD` cierra todas las sesiones abiertas.
-- **Rutas protegidas:** el dashboard (`/`), el CRM (`/crm`), los clientes (`/clientes`), el Panel de Consultor y sus APIs requieren sesión. Solo son públicos el survey, su configuración y el envío de respuestas.
+- **Rutas protegidas:** el dashboard (`/`), el CRM (`/crm`), los clientes (`/clientes`), la configuración (`/configuracion`), el Panel de Consultor y sus APIs requieren sesión. Solo son públicos el survey, su configuración y el envío de respuestas.
 - **Survey público:** valida los datos en el servidor, recalcula el precio, incluye un campo trampa contra bots y nunca expone el research ni la propuesta.
 - **Documentos:** se renderizan como elementos React, nunca como HTML crudo, porque contienen texto escrito por visitantes.
 - **Archivos fuera del repositorio:** `.env`, `dashboard/.env.local` y `entregables/` están en `.gitignore`.

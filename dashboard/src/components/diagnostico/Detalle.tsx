@@ -17,6 +17,9 @@ import {
 } from "@/lib/diagnostico/tipos";
 import { IDIOMAS, useIdioma, useT } from "@/lib/i18n/idioma";
 import { cx } from "../ui";
+import { documentoCompletoMd } from "@/lib/propuestas/comun";
+import { estiloMarca, FirmaYPie, Membrete, type Destinatario } from "../propuestas/Membrete";
+import { useAgencia } from "../propuestas/useAgencia";
 import Markdown from "./Markdown";
 import { BOTON_NEON, BOTON_PRIMARIO, EtiquetaEstado, INPUT_NEON } from "./estilosConsultor";
 
@@ -78,6 +81,19 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
   const docs = useMemo(() => generarDocumentos(entrada, idiomaDoc), [proyecto, d.datos_cliente, r, detalle, condiciones, notas, idiomaDoc]);
   const titulos = TITULOS_DOCS[idiomaDoc];
   const empresa = r.negocio?.nombre_negocio || d.datos_cliente.nombre;
+  // Membrete y firma de la propuesta comercial (los demás documentos son internos y van sin ellos).
+  const agencia = useAgencia();
+  const para: Destinatario = {
+    empresa,
+    razon_social: r.negocio?.razon_social,
+    contacto: d.datos_cliente.nombre,
+    email: d.datos_cliente.email,
+    telefono: d.datos_cliente.telefono,
+  };
+  const numeroDoc = `D-${d.id.slice(0, 8).toUpperCase()}`;
+  const fechaDoc = useMemo(() => new Date(), []);
+  /** Texto que se copia o descarga: la propuesta lleva además el membrete y la firma. */
+  const textoDoc = (col: ColumnaDocumento) => (col === "propuesta_md" ? documentoCompletoMd(docs[col], agencia, para, fechaDoc, numeroDoc, idiomaDoc) : docs[col]);
   const $ = (n: number) => importe(n, moneda);
   const conceptoVisible = (l: LineaPrecio) => (l.concepto === CONCEPTOS_BASE.es[l.id] ? CONCEPTOS_BASE[idioma][l.id] : tr(l.concepto));
 
@@ -160,7 +176,7 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
           <button type="button" onClick={() => guardar()} disabled={guardando} className={BOTON_PRIMARIO}>
             {guardando ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} {td.guardar}
           </button>
-          <button type="button" onClick={() => imprimir("propuesta_md")} className={BOTON_NEON}>
+          <button type="button" onClick={() => imprimir("propuesta_md")} className={BOTON_NEON} title={t.comun.consejoPdf}>
             <Printer className="size-4" /> {td.descargarPdf}
           </button>
           <button type="button" onClick={enviarEmail} className={BOTON_NEON}>
@@ -332,7 +348,7 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
               <button
                 type="button"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(docs[pestana]);
+                  await navigator.clipboard.writeText(textoDoc(pestana));
                   setCopiado(true);
                   setTimeout(() => setCopiado(false), 1500);
                 }}
@@ -340,7 +356,7 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
               >
                 {copiado ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />} {copiado ? t.comun.copiado : td.copiarMd}
               </button>
-              <button type="button" onClick={() => descargar(`${slug(empresa)}_${titulos[pestana].archivo}`, docs[pestana])} className={cx(BOTON_NEON, "px-2.5 py-1.5 text-xs")}>
+              <button type="button" onClick={() => descargar(`${slug(empresa)}_${titulos[pestana].archivo}`, textoDoc(pestana))} className={cx(BOTON_NEON, "px-2.5 py-1.5 text-xs")}>
                 <Download className="size-3.5" /> .MD
               </button>
               <button type="button" onClick={() => imprimir(pestana)} className={cx(BOTON_NEON, "px-2.5 py-1.5 text-xs")}>
@@ -350,8 +366,17 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
           </div>
           <div className="p-4 sm:p-6 print:p-0">
             <article role="tabpanel" lang={idiomaDoc} className="mx-auto max-w-4xl rounded-xl bg-white px-6 py-8 shadow-2xl shadow-black/40 sm:px-12 print:max-w-none print:rounded-none print:p-0 print:shadow-none">
-              <Markdown texto={docs[pestana]} />
+              {pestana === "propuesta_md" ? (
+                <div style={estiloMarca(agencia)}>
+                  <Membrete agencia={agencia} para={para} fecha={fechaDoc} numero={numeroDoc} idioma={idiomaDoc} />
+                  <Markdown texto={docs[pestana]} />
+                  <FirmaYPie agencia={agencia} para={para} idioma={idiomaDoc} />
+                </div>
+              ) : (
+                <Markdown texto={docs[pestana]} />
+              )}
             </article>
+            <p className="mx-auto mt-2 max-w-4xl text-center text-[11px] text-slate-500 print:hidden">{t.comun.consejoPdf}</p>
           </div>
         </section>
       </div>

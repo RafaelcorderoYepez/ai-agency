@@ -521,7 +521,14 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
         </footer>
       </aside>
       {verPropuesta && lead.propuesta_ia && (
-        <PropuestaIA propuesta={lead.propuesta_ia} negocio={lead.nombre_negocio} fecha={lead.propuesta_ia_fecha} onCerrar={() => setVerPropuesta(false)} />
+        <PropuestaIA
+          propuesta={lead.propuesta_ia}
+          negocio={lead.nombre_negocio}
+          fecha={lead.propuesta_ia_fecha}
+          para={{ empresa: lead.nombre_negocio, contacto: lead.contacto_nombre, email: lead.email, telefono: lead.telefono }}
+          numero={`P-${lead.id.slice(0, 8).toUpperCase()}`}
+          onCerrar={() => setVerPropuesta(false)}
+        />
       )}
     </div>
   );

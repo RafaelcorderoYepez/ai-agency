@@ -18,6 +18,8 @@ La aplicación es bilingüe (español e inglés). Todo el objeto principal va en
 - Los nombres propios no se traducen: leyes ("Ley 19.628"), organismos (SII, SUNAT, Previred), pasarelas de pago (Webpay, Culqi, Yape) y marcas. Puedes añadir una breve aclaración en inglés, ej. "Ley 29733 (Peru's Personal Data Protection Law)".
 - Usa un inglés profesional y natural para un cliente B2B, no una traducción literal.
 
+Cada elemento con precio (`addons_web`, `modulos_ia`, `procesos_operativos`) lleva además una `descripcion`: qué incluye concretamente, en **una frase de máximo 15 palabras** (se muestra en la columna "Detalle" de la propuesta). En `traduccion_en` incluye `nombre` y `descripcion` traducidos, sin `precio_base`.
+
 # FORMATO DE SALIDA (STRICT JSON)
 Responde ÚNICAMENTE con un objeto JSON válido con esta estructura:
 {
@@ -41,18 +43,18 @@ Responde ÚNICAMENTE con un objeto JSON válido con esta estructura:
   },
   "paso_5_funcionalidades": {
     "addons_web": [
-      { "nombre": "Agendamiento online integrado", "precio_base": 150000 },
-      { "nombre": "Chatbot FAQ con IA", "precio_base": 200000 }
+      { "nombre": "Agendamiento online integrado", "descripcion": "Reserva de horas desde la web sincronizada con la agenda del equipo", "precio_base": 150000 },
+      { "nombre": "Chatbot FAQ con IA", "descripcion": "Asistente que responde preguntas frecuentes 24/7 y deriva consultas al equipo", "precio_base": 200000 }
     ],
     "pasarelas_pago": ["Pasarela local 1", "Pasarela local 2", "Pasarela local 3"],
     "modulos_ia": [
-      { "nombre": "Recordatorios inteligentes por WhatsApp", "precio_base": 180000 }
+      { "nombre": "Recordatorios inteligentes por WhatsApp", "descripcion": "Confirmación y recordatorio automático de citas para reducir inasistencias", "precio_base": 180000 }
     ]
   },
   "paso_6_automatizacion": {
     "procesos_operativos": [
-      { "nombre": "Proceso operativo crítico 1 del nicho", "precio_base": 350000 },
-      { "nombre": "Proceso operativo crítico 2 del nicho", "precio_base": 300000 }
+      { "nombre": "Proceso operativo crítico 1 del nicho", "descripcion": "Qué se automatiza y con qué sistemas se conecta", "precio_base": 350000 },
+      { "nombre": "Proceso operativo crítico 2 del nicho", "descripcion": "Qué se automatiza y con qué sistemas se conecta", "precio_base": 300000 }
     ]
   },
   "precios_base": {
@@ -79,12 +81,18 @@ Responde ÚNICAMENTE con un objeto JSON válido con esta estructura:
       "opciones": ["Specialty 1", "Specialty 2", "Specialty 3", "Specialty 4", "Specialty 5"]
     },
     "paso_5_funcionalidades": {
-      "addons_web": [{ "nombre": "Integrated online booking" }, { "nombre": "AI FAQ chatbot" }],
+      "addons_web": [
+        { "nombre": "Integrated online booking", "descripcion": "Appointment booking from the website synced with the team's calendar" },
+        { "nombre": "AI FAQ chatbot", "descripcion": "Assistant that answers FAQs 24/7 and routes inquiries to the team" }
+      ],
       "pasarelas_pago": ["Local gateway 1", "Local gateway 2", "Local gateway 3"],
-      "modulos_ia": [{ "nombre": "Smart WhatsApp reminders" }]
+      "modulos_ia": [{ "nombre": "Smart WhatsApp reminders", "descripcion": "Automatic appointment confirmation and reminders to reduce no-shows" }]
     },
     "paso_6_automatizacion": {
-      "procesos_operativos": [{ "nombre": "Critical operational process 1 of the niche" }, { "nombre": "Critical operational process 2 of the niche" }]
+      "procesos_operativos": [
+        { "nombre": "Critical operational process 1 of the niche", "descripcion": "What is automated and which systems it connects to" },
+        { "nombre": "Critical operational process 2 of the niche", "descripcion": "What is automated and which systems it connects to" }
+      ]
     },
     "precios_base": {
       "condiciones_pago_default": "50% upfront, 50% upon production delivery."

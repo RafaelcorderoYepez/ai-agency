@@ -38,6 +38,10 @@ export default function Markdown({ texto }: { texto: string }) {
 
     if (!linea.trim()) {
       i++;
+    } else if (linea.trim() === "\\pagebreak") {
+      // Salto de página al imprimir (en pantalla, una separación discreta).
+      bloques.push(<div key={key} className="my-6 border-t border-dashed border-slate-200 break-before-page print:my-0 print:border-0" />);
+      i++;
     } else if (linea.startsWith("```")) {
       const codigo: string[] = [];
       i++;
@@ -55,7 +59,14 @@ export default function Markdown({ texto }: { texto: string }) {
         nivel === 1 ? (
           <h1 key={key} className="mt-2 mb-4 font-display text-3xl font-semibold tracking-tight">{contenido}</h1>
         ) : nivel === 2 ? (
-          <h2 key={key} className="mt-8 mb-3 font-display text-xl font-semibold break-after-avoid">{contenido}</h2>
+          // Barra con el color de la marca (CSS var --marca del documento) para separar bien las secciones.
+          <h2
+            key={key}
+            className="mt-10 mb-4 border-l-4 bg-slate-50 py-1.5 pl-3 font-display text-xl font-semibold break-after-avoid"
+            style={{ borderColor: "var(--marca, #1d4ed8)" }}
+          >
+            {contenido}
+          </h2>
         ) : (
           <h3 key={key} className="mt-5 mb-2 text-base font-semibold break-after-avoid">{contenido}</h3>
         ),
@@ -72,7 +83,7 @@ export default function Markdown({ texto }: { texto: string }) {
       bloques.push(
         <div key={key} className="my-4 overflow-x-auto break-inside-avoid">
           <table className="w-full border-collapse text-sm">
-            <thead>
+            <thead className="bg-slate-100">
               <tr>
                 {celdas(cabecera).map((c, j) => (
                   <th key={j} className={`border-b-2 border-slate-300 px-3 py-2 font-semibold ${alinear[j] ?? ""}`}>
@@ -99,7 +110,12 @@ export default function Markdown({ texto }: { texto: string }) {
       const citas: string[] = [];
       while (i < lineas.length && lineas[i].startsWith(">")) citas.push(lineas[i++].replace(/^>\s?/, ""));
       bloques.push(
-        <blockquote key={key} className="my-4 border-l-4 border-slate-300 pl-4 text-slate-600 italic">
+        // Recuadro destacado (total, garantía, notas): fondo tintado con el color de la marca.
+        <blockquote
+          key={key}
+          className="my-4 rounded-r-lg border-l-4 px-4 py-3 text-slate-700 break-inside-avoid"
+          style={{ borderColor: "var(--marca, #1d4ed8)", backgroundColor: "color-mix(in srgb, var(--marca, #1d4ed8) 7%, white)" }}
+        >
           {citas.map((c, j) => (
             <Fragment key={j}>
               {j > 0 && <br />}
@@ -132,7 +148,7 @@ export default function Markdown({ texto }: { texto: string }) {
       );
     } else {
       const parrafo: string[] = [];
-      while (i < lineas.length && lineas[i].trim() && !/^(#{1,3} |\||> |- |\d+\. |```|---+\s*$)/.test(lineas[i])) {
+      while (i < lineas.length && lineas[i].trim() && !/^(#{1,3} |\||> |- |\d+\. |```|---+\s*$|\\pagebreak$)/.test(lineas[i])) {
         parrafo.push(lineas[i++]);
       }
       if (!parrafo.length) parrafo.push(lineas[i++]);
