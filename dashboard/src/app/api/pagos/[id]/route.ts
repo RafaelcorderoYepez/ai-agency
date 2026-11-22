@@ -25,8 +25,9 @@ export async function PATCH(request: NextRequest, ctx: Ctx) {
     if (typeof r === "string") return Response.json({ ok: false, error: r }, { status: 400 });
     cambios[campo] = r[0];
   }
-  if (cambios.estado === "pagado" && !("fecha_pago" in cambios)) cambios.fecha_pago = hoyISO();
-  if (cambios.estado === "pendiente" && !("fecha_pago" in cambios)) cambios.fecha_pago = null;
+  // Un pago "pagado" siempre lleva fecha: si no viene (o viene vacía), se usa la de hoy.
+  if (cambios.estado === "pagado" && !cambios.fecha_pago) cambios.fecha_pago = hoyISO();
+  if (cambios.estado === "pendiente") cambios.fecha_pago = null;
   if (!Object.keys(cambios).length) return Response.json({ ok: false, error: "Nada que actualizar" }, { status: 400 });
   const { data, error } = await supabase().from(TABLA_PAGOS).update(cambios).eq("id", id).select("*").maybeSingle();
   if (error) return Response.json({ ok: false, error: errorClientes(error.message) }, { status: 502 });

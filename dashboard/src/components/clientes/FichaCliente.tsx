@@ -72,7 +72,10 @@ function FilaPago({ pago, moneda, onGuardar, onEliminar }: { pago: Pago; moneda:
       <div className="grid gap-2 sm:grid-cols-[1fr_8rem_8rem]">
         <input aria-label={c.concepto} value={f.concepto} onChange={(e) => setF({ ...f, concepto: e.target.value })} className={INPUT_NEON} />
         <input aria-label={c.monto} type="number" min={0} step="any" value={f.monto} onChange={(e) => setF({ ...f, monto: Number(e.target.value) })} className={cx(INPUT_NEON, "text-right tabular-nums")} />
-        <select aria-label={t.clientes.colEstado} value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value as EstadoPago })} className={cx(INPUT_NEON, "bg-panel")}>
+        <select aria-label={t.clientes.colEstado} value={f.estado} onChange={(e) => {
+            const estado = e.target.value as EstadoPago;
+            setF({ ...f, estado, fecha_pago: estado === "pagado" ? f.fecha_pago || hoyISO() : estado === "pendiente" ? null : f.fecha_pago });
+          }} className={cx(INPUT_NEON, "bg-panel")}>
           {ESTADOS_PAGO.map((e) => (
             <option key={e} value={e} className="bg-panel">
               {c.estadosPago[e]}

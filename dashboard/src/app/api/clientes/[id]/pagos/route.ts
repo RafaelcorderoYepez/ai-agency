@@ -23,6 +23,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/cliente
     fila[campo] = r[0];
   }
   if (!fila.concepto || fila.monto == null) return Response.json({ ok: false, error: "Faltan concepto o monto" }, { status: 400 });
+  if (fila.estado === "pagado" && !fila.fecha_pago) fila.fecha_pago = new Date().toISOString().slice(0, 10);
   try {
     if (!fila.moneda) {
       const { data: c } = await supabase().from(TABLA_CLIENTES).select("moneda").eq("id", id).maybeSingle<{ moneda: string | null }>();
