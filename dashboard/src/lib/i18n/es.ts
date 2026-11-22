@@ -372,6 +372,8 @@ export const es = {
     convertir: "Convertir en cliente",
     verCliente: "Ver ficha de cliente",
     vencido: "Vencido",
+    filtrando: (estado: string) => `Mostrando: ${estado}`,
+    sinEnEstado: "Ningún cliente en este estado.",
   },
   survey: {
     noDisponible: "Este diagnóstico no está disponible.",

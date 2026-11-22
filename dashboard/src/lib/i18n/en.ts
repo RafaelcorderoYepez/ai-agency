@@ -371,6 +371,8 @@ export const en: Textos = {
     convertir: "Convert to client",
     verCliente: "View client record",
     vencido: "Overdue",
+    filtrando: (estado) => `Showing: ${estado}`,
+    sinEnEstado: "No clients in this status.",
   },
   survey: {
     noDisponible: "This diagnostic is not available.",

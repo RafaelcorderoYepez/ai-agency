@@ -5,14 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { hoyISO } from "@/lib/crm/contacto";
 import { formatoMoneda } from "@/lib/diagnostico/precios";
-import { resumenPagos, type ClienteConPagos } from "@/lib/clientes/tipos";
+import { ESTADOS_CLIENTE, resumenPagos, type ClienteConPagos, type EstadoCliente } from "@/lib/clientes/tipos";
 import { SelectorIdioma, useT } from "@/lib/i18n/idioma";
 import type { ProyectoResumen } from "@/lib/tipos";
 import { fechaCorta } from "../crm/comunes";
 import { NavPrincipal } from "../crm/Crm";
 import { INPUT_NEON } from "../diagnostico/estilosConsultor";
 import { cx } from "../ui";
-import { EtiquetaEstadoCliente } from "./comunes";
+import { COLOR_ESTADO_CLIENTE, EtiquetaEstadoCliente } from "./comunes";
 import FichaCliente from "./FichaCliente";
 
 const EN_CURSO = (c: ClienteConPagos) => c.estado !== "terminado";
@@ -32,6 +32,7 @@ export default function Clientes() {
   const [proyectos, setProyectos] = useState<ProyectoResumen[]>([]);
   const [abiertoId, setAbiertoId] = useState<string | null>(useSearchParams().get("cliente"));
   const [sep, setSep] = useState<"," | ";">(",");
+  const [filtroEstado, setFiltroEstado] = useState<EstadoCliente | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const alLogin = useCallback(() => router.replace("/login?siguiente=%2Fclientes"), [router]);
@@ -73,6 +74,7 @@ export default function Clientes() {
   ];
 
   const abierto = todos.find((x) => x.id === abiertoId) ?? null;
+  const visibles = filtroEstado ? todos.filter((x) => x.estado === filtroEstado) : todos;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -132,7 +134,40 @@ export default function Clientes() {
           ))}
         </div>
 
+        {/* Una tarjeta por estado: cuántos clientes y valor de sus contratos. Al pulsarla filtra la tabla. */}
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+          {ESTADOS_CLIENTE.map((estado) => {
+            const enEstado = todos.filter((x) => x.estado === estado);
+            const valor = porMoneda(enEstado.map((x) => ({ monto: Number(x.monto_total ?? 0), moneda: x.moneda })));
+            const activo = filtroEstado === estado;
+            return (
+              <button
+                key={estado}
+                type="button"
+                aria-pressed={activo}
+                onClick={() => setFiltroEstado(activo ? null : estado)}
+                className={cx(
+                  "rounded-2xl border bg-panel/80 p-3 text-left transition hover:border-purple-400",
+                  activo ? "border-fuchsia-400 ring-1 ring-fuchsia-400/50" : "border-borde",
+                  !enEstado.length && "opacity-60",
+                )}
+              >
+                <span className={cx("inline-flex rounded-full border px-2 py-0.5 text-[11px]", COLOR_ESTADO_CLIENTE[estado])}>{c.estados[estado]}</span>
+                <p className="mt-2 text-2xl font-bold text-white tabular-nums">{clientes ? enEstado.length : "–"}</p>
+                <p className="truncate text-[11px] text-slate-400 tabular-nums" title={valor.map(([m, v]) => formatoMoneda(v, m)).join(" · ")}>
+                  {valor.length ? valor.map(([m, v]) => formatoMoneda(v, m)).join(" · ") : "—"}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+          {filtroEstado && (
+            <button type="button" onClick={() => setFiltroEstado(null)} className="mr-auto inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/60 bg-fuchsia-500/10 px-3 py-1 text-xs text-fuchsia-200">
+              {c.filtrando(c.estados[filtroEstado])} <X className="size-3.5" />
+            </button>
+          )}
           <label className="flex items-center gap-2 text-xs text-slate-400">
             {c.separador}
             <select
@@ -160,7 +195,7 @@ export default function Clientes() {
           <div className="flex justify-center py-20 text-purple-300">
             <Loader2 className="size-6 animate-spin" />
           </div>
-        ) : !clientes.length ? (
+        ) : !todos.length ? (
           <div className="rounded-2xl border border-dashed border-purple-500/40 p-12 text-center text-slate-400">
             <Briefcase className="mx-auto mb-3 size-8 text-fuchsia-400" />
             {c.vacio}
@@ -180,7 +215,14 @@ export default function Clientes() {
                   </tr>
                 </thead>
                 <tbody>
-                  {clientes.map((x) => {
+                  {!visibles.length && (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
+                        {c.sinEnEstado}
+                      </td>
+                    </tr>
+                  )}
+                  {visibles.map((x) => {
                     const r = resumenPagos(x.pagos);
                     const tareas = x.onboarding ?? [];
                     const hechas = tareas.filter((y) => y.hecho).length;
