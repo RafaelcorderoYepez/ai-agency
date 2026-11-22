@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Briefcase, CircleDollarSign, ClipboardCheck, Download, Loader2, LogOut, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Briefcase, ChevronDown, CircleDollarSign, ClipboardCheck, Download, Loader2, LogOut, RefreshCw, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { hoyISO } from "@/lib/crm/contacto";
@@ -16,6 +16,30 @@ import { COLOR_ESTADO_CLIENTE, EtiquetaEstadoCliente } from "./comunes";
 import FichaCliente from "./FichaCliente";
 
 const EN_CURSO = (c: ClienteConPagos) => c.estado !== "terminado";
+
+interface TiposCambio {
+  base: "USD";
+  fecha: string;
+  /** 1 USD = N unidades de cada moneda. */
+  tasas: Record<string, number>;
+}
+
+/** Equivalente aproximado en USD; null si no hay tasa para esa moneda. */
+const enUSD = (monto: number, moneda: string | null, tc: TiposCambio | null) => {
+  const tasa = tc?.tasas[moneda || "USD"];
+  return tasa ? monto / tasa : null;
+};
+const usd = (v: number) => `≈ ${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(v)}`;
+/** Total aproximado en USD de varias monedas (null si falta alguna tasa). */
+const totalUSD = (items: [string, number][], tc: TiposCambio | null) => {
+  let s = 0;
+  for (const [m, v] of items) {
+    const x = enUSD(v, m, tc);
+    if (x == null) return null;
+    s += x;
+  }
+  return s;
+};
 
 /** Suma por moneda (los clientes pueden ser de países distintos). */
 function porMoneda(items: { monto: number; moneda: string | null }[]) {
@@ -33,6 +57,8 @@ export default function Clientes() {
   const [abiertoId, setAbiertoId] = useState<string | null>(useSearchParams().get("cliente"));
   const [sep, setSep] = useState<"," | ";">(",");
   const [filtroEstado, setFiltroEstado] = useState<EstadoCliente | null>(null);
+  const [detalle, setDetalle] = useState<"porCobrar" | "vencidos" | null>(null);
+  const [tc, setTc] = useState<TiposCambio | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const alLogin = useCallback(() => router.replace("/login?siguiente=%2Fclientes"), [router]);
@@ -55,6 +81,11 @@ export default function Clientes() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     cargar();
+    // Tipo de cambio para los totales aproximados en USD (si falla, simplemente no se muestran).
+    fetch("/api/tipos-cambio", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j?.tasas && setTc(j))
+      .catch(() => {});
     // Preferencia de separador del CSV (Excel en español suele necesitar ";").
     if (localStorage.getItem("clientes:sep") === ";") setSep(";");
   }, [cargar]);
@@ -66,11 +97,46 @@ export default function Clientes() {
   const vencidos = pagosPendientes.filter((p) => p.fecha_vencimiento && p.fecha_vencimiento < hoy);
   const porCobrar = porMoneda(pagosPendientes.map((p) => ({ monto: Number(p.monto), moneda: p.moneda })));
 
+  const usdPorCobrar = totalUSD(porCobrar, tc);
+  const usdVencidos = totalUSD(porMoneda(vencidos.map((p) => ({ monto: Number(p.monto), moneda: p.moneda }))), tc);
+
+  // Detalle "Por cobrar": lo pendiente de cada cliente en su moneda.
+  const filasPorCobrar = todos
+    .filter(EN_CURSO)
+    .map((x) => {
+      const pend = x.pagos.filter((p) => p.estado === "pendiente");
+      const porMon = porMoneda(pend.map((p) => ({ monto: Number(p.monto), moneda: p.moneda ?? x.moneda })));
+      const proximo = pend.filter((p) => p.fecha_vencimiento).sort((a, b) => a.fecha_vencimiento!.localeCompare(b.fecha_vencimiento!))[0];
+      return { cliente: x, pagos: pend.length, porMon, usd: totalUSD(porMon, tc), proximo };
+    })
+    .filter((f) => f.pagos > 0)
+    .sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0));
+
+  // Detalle "Pagos vencidos": cada pago, del más antiguo al más reciente.
+  const filasVencidos = todos
+    .filter(EN_CURSO)
+    .flatMap((x) => x.pagos.filter((p) => p.estado === "pendiente" && p.fecha_vencimiento && p.fecha_vencimiento < hoy).map((p) => ({ cliente: x, pago: p, moneda: p.moneda ?? x.moneda })))
+    .sort((a, b) => a.pago.fecha_vencimiento!.localeCompare(b.pago.fecha_vencimiento!));
+  const diasDesde = (iso: string) => Math.round((Date.parse(hoy) - Date.parse(iso)) / 86_400_000);
+
   const kpis = [
     { titulo: c.kpiActivos, valor: String(todos.filter(EN_CURSO).length), icono: Briefcase },
     { titulo: c.kpiOnboarding, valor: String(todos.filter((x) => x.estado === "onboarding").length), icono: ClipboardCheck },
-    { titulo: c.kpiPorCobrar, valor: porCobrar.length ? porCobrar.map(([m, v]) => formatoMoneda(v, m)).join(" · ") : "—", icono: CircleDollarSign },
-    { titulo: c.kpiVencidos, valor: String(vencidos.length), icono: AlertTriangle, alerta: vencidos.length > 0 },
+    {
+      titulo: c.kpiPorCobrar,
+      valor: porCobrar.length ? porCobrar.map(([m, v]) => formatoMoneda(v, m)).join(" · ") : "—",
+      sub: porCobrar.length > 0 && usdPorCobrar != null ? usd(usdPorCobrar) : null,
+      icono: CircleDollarSign,
+      detalle: "porCobrar" as const,
+    },
+    {
+      titulo: c.kpiVencidos,
+      valor: String(vencidos.length),
+      sub: vencidos.length && usdVencidos != null ? usd(usdVencidos) : null,
+      icono: AlertTriangle,
+      alerta: vencidos.length > 0,
+      detalle: "vencidos" as const,
+    },
   ];
 
   const abierto = todos.find((x) => x.id === abiertoId) ?? null;
@@ -121,18 +187,121 @@ export default function Clientes() {
         )}
 
         <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {kpis.map(({ titulo, valor, icono: Icono, alerta }) => (
-            <div key={titulo} className={cx("rounded-2xl border bg-panel/80 p-4", alerta ? "border-rose-500/50" : "border-borde")}>
-              <div className="flex items-center justify-between text-xs text-purple-300">
-                {titulo}
-                <Icono className={cx("size-4", alerta ? "text-rose-400" : "text-fuchsia-400")} />
+          {kpis.map(({ titulo, valor, sub, icono: Icono, alerta, detalle: d }) => {
+            const abierto = !!d && detalle === d;
+            const contenido = (
+              <>
+                <div className="flex items-center justify-between text-xs text-purple-300">
+                  {titulo}
+                  <span className="flex items-center gap-1">
+                    <Icono className={cx("size-4", alerta ? "text-rose-400" : "text-fuchsia-400")} />
+                    {d && <ChevronDown className={cx("size-4 text-slate-500 transition", abierto && "rotate-180")} />}
+                  </span>
+                </div>
+                <p className="mt-1.5 truncate text-2xl font-bold text-white tabular-nums" title={valor}>
+                  {clientes ? valor : "–"}
+                </p>
+                {sub && <p className="text-xs text-slate-400 tabular-nums">{sub}</p>}
+              </>
+            );
+            const clase = cx("rounded-2xl border bg-panel/80 p-4 text-left", alerta ? "border-rose-500/50" : "border-borde", abierto && "border-fuchsia-400 ring-1 ring-fuchsia-400/50");
+            return d ? (
+              <button key={titulo} type="button" aria-expanded={abierto} onClick={() => setDetalle(abierto ? null : d)} className={cx(clase, "transition hover:border-purple-400")}>
+                {contenido}
+              </button>
+            ) : (
+              <div key={titulo} className={clase}>
+                {contenido}
               </div>
-              <p className="mt-1.5 truncate text-2xl font-bold text-white tabular-nums" title={valor}>
-                {clientes ? valor : "–"}
-              </p>
-            </div>
-          ))}
+            );
+          })}
         </div>
+
+        {/* Detalle desplegable de "Por cobrar" o "Pagos vencidos": qué cliente debe cuánto, en su moneda. */}
+        {detalle && (
+          <section className="mb-5 overflow-hidden rounded-2xl border border-fuchsia-400/40 bg-panel/80">
+            <header className="flex items-center justify-between gap-2 border-b border-borde px-4 py-3">
+              <h2 className="text-sm font-semibold tracking-wide text-purple-200 uppercase">{detalle === "porCobrar" ? c.detallePorCobrar : c.detalleVencidos}</h2>
+              <button type="button" onClick={() => setDetalle(null)} className="text-slate-400 hover:text-white" aria-label={t.comun.cerrar}>
+                <X className="size-4" />
+              </button>
+            </header>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-borde text-xs text-purple-300 uppercase">
+                  {detalle === "porCobrar" ? (
+                    <tr>
+                      <th className="px-4 py-2.5 font-medium">{c.colCliente}</th>
+                      <th className="px-4 py-2.5 text-right font-medium">{c.colPagosPend}</th>
+                      <th className="px-4 py-2.5 text-right font-medium">{c.pendiente}</th>
+                      <th className="px-4 py-2.5 text-right font-medium">≈ USD</th>
+                      <th className="px-4 py-2.5 font-medium">{c.colVence}</th>
+                    </tr>
+                  ) : (
+                    <tr>
+                      <th className="px-4 py-2.5 font-medium">{c.colCliente}</th>
+                      <th className="px-4 py-2.5 font-medium">{c.concepto}</th>
+                      <th className="px-4 py-2.5 text-right font-medium">{c.monto}</th>
+                      <th className="px-4 py-2.5 text-right font-medium">≈ USD</th>
+                      <th className="px-4 py-2.5 font-medium">{c.vence}</th>
+                    </tr>
+                  )}
+                </thead>
+                <tbody>
+                  {detalle === "porCobrar" &&
+                    (filasPorCobrar.length ? (
+                      filasPorCobrar.map((f) => (
+                        <tr key={f.cliente.id} onClick={() => setAbiertoId(f.cliente.id)} className="cursor-pointer border-b border-borde/50 hover:bg-white/[0.03]">
+                          <td className="px-4 py-2.5 font-medium text-white">{f.cliente.nombre_negocio}</td>
+                          <td className="px-4 py-2.5 text-right text-slate-400 tabular-nums">{f.pagos}</td>
+                          <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap text-amber-300 tabular-nums">{f.porMon.map(([m, v]) => formatoMoneda(v, m)).join(" · ")}</td>
+                          <td className="px-4 py-2.5 text-right whitespace-nowrap text-slate-400 tabular-nums">{f.usd != null ? usd(f.usd).replace("≈ ", "") : "—"}</td>
+                          <td className="px-4 py-2.5 text-xs whitespace-nowrap">
+                            {f.proximo ? (
+                              <span className={f.proximo.fecha_vencimiento! < hoy ? "text-rose-300" : "text-slate-300"}>
+                                {f.proximo.fecha_vencimiento! < hoy ? `${c.vencido} · ` : ""}
+                                {fechaCorta(f.proximo.fecha_vencimiento!, t.locale)}
+                              </span>
+                            ) : (
+                              <span className="text-slate-600">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-8 text-center text-sm text-slate-500">{c.sinPendientes}</td>
+                      </tr>
+                    ))}
+                  {detalle === "vencidos" &&
+                    (filasVencidos.length ? (
+                      filasVencidos.map((f) => (
+                        <tr key={f.pago.id} onClick={() => setAbiertoId(f.cliente.id)} className="cursor-pointer border-b border-borde/50 hover:bg-white/[0.03]">
+                          <td className="px-4 py-2.5 font-medium text-white">{f.cliente.nombre_negocio}</td>
+                          <td className="px-4 py-2.5 text-slate-300">{f.pago.concepto}</td>
+                          <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap text-rose-300 tabular-nums">{formatoMoneda(Number(f.pago.monto), f.moneda || "USD")}</td>
+                          <td className="px-4 py-2.5 text-right whitespace-nowrap text-slate-400 tabular-nums">
+                            {(() => {
+                              const v = enUSD(Number(f.pago.monto), f.moneda, tc);
+                              return v != null ? usd(v).replace("≈ ", "") : "—";
+                            })()}
+                          </td>
+                          <td className="px-4 py-2.5 text-xs whitespace-nowrap text-rose-300">
+                            {fechaCorta(f.pago.fecha_vencimiento!, t.locale)} · {c.haceDias(diasDesde(f.pago.fecha_vencimiento!))}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-8 text-center text-sm text-slate-500">{c.sinVencidos}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="border-t border-borde px-4 py-2 text-[11px] text-slate-500">{tc ? c.notaCambio(tc.fecha) : c.sinCambio}</p>
+          </section>
+        )}
 
         {/* Una tarjeta por estado: cuántos clientes y valor de sus contratos. Al pulsarla filtra la tabla. */}
         <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
@@ -157,6 +326,7 @@ export default function Clientes() {
                 <p className="truncate text-[11px] text-slate-400 tabular-nums" title={valor.map(([m, v]) => formatoMoneda(v, m)).join(" · ")}>
                   {valor.length ? valor.map(([m, v]) => formatoMoneda(v, m)).join(" · ") : "—"}
                 </p>
+                {valor.length > 1 && totalUSD(valor, tc) != null && <p className="text-[11px] text-slate-500 tabular-nums">{usd(totalUSD(valor, tc)!)}</p>}
               </button>
             );
           })}

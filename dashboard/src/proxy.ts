@@ -26,5 +26,6 @@ export const config = {
     "/api/crm/:path*",
     "/api/clientes/:path*",
     "/api/pagos/:path*",
+    "/api/tipos-cambio",
   ],
 };

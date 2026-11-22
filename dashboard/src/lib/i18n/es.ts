@@ -373,6 +373,15 @@ export const es = {
     verCliente: "Ver ficha de cliente",
     vencido: "Vencido",
     filtrando: (estado: string) => `Mostrando: ${estado}`,
+    detallePorCobrar: "Por cobrar · detalle por cliente",
+    detalleVencidos: "Pagos vencidos · detalle",
+    colPagosPend: "Pagos pendientes",
+    sinPendientes: "No hay pagos pendientes.",
+    sinVencidos: "No hay pagos vencidos.",
+    haceDias: (n: number) => (n === 1 ? "hace 1 día" : `hace ${n} días`),
+    notaCambio: (fecha: string) =>
+      `≈ USD: aproximado con el tipo de cambio del ${fecha} (open.er-api.com). Solo orientativo: los importes reales son los de cada moneda.`,
+    sinCambio: "Sin tipo de cambio disponible: los importes se muestran solo en su moneda.",
     sinEnEstado: "Ningún cliente en este estado.",
   },
   survey: {

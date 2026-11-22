@@ -96,7 +96,8 @@ Cuando un lead del CRM llega a **Ganado**, su ficha muestra **"Convertir en clie
 - **Onboarding:** lista de 8 tareas estándar (contrato, primer pago, accesos, logo, textos, fotos, dominio, WhatsApp) más las que añadas; cada casilla guarda su fecha.
 - **Pagos por hitos:** se generan solos a partir de las condiciones (p. ej. "50% al iniciar, 50% contra entrega" → dos pagos). Cada pago tiene vencimiento, estado (pendiente / pagado / anulado), fecha de pago, método y referencia o nº de factura. Avisa si los pagos no suman el monto del contrato.
 - **Exportar a CSV** (todos los pagos o los de un cliente) para llevarlos a una herramienta contable. Elige el separador: coma, o punto y coma para abrirlo en Excel en español.
-- **KPIs:** clientes en curso, en onboarding, por cobrar (sumado por moneda) y pagos vencidos.
+- **KPIs:** clientes en curso, en onboarding, por cobrar y pagos vencidos, más una tarjeta por estado que filtra la tabla. "Por cobrar" y "Pagos vencidos" se despliegan para ver qué cliente debe cuánto.
+- **Varias monedas:** los importes nunca se mezclan; cada total se muestra en su moneda. Debajo aparece un equivalente **aproximado en USD** con el tipo de cambio del día (servicio público open.er-api.com, consultado desde el servidor y guardado 6 horas). Es solo orientativo: lo que va a contabilidad y al CSV son los importes en su moneda.
 
 ---
 
