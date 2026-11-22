@@ -54,7 +54,8 @@ export function propuestaAMarkdown(p: PropuestaPersonalizada): string {
   }
 
   if (pil) {
-    partes.push(h2(t.plan));
+    // Plan e inversión siempre empiezan en página nueva: son las secciones largas del documento.
+    partes.push("\\pagebreak", h2(t.plan));
     if (pil.duracion) partes.push(`**${t.duracion}:** ${e(pil.duracion)}`);
     if (pil.fases_implementacion?.length) {
       partes.push([`| ${t.fase} | ${t.hito} |`, "|---|---|", ...pil.fases_implementacion.map((f) => `| ${e(f.semana)} | ${e(f.hito)} |`)].join("\n"));

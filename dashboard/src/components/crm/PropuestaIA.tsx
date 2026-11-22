@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Check, CheckCircle2, Copy, Download, FileQuestion, Globe, Lock, Printer, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Copy, Download, ExternalLink, FileQuestion, Globe, Lock, Printer, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { propuestaAMarkdown } from "@/lib/crm/propuesta";
@@ -32,7 +32,7 @@ function Lista({ items, vacio }: { items?: string[]; vacio: string }) {
  * Visor de la propuesta personalizada (Agente 4.2). A la izquierda, el documento para el cliente
  * (papel blanco, igual que el PDF); a la derecha, la parte interna, que nunca se exporta.
  */
-export default function PropuestaIA({ propuesta, negocio, fecha, para, numero, onCerrar }: {
+export default function PropuestaIA({ propuesta, negocio, fecha, para, numero, leadId, onCerrar }: {
   propuesta: PropuestaPersonalizada;
   negocio: string;
   fecha: string | null;
@@ -40,6 +40,8 @@ export default function PropuestaIA({ propuesta, negocio, fecha, para, numero, o
   para: Destinatario;
   /** Nº de propuesta que aparece en el membrete. */
   numero: string;
+  /** Para "Abrir para imprimir" (/propuesta/<leadId>: la propuesta sola en la página). */
+  leadId: string;
   onCerrar: () => void;
 }) {
   const t = useT();
@@ -112,6 +114,9 @@ export default function PropuestaIA({ propuesta, negocio, fecha, para, numero, o
           <button type="button" onClick={imprimir} className={BOTON_NEON} title={t.comun.consejoPdf}>
             <Printer className="size-4" /> PDF
           </button>
+          <a href={`/propuesta/${leadId}`} target="_blank" rel="noopener" className={BOTON_NEON} title={c.abrirImprimirAyuda}>
+            <ExternalLink className="size-4" /> {c.abrirImprimir}
+          </a>
           <button type="button" onClick={onCerrar} className="grid size-10 place-items-center rounded-xl text-slate-400 hover:bg-white/5 hover:text-white" aria-label={t.comun.cerrar}>
             <X className="size-5" />
           </button>

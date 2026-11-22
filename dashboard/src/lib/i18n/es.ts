@@ -313,6 +313,8 @@ export const es = {
     pendientesConfirmar: "Pendientes de confirmar",
     ninguno: "Ninguno.",
     archivoPropuesta: "Propuesta",
+    abrirImprimir: "Abrir para imprimir",
+    abrirImprimirAyuda: "Abre la propuesta sola en una pestaña nueva, sin la interfaz: imprímela o guárdala como PDF con Ctrl+P.",
     sinPropuestaCliente: "Aún no tiene propuesta personalizada. Genérala desde la ficha del lead en el CRM.",
     convertirAhora: (n: string) =>
       `"${n}" pasó a Ganado. ¿Convertirlo ahora en cliente? (Crea su ficha con onboarding y pagos; también puedes hacerlo después desde la ficha del lead.)`,

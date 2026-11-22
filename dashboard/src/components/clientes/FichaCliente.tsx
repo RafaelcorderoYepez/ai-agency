@@ -512,6 +512,7 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
           fecha={lead.propuesta_ia_fecha}
           para={{ empresa: cliente.nombre_negocio, razon_social: cliente.razon_social, contacto: cliente.contacto_nombre, email: cliente.email, telefono: cliente.telefono }}
           numero={`P-${lead.id.slice(0, 8).toUpperCase()}`}
+          leadId={lead.id}
           onCerrar={() => setVerPropuesta(false)}
         />
       )}

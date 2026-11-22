@@ -311,6 +311,8 @@ export const en: Textos = {
     pendientesConfirmar: "To confirm",
     ninguno: "None.",
     archivoPropuesta: "Proposal",
+    abrirImprimir: "Open for printing",
+    abrirImprimirAyuda: "Opens the proposal alone in a new tab, without the interface: print it or save it as PDF with Ctrl+P.",
     sinPropuestaCliente: "No personalized proposal yet. Generate it from the lead card in the CRM.",
     convertirAhora: (n) =>
       `"${n}" moved to Won. Convert it to a client now? (Creates its record with onboarding and payments; you can also do it later from the lead card.)`,
