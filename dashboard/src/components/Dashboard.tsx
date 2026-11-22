@@ -7,6 +7,7 @@ import { AGENTES, agentePorComando, SUBAGENTE_DIAGNOSTICO, tieneDatos, type Ejec
 import { SelectorIdioma, useT } from "@/lib/i18n/idioma";
 import type { Proyecto, ProyectoResumen, RespuestaAgente } from "@/lib/tipos";
 import BarraComandos, { type LineaLog } from "./BarraComandos";
+import { NavPrincipal } from "./crm/Crm";
 import ModalNuevoProyecto from "./ModalNuevoProyecto";
 import SelectorProyecto from "./SelectorProyecto";
 import TarjetaAgente from "./TarjetaAgente";
@@ -142,6 +143,20 @@ export default function Dashboard() {
           escribir("ok", td.logTermino(nombre(agente), segundos, datos.estado));
           // Un sub-agente abre el entregable de su agente padre.
           setSeleccionado("padre" in agente ? agente.padre : agente.numero);
+          // Los leads nuevos del Prospectador pasan solos al CRM (la importación no duplica).
+          if (agente.numero === 3) {
+            try {
+              const r = await fetch("/api/crm/importar", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ proyecto_id: proyectoId }),
+              });
+              const j = await r.json();
+              escribir(r.ok ? "ok" : "error", r.ok ? t.crm.importadoAuto(j.nuevos) : `CRM: ${j.error}`);
+            } catch (e) {
+              escribir("error", `CRM: ${(e as Error).message}`);
+            }
+          }
         } else {
           escribir("error", td.logError(nombre(agente), status, datos.error ?? td.errorDesconocido));
         }
@@ -152,7 +167,7 @@ export default function Dashboard() {
         await refrescar();
       }
     },
-    [proyecto, ejecutando, escribir, llamarAgente, refrescar, td, nombre],
+    [proyecto, ejecutando, escribir, llamarAgente, refrescar, td, nombre, t],
   );
 
   const onComando = useCallback(
@@ -203,6 +218,8 @@ export default function Dashboard() {
               <p className="text-xs text-purple-300/70">{td.subtitulo}</p>
             </div>
           </div>
+
+          <NavPrincipal activa="agentes" />
 
           <div className="ml-auto flex flex-wrap items-center gap-3">
             <SelectorIdioma variante="neon" />

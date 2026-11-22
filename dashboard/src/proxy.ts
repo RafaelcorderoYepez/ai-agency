@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { COOKIE_ADMIN, sesionValida } from "@/lib/servidor/admin";
 
-// Protege el dashboard principal, el Panel de Consultor y sus APIs con la sesión de consultor (misma contraseña que
+// Protege el dashboard principal, el CRM, el Panel de Consultor y sus APIs con la sesión de consultor (misma contraseña que
 // el Panel de Consultor). Quedan públicos: el survey /diagnostico/[id], su config y su envío.
 // Las rutas de API vuelven a comprobar la sesión con esAdmin() (defensa en profundidad).
 export function proxy(request: NextRequest) {
@@ -16,5 +16,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/diagnostico/:proyectoId/admin", "/api/proyectos/:path*", "/api/agentes/:path*"],
+  matcher: ["/", "/crm", "/diagnostico/:proyectoId/admin", "/api/proyectos/:path*", "/api/agentes/:path*", "/api/crm/:path*"],
 };

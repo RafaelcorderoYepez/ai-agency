@@ -72,6 +72,18 @@ Notas:
 
 ---
 
+## CRM (`/crm`)
+
+Embudo de leads unificado, junto a "Agentes" en la cabecera del dashboard.
+
+- **Origen de los leads:** prospección (agente 3, se importan sin duplicar con el botón "Importar leads del Agente 3" y también solos al ejecutar el agente desde el dashboard), diagnóstico (survey) y manuales.
+- **Etapas:** `nuevo → contactado → respondió → reunión → propuesta enviada → ganado / perdido`. Tablero Kanban con arrastrar y soltar, y vista de lista con búsqueda y filtros.
+- **Ficha del lead:** WhatsApp con el gancho del agente 3 prellenado (al abrirlo se registra en el historial y el lead pasa de "nuevo" a "contactado"), llamada y email, próxima acción con fecha, valor estimado, datos de Google Maps e historial de actividades.
+- **Móvil o fijo:** se detecta por la numeración (Chile, Perú, Colombia, Argentina, España) para saber a quién escribir por WhatsApp y a quién llamar.
+- **WhatsApp siempre manual:** el CRM prepara el mensaje, pero no envía nada solo (política de Meta para mensajes en frío).
+
+---
+
 ## Puesta en marcha
 
 ### Requisitos
@@ -106,6 +118,8 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 | Tabla | Contenido |
 |---|---|
 | `Proyectos` (con mayúscula) | Un nicho por fila: `estado` (enum `pendiente` → `research_listo` → `copy_listo` → `leads_listos` → `propuesta_lista` → `construido`) y una columna `jsonb` por agente (`output_research` … `output_construccion`, `config_diagnostico`). |
+| `leads` | Un negocio del embudo del CRM: origen, etapa, contacto, score y gancho del agente 3, próxima acción y valor. No se repite dentro de un proyecto (`clave_dedupe`: teléfono > dominio web > nombre). |
+| `actividades` | Historial de cada lead: WhatsApp, llamadas, notas, reuniones, cambios de etapa, importaciones. |
 | `diagnosticos_clientes` | Un diagnóstico enviado desde el survey: datos de contacto, respuestas, desglose y precio, estado (`nuevo`, `en_revision`, `propuesta_enviada`, `ganado`, `perdido`, `cerrado`), notas y los 5 documentos. Se borra en cascada con su proyecto. |
 
 La app usa la clave `service_role` y solo desde el servidor. Si cambias los estados de diagnóstico, actualiza a la vez el `CHECK` de la tabla y `ESTADOS_DIAGNOSTICO` en `dashboard/src/lib/diagnostico/tipos.ts`.
@@ -156,6 +170,7 @@ dashboard/                   App Next.js
   src/app/diagnostico/       (publico)/ survey · (consultor)/ panel
   src/components/            Dashboard, tarjetas, visores, diagnóstico
   src/lib/agentes.ts         Definición de los agentes (comando, columna, requisitos)
+  src/lib/crm/               Tipos del CRM, teléfonos (móvil/fijo, WhatsApp) y anti-duplicados
   src/lib/diagnostico/       Config, precios, validación, documentos es/en
   src/lib/i18n/              Textos de la interfaz (es.ts / en.ts)
   src/lib/servidor/          Supabase, n8n y sesión (solo servidor)
@@ -168,7 +183,7 @@ dashboard/                   App Next.js
 
 - **Ningún secreto llega al navegador.** Todo el acceso a Supabase y n8n pasa por las rutas de la API del dashboard, con variables sin `NEXT_PUBLIC_`.
 - **Login de consultor:** la contraseña solo existe en el servidor y la sesión es una cookie `httpOnly` firmada (HMAC) que dura 12 horas. Cambiar `ADMIN_PASSWORD` cierra todas las sesiones abiertas.
-- **Rutas protegidas:** el dashboard (`/`), el Panel de Consultor y sus APIs requieren sesión. Solo son públicos el survey, su configuración y el envío de respuestas.
+- **Rutas protegidas:** el dashboard (`/`), el CRM (`/crm`), el Panel de Consultor y sus APIs requieren sesión. Solo son públicos el survey, su configuración y el envío de respuestas.
 - **Survey público:** valida los datos en el servidor, recalcula el precio, incluye un campo trampa contra bots y nunca expone el research ni la propuesta.
 - **Documentos:** se renderizan como elementos React, nunca como HTML crudo, porque contienen texto escrito por visitantes.
 - **Archivos fuera del repositorio:** `.env`, `dashboard/.env.local` y `entregables/` están en `.gitignore`.
