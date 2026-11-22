@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleDollarSign, ClipboardCheck, Download, ExternalLink, FileText, Loader2, Plus, Save, Trash2, X } from "lucide-react";
+import { Check, CircleDollarSign, ClipboardCheck, Download, ExternalLink, FileText, Loader2, Plus, Save, Trash2, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { hoyISO } from "@/lib/crm/contacto";
@@ -8,6 +8,7 @@ import { formatoMoneda } from "@/lib/diagnostico/precios";
 import {
   ESTADOS_CLIENTE,
   ESTADOS_PAGO,
+  hitosDesdeCondiciones,
   resumenPagos,
   type ClienteConPagos,
   type EstadoCliente,
@@ -211,6 +212,31 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
     }
   };
 
+  // Sin pagos y con monto: genera los hitos desde las condiciones (guarda antes monto y condiciones).
+  const [generando, setGenerando] = useState(false);
+  const generarPagos = async () => {
+    const total = Number(form.monto_total ?? 0);
+    if (!total) return;
+    setGenerando(true);
+    setAviso(null);
+    try {
+      const actualizado = await api(`/api/clientes/${cliente.id}`, { method: "PATCH", body: JSON.stringify(form) });
+      setForm(aFormulario(actualizado));
+      const hoy = hoyISO();
+      for (const [i, h] of hitosDesdeCondiciones(form.condiciones_pago, total).entries()) {
+        await api(`/api/clientes/${cliente.id}/pagos`, {
+          method: "POST",
+          body: JSON.stringify({ concepto: h.concepto, monto: h.monto, moneda: form.moneda, fecha_vencimiento: i === 0 ? hoy : null }),
+        });
+      }
+      await recargar();
+    } catch (e) {
+      fallo(e);
+    } finally {
+      setGenerando(false);
+    }
+  };
+
   const eliminar = async () => {
     if (!confirm(c.confirmarEliminar(cliente.nombre_negocio))) return;
     try {
@@ -342,9 +368,16 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
                 <p className="text-sm text-slate-500 italic">{c.sinPagos}</p>
               )}
             </div>
-            <button type="button" onClick={anadirPago} className={cx(BOTON_NEON, "mt-3")}>
-              <Plus className="size-4" /> {c.anadirPago}
-            </button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {!pagos.length && Number(form.monto_total) > 0 && (
+                <button type="button" onClick={generarPagos} disabled={generando} className={BOTON_PRIMARIO} title={c.generarPagosAyuda}>
+                  {generando ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />} {c.generarPagos}
+                </button>
+              )}
+              <button type="button" onClick={anadirPago} className={BOTON_NEON}>
+                <Plus className="size-4" /> {c.anadirPago}
+              </button>
+            </div>
           </Bloque>
 
           {/* Contrato */}

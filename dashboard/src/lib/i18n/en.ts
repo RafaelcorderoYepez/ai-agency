@@ -352,6 +352,8 @@ export const en: Textos = {
     referencia: "Reference / invoice no.",
     marcarPagado: "Mark as paid",
     anadirPago: "Add payment",
+    generarPagos: "Generate payments from terms",
+    generarPagosAyuda: "Splits the total amount according to the payment terms (e.g. “50% upfront, 50% on delivery”). Without percentages, creates a single 100% payment.",
     nuevoPago: "New payment",
     totalPagos: "Total in payments",
     cobrado: "Collected",

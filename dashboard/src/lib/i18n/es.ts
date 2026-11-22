@@ -353,6 +353,8 @@ export const es = {
     referencia: "Referencia / nº de factura",
     marcarPagado: "Marcar pagado",
     anadirPago: "Añadir pago",
+    generarPagos: "Generar pagos desde las condiciones",
+    generarPagosAyuda: "Divide el monto total según las condiciones de pago (p. ej. «50% al iniciar, 50% a la entrega»). Sin porcentajes, crea un único pago del 100%.",
     nuevoPago: "Nuevo pago",
     totalPagos: "Total en pagos",
     cobrado: "Cobrado",
