@@ -1,7 +1,8 @@
 "use client";
 
-import { ClipboardList, ExternalLink, FileText, Globe, Loader2, Mail, MapPin, MessageCircle, Phone, Save, Star, Trash2, X } from "lucide-react";
+import { Briefcase, ClipboardList, ExternalLink, FileText, Globe, Loader2, Mail, MapPin, MessageCircle, Phone, Save, Star, Trash2, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { enlaceWhatsApp, sumarDiasISO } from "@/lib/crm/contacto";
 import { ETAPAS, TIPOS_MANUALES, type Actividad, type Etapa, type Lead, type TipoActividad } from "@/lib/crm/tipos";
@@ -64,6 +65,8 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
   const [nueva, setNueva] = useState<{ tipo: TipoActividad; texto: string }>({ tipo: "nota", texto: "" });
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [clienteId, setClienteId] = useState<string | null | undefined>(undefined);
+  const router = useRouter();
 
   const api = useCallback(
     async (url: string, init?: RequestInit) => {
@@ -97,6 +100,23 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setForm((f) => ({ ...f, etapa: lead.etapa, motivo_perdida: lead.motivo_perdida }));
   }, [lead.etapa, lead.motivo_perdida]);
+
+  // Lead ganado: ¿ya es cliente? (para mostrar "Convertir en cliente" o "Ver ficha de cliente").
+  useEffect(() => {
+    if (lead.etapa !== "ganado") return;
+    api(`/api/clientes?lead=${lead.id}`)
+      .then((cs: { id: string }[]) => setClienteId(cs[0]?.id ?? null))
+      .catch(() => setClienteId(null));
+  }, [api, lead.id, lead.etapa]);
+
+  const convertir = async () => {
+    try {
+      const cliente = await api("/api/clientes", { method: "POST", body: JSON.stringify({ lead_id: lead.id }) });
+      router.push(`/clientes?cliente=${cliente.id}`);
+    } catch (e) {
+      if ((e as Error).message !== "401") setAviso({ ok: false, texto: (e as Error).message });
+    }
+  };
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
@@ -206,6 +226,18 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
             <p className={cx("rounded-xl border px-3 py-2 text-sm break-words", aviso.ok ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200" : "border-rose-500/40 bg-rose-500/10 text-rose-200")}>
               {aviso.texto}
             </p>
+          )}
+
+          {lead.etapa === "ganado" && clienteId !== undefined && (
+            clienteId ? (
+              <Link href={`/clientes?cliente=${clienteId}`} className={cx(BOTON_NEON, "w-full justify-center border-emerald-500/40 text-emerald-200")}>
+                <Briefcase className="size-4" /> {t.clientes.verCliente}
+              </Link>
+            ) : (
+              <button type="button" onClick={convertir} className={cx(BOTON_PRIMARIO, "w-full justify-center")}>
+                <Briefcase className="size-4" /> {t.clientes.convertir}
+              </button>
+            )
           )}
 
           {/* Contactar */}

@@ -1,0 +1,423 @@
+"use client";
+
+import { Check, CircleDollarSign, ClipboardCheck, Download, ExternalLink, FileText, Loader2, Plus, Save, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { hoyISO } from "@/lib/crm/contacto";
+import { formatoMoneda } from "@/lib/diagnostico/precios";
+import {
+  ESTADOS_CLIENTE,
+  ESTADOS_PAGO,
+  resumenPagos,
+  type ClienteConPagos,
+  type EstadoCliente,
+  type EstadoPago,
+  type Pago,
+  type TareaOnboarding,
+  type TareaEstandar,
+} from "@/lib/clientes/tipos";
+import { useT } from "@/lib/i18n/idioma";
+import { BOTON_NEON, BOTON_PRIMARIO, INPUT_NEON } from "../diagnostico/estilosConsultor";
+import { cx } from "../ui";
+import { EtiquetaEstadoCliente } from "./comunes";
+
+type Formulario = Pick<
+  ClienteConPagos,
+  "estado" | "nombre_negocio" | "razon_social" | "identificador_fiscal" | "contacto_nombre" | "email" | "telefono" | "direccion" | "fecha_inicio" | "alcance" | "monto_total" | "moneda" | "condiciones_pago" | "notas"
+>;
+const CAMPOS: (keyof Formulario)[] = ["estado", "nombre_negocio", "razon_social", "identificador_fiscal", "contacto_nombre", "email", "telefono", "direccion", "fecha_inicio", "alcance", "monto_total", "moneda", "condiciones_pago", "notas"];
+const aFormulario = (c: ClienteConPagos) => Object.fromEntries(CAMPOS.map((k) => [k, c[k]])) as Formulario;
+
+function Bloque({ titulo, icono, children, accion }: { titulo: string; icono?: React.ReactNode; children: React.ReactNode; accion?: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-borde bg-black/20 p-4">
+      <header className="mb-3 flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-purple-300 uppercase">
+          {icono}
+          {titulo}
+        </h3>
+        {accion}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function Campo({ etiqueta, children, ancho }: { etiqueta: string; children: React.ReactNode; ancho?: boolean }) {
+  return (
+    <label className={cx("block", ancho && "sm:col-span-2")}>
+      <span className="mb-1 block text-xs text-slate-400">{etiqueta}</span>
+      {children}
+    </label>
+  );
+}
+
+/** Fila editable de un pago: se guarda con su propio botón cuando hay cambios. */
+function FilaPago({ pago, moneda, onGuardar, onEliminar }: { pago: Pago; moneda: string; onGuardar: (id: string, cambios: Partial<Pago>) => Promise<void>; onEliminar: (p: Pago) => void }) {
+  const t = useT();
+  const c = t.clientes;
+  const [f, setF] = useState(pago);
+  const [guardando, setGuardando] = useState(false);
+  const sucio = JSON.stringify(f) !== JSON.stringify(pago);
+  const vencido = f.estado === "pendiente" && !!f.fecha_vencimiento && f.fecha_vencimiento < hoyISO();
+  const guardar = async (cambios: Partial<Pago>) => {
+    setGuardando(true);
+    await onGuardar(pago.id, cambios);
+    setGuardando(false);
+  };
+
+  return (
+    <div className={cx("rounded-xl border p-3", vencido ? "border-rose-500/40 bg-rose-500/5" : f.estado === "pagado" ? "border-emerald-500/30 bg-emerald-500/5" : "border-borde bg-panel/60")}>
+      <div className="grid gap-2 sm:grid-cols-[1fr_8rem_8rem]">
+        <input aria-label={c.concepto} value={f.concepto} onChange={(e) => setF({ ...f, concepto: e.target.value })} className={INPUT_NEON} />
+        <input aria-label={c.monto} type="number" min={0} step="any" value={f.monto} onChange={(e) => setF({ ...f, monto: Number(e.target.value) })} className={cx(INPUT_NEON, "text-right tabular-nums")} />
+        <select aria-label={t.clientes.colEstado} value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value as EstadoPago })} className={cx(INPUT_NEON, "bg-panel")}>
+          {ESTADOS_PAGO.map((e) => (
+            <option key={e} value={e} className="bg-panel">
+              {c.estadosPago[e]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="mt-2 grid gap-2 sm:grid-cols-4">
+        <Campo etiqueta={vencido ? `${c.vence} · ${c.vencido}` : c.vence}>
+          <input type="date" value={f.fecha_vencimiento ?? ""} onChange={(e) => setF({ ...f, fecha_vencimiento: e.target.value || null })} className={cx(INPUT_NEON, "[color-scheme:dark]")} />
+        </Campo>
+        <Campo etiqueta={c.fechaPago}>
+          <input type="date" value={f.fecha_pago ?? ""} onChange={(e) => setF({ ...f, fecha_pago: e.target.value || null })} className={cx(INPUT_NEON, "[color-scheme:dark]")} />
+        </Campo>
+        <Campo etiqueta={c.metodo}>
+          <input value={f.metodo ?? ""} onChange={(e) => setF({ ...f, metodo: e.target.value || null })} className={INPUT_NEON} />
+        </Campo>
+        <Campo etiqueta={c.referencia}>
+          <input value={f.referencia ?? ""} onChange={(e) => setF({ ...f, referencia: e.target.value || null })} className={INPUT_NEON} />
+        </Campo>
+      </div>
+      <div className="mt-2 flex items-center gap-2 text-xs">
+        <span className="text-slate-500 tabular-nums">{formatoMoneda(Number(f.monto) || 0, f.moneda || moneda)}</span>
+        <button type="button" onClick={() => onEliminar(pago)} className="ml-auto rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-300" aria-label={c.confirmarEliminarPago(pago.concepto)}>
+          <Trash2 className="size-4" />
+        </button>
+        {pago.estado === "pendiente" && !sucio && (
+          <button type="button" onClick={() => guardar({ estado: "pagado" })} disabled={guardando} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 font-medium text-white hover:bg-emerald-500">
+            <Check className="size-3.5" /> {c.marcarPagado}
+          </button>
+        )}
+        {sucio && (
+          <button type="button" onClick={() => guardar(f)} disabled={guardando} className={cx(BOTON_PRIMARIO, "px-2.5 py-1.5 text-xs")}>
+            {guardando ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />} {c.guardar}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActualizado, onEliminado, onSesionCaducada }: {
+  cliente: ClienteConPagos;
+  proyectoNombre?: string;
+  onCerrar: () => void;
+  onActualizado: (c: ClienteConPagos) => void;
+  onEliminado: (id: string) => void;
+  onSesionCaducada: () => void;
+}) {
+  const t = useT();
+  const c = t.clientes;
+  const [form, setForm] = useState<Formulario>(() => aFormulario(cliente));
+  const [nuevaTarea, setNuevaTarea] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const moneda = form.moneda || cliente.moneda || "USD";
+  const $ = (n: number) => formatoMoneda(n, moneda);
+
+  const api = useCallback(
+    async (url: string, init?: RequestInit) => {
+      const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" }, cache: "no-store" });
+      if (res.status === 401) {
+        onSesionCaducada();
+        throw new Error("401");
+      }
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error ?? `Error ${res.status}`);
+      return j;
+    },
+    [onSesionCaducada],
+  );
+  const fallo = (e: unknown) => (e as Error).message !== "401" && setAviso({ ok: false, texto: (e as Error).message });
+
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onCerrar]);
+
+  const set = <K extends keyof Formulario>(k: K, v: Formulario[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const sinGuardar = JSON.stringify(form) !== JSON.stringify(aFormulario(cliente));
+
+  const recargar = async () => onActualizado(await api(`/api/clientes/${cliente.id}`));
+
+  const guardar = async () => {
+    setGuardando(true);
+    setAviso(null);
+    try {
+      const actualizado = await api(`/api/clientes/${cliente.id}`, { method: "PATCH", body: JSON.stringify(form) });
+      onActualizado(actualizado);
+      setForm(aFormulario(actualizado));
+      setAviso({ ok: true, texto: c.guardado });
+    } catch (e) {
+      fallo(e);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  // Onboarding: se guarda al instante en cada cambio.
+  const guardarOnboarding = async (onboarding: TareaOnboarding[]) => {
+    onActualizado({ ...cliente, onboarding });
+    try {
+      onActualizado(await api(`/api/clientes/${cliente.id}`, { method: "PATCH", body: JSON.stringify({ onboarding }) }));
+    } catch (e) {
+      fallo(e);
+    }
+  };
+  const tareas = cliente.onboarding ?? [];
+  const hechas = tareas.filter((x) => x.hecho).length;
+  const textoTarea = (x: TareaOnboarding) => x.texto ?? (c.tareas[x.id as TareaEstandar] || x.id);
+
+  const guardarPago = async (id: string, cambios: Partial<Pago>) => {
+    try {
+      await api(`/api/pagos/${id}`, { method: "PATCH", body: JSON.stringify(cambios) });
+      await recargar();
+    } catch (e) {
+      fallo(e);
+    }
+  };
+  const eliminarPago = async (p: Pago) => {
+    if (!confirm(c.confirmarEliminarPago(p.concepto))) return;
+    try {
+      await api(`/api/pagos/${p.id}`, { method: "DELETE" });
+      await recargar();
+    } catch (e) {
+      fallo(e);
+    }
+  };
+  const anadirPago = async () => {
+    try {
+      const resto = Math.max(0, Number(form.monto_total ?? 0) - resumenPagos(cliente.pagos).total);
+      await api(`/api/clientes/${cliente.id}/pagos`, { method: "POST", body: JSON.stringify({ concepto: c.nuevoPago, monto: resto }) });
+      await recargar();
+    } catch (e) {
+      fallo(e);
+    }
+  };
+
+  const eliminar = async () => {
+    if (!confirm(c.confirmarEliminar(cliente.nombre_negocio))) return;
+    try {
+      await api(`/api/clientes/${cliente.id}`, { method: "DELETE" });
+      onEliminado(cliente.id);
+    } catch (e) {
+      fallo(e);
+    }
+  };
+
+  const pagos = [...(cliente.pagos ?? [])].sort((a, b) => (a.fecha_vencimiento ?? "9999").localeCompare(b.fecha_vencimiento ?? "9999") || a.created_at.localeCompare(b.created_at));
+  const resumen = resumenPagos(pagos);
+  const diferencia = form.monto_total != null ? Number(form.monto_total) - resumen.total : 0;
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm" onClick={onCerrar}>
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={cliente.nombre_negocio}
+        onClick={(e) => e.stopPropagation()}
+        className="flex h-full w-full max-w-3xl flex-col border-l border-purple-500/40 bg-fondo shadow-2xl shadow-fuchsia-950/60"
+      >
+        <header className="flex items-start gap-3 border-b border-borde p-5">
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-xl font-semibold text-white">{cliente.nombre_negocio}</h2>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+              <EtiquetaEstadoCliente estado={cliente.estado} />
+              {proyectoNombre && <span className="truncate">{proyectoNombre}</span>}
+            </div>
+          </div>
+          <button type="button" onClick={onCerrar} className="grid size-9 place-items-center rounded-xl text-slate-400 hover:bg-white/5 hover:text-white" aria-label={t.comun.cerrar}>
+            <X className="size-5" />
+          </button>
+        </header>
+
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          {aviso && (
+            <p className={cx("rounded-xl border px-3 py-2 text-sm break-words", aviso.ok ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200" : "border-rose-500/40 bg-rose-500/10 text-rose-200")}>
+              {aviso.texto}
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {cliente.lead_id && (
+              <Link href={`/crm?lead=${cliente.lead_id}`} className={BOTON_NEON}>
+                <ExternalLink className="size-4" /> {c.verLead}
+              </Link>
+            )}
+            {cliente.diagnostico_id && (
+              <Link href={`/diagnostico/${cliente.proyecto_id}/admin?diag=${cliente.diagnostico_id}`} target="_blank" className={BOTON_NEON}>
+                <FileText className="size-4" /> {c.verDiagnostico}
+              </Link>
+            )}
+          </div>
+
+          {/* Onboarding */}
+          <Bloque titulo={c.onboarding} icono={<ClipboardCheck className="size-4" />} accion={<span className="text-xs text-slate-400">{c.progreso(hechas, tareas.length)}</span>}>
+            <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-black/40">
+              <div className="h-full rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 transition-all" style={{ width: `${tareas.length ? (hechas / tareas.length) * 100 : 0}%` }} />
+            </div>
+            <ul className="space-y-1">
+              {tareas.map((x) => (
+                <li key={x.id} className="group flex items-center gap-2.5 rounded-lg px-1.5 py-1 hover:bg-white/[0.03]">
+                  <input
+                    type="checkbox"
+                    checked={x.hecho}
+                    onChange={(e) => guardarOnboarding(tareas.map((y) => (y.id === x.id ? { ...y, hecho: e.target.checked, fecha: e.target.checked ? hoyISO() : null } : y)))}
+                    className="size-4 accent-fuchsia-500"
+                    aria-label={textoTarea(x)}
+                  />
+                  <span className={cx("flex-1 text-sm", x.hecho ? "text-slate-500 line-through" : "text-slate-200")}>{textoTarea(x)}</span>
+                  {x.hecho && x.fecha && <span className="text-[11px] text-slate-500">{x.fecha}</span>}
+                  <button
+                    type="button"
+                    onClick={() => guardarOnboarding(tareas.filter((y) => y.id !== x.id))}
+                    className="rounded p-1 text-slate-600 opacity-0 group-hover:opacity-100 hover:text-rose-300 focus:opacity-100"
+                    aria-label={c.quitarTarea}
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <form
+              className="mt-2 flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!nuevaTarea.trim()) return;
+                guardarOnboarding([...tareas, { id: `extra-${Date.now()}`, hecho: false, texto: nuevaTarea.trim() }]);
+                setNuevaTarea("");
+              }}
+            >
+              <input value={nuevaTarea} onChange={(e) => setNuevaTarea(e.target.value)} placeholder={c.nuevaTarea} className={INPUT_NEON} />
+              <button type="submit" className={BOTON_NEON}>
+                <Plus className="size-4" /> {c.anadir}
+              </button>
+            </form>
+          </Bloque>
+
+          {/* Pagos */}
+          <Bloque
+            titulo={c.pagos}
+            icono={<CircleDollarSign className="size-4" />}
+            accion={
+              <a href={`/api/pagos/csv?cliente=${cliente.id}`} className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-fuchsia-300">
+                <Download className="size-3.5" /> CSV
+              </a>
+            }
+          >
+            <div className="mb-3 grid grid-cols-3 gap-2 text-center">
+              {[
+                { k: c.totalPagos, v: resumen.total, cl: "text-white" },
+                { k: c.cobrado, v: resumen.pagado, cl: "text-emerald-300" },
+                { k: c.pendiente, v: resumen.pendiente, cl: "text-amber-300" },
+              ].map((x) => (
+                <div key={x.k} className="rounded-xl border border-borde bg-panel/60 p-2">
+                  <p className="text-[11px] text-slate-400">{x.k}</p>
+                  <p className={cx("font-semibold tabular-nums", x.cl)}>{$(x.v)}</p>
+                </div>
+              ))}
+            </div>
+            {Math.abs(diferencia) >= 0.01 && <p className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-200">{c.noCuadra($(diferencia))}</p>}
+            <div className="space-y-2">
+              {pagos.length ? (
+                // La key incluye updated_at: tras guardar, la fila se vuelve a montar con los datos del servidor.
+                pagos.map((p) => <FilaPago key={`${p.id}-${p.updated_at}`} pago={p} moneda={moneda} onGuardar={guardarPago} onEliminar={eliminarPago} />)
+              ) : (
+                <p className="text-sm text-slate-500 italic">{c.sinPagos}</p>
+              )}
+            </div>
+            <button type="button" onClick={anadirPago} className={cx(BOTON_NEON, "mt-3")}>
+              <Plus className="size-4" /> {c.anadirPago}
+            </button>
+          </Bloque>
+
+          {/* Contrato */}
+          <Bloque titulo={c.contrato}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Campo etiqueta={c.colEstado}>
+                <select value={form.estado} onChange={(e) => set("estado", e.target.value as EstadoCliente)} className={cx(INPUT_NEON, "bg-panel")}>
+                  {ESTADOS_CLIENTE.map((e) => (
+                    <option key={e} value={e} className="bg-panel">
+                      {c.estados[e]}
+                    </option>
+                  ))}
+                </select>
+              </Campo>
+              <Campo etiqueta={c.fechaInicio}>
+                <input type="date" value={form.fecha_inicio ?? ""} onChange={(e) => set("fecha_inicio", e.target.value || null)} className={cx(INPUT_NEON, "[color-scheme:dark]")} />
+              </Campo>
+              <Campo etiqueta={c.montoTotal}>
+                <div className="flex gap-2">
+                  <input type="number" min={0} step="any" value={form.monto_total ?? ""} onChange={(e) => set("monto_total", e.target.value === "" ? null : Number(e.target.value))} className={cx(INPUT_NEON, "tabular-nums")} />
+                  <input aria-label={c.moneda} value={form.moneda ?? ""} maxLength={3} placeholder="USD" onChange={(e) => set("moneda", e.target.value.toUpperCase() || null)} className={cx(INPUT_NEON, "w-20 uppercase")} />
+                </div>
+              </Campo>
+              <Campo etiqueta={c.condiciones}>
+                <input value={form.condiciones_pago ?? ""} onChange={(e) => set("condiciones_pago", e.target.value || null)} className={INPUT_NEON} />
+              </Campo>
+              <Campo etiqueta={c.alcance} ancho>
+                <textarea rows={3} value={form.alcance ?? ""} onChange={(e) => set("alcance", e.target.value || null)} className={INPUT_NEON} />
+              </Campo>
+            </div>
+          </Bloque>
+
+          {/* Datos */}
+          <Bloque titulo={c.datos}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Campo etiqueta={c.nombreNegocio}>
+                <input value={form.nombre_negocio} onChange={(e) => set("nombre_negocio", e.target.value)} className={INPUT_NEON} />
+              </Campo>
+              <Campo etiqueta={c.razonSocial}>
+                <input value={form.razon_social ?? ""} onChange={(e) => set("razon_social", e.target.value || null)} className={INPUT_NEON} />
+              </Campo>
+              <Campo etiqueta={c.identificadorFiscal}>
+                <input value={form.identificador_fiscal ?? ""} onChange={(e) => set("identificador_fiscal", e.target.value || null)} className={INPUT_NEON} />
+              </Campo>
+              <Campo etiqueta={c.contacto}>
+                <input value={form.contacto_nombre ?? ""} onChange={(e) => set("contacto_nombre", e.target.value || null)} className={INPUT_NEON} />
+              </Campo>
+              <Campo etiqueta={c.email}>
+                <input type="email" value={form.email ?? ""} onChange={(e) => set("email", e.target.value || null)} className={INPUT_NEON} />
+              </Campo>
+              <Campo etiqueta={c.telefono}>
+                <input value={form.telefono ?? ""} onChange={(e) => set("telefono", e.target.value || null)} className={INPUT_NEON} />
+              </Campo>
+              <Campo etiqueta={c.direccion} ancho>
+                <input value={form.direccion ?? ""} onChange={(e) => set("direccion", e.target.value || null)} className={INPUT_NEON} />
+              </Campo>
+            </div>
+          </Bloque>
+
+          <Bloque titulo={c.notas}>
+            <textarea rows={4} value={form.notas ?? ""} onChange={(e) => set("notas", e.target.value || null)} className={INPUT_NEON} />
+          </Bloque>
+        </div>
+
+        <footer className="flex items-center gap-2 border-t border-borde p-4">
+          <button type="button" onClick={eliminar} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-rose-300/80 hover:bg-rose-500/10">
+            <Trash2 className="size-4" /> {c.eliminar}
+          </button>
+          <button type="button" onClick={guardar} disabled={guardando || !sinGuardar} className={cx(BOTON_PRIMARIO, "ml-auto")}>
+            {guardando ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} {c.guardar}
+          </button>
+        </footer>
+      </aside>
+    </div>
+  );
+}

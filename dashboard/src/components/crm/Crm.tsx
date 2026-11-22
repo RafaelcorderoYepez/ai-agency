@@ -1,8 +1,8 @@
 "use client";
 
-import { CalendarClock, Columns3, Download, Kanban, List, Loader2, LogOut, Plus, RefreshCw, Search, Sparkles, Trophy, Users, X } from "lucide-react";
+import { Briefcase, CalendarClock, Columns3, Download, Kanban, List, Loader2, LogOut, Plus, RefreshCw, Search, Sparkles, Trophy, Users, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ETAPAS, ORIGENES, type Etapa, type Lead, type Origen } from "@/lib/crm/tipos";
 import { SelectorIdioma, useT } from "@/lib/i18n/idioma";
@@ -16,11 +16,12 @@ const CLAVE_PROYECTO = "crm:proyecto";
 const CLAVE_VISTA = "crm:vista";
 
 /** Navegación entre las secciones protegidas del dashboard. */
-export function NavPrincipal({ activa }: { activa: "agentes" | "crm" }) {
+export function NavPrincipal({ activa }: { activa: "agentes" | "crm" | "clientes" }) {
   const t = useT();
   const enlaces = [
     { id: "agentes", href: "/", etiqueta: t.crm.agentes, icono: Sparkles },
     { id: "crm", href: "/crm", etiqueta: t.crm.titulo, icono: Users },
+    { id: "clientes", href: "/clientes", etiqueta: t.clientes.titulo, icono: Briefcase },
   ] as const;
   return (
     <nav className="flex gap-1 rounded-xl border border-borde bg-black/30 p-1">
@@ -52,7 +53,8 @@ export default function Crm() {
   const [busqueda, setBusqueda] = useState("");
   const [origen, setOrigen] = useState<Origen | "todos">("todos");
   const [soloHoy, setSoloHoy] = useState(false);
-  const [abiertoId, setAbiertoId] = useState<string | null>(null);
+  // ?lead=<id> (enlace desde la ficha de un cliente) abre directamente ese lead.
+  const [abiertoId, setAbiertoId] = useState<string | null>(useSearchParams().get("lead"));
   const [modal, setModal] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
   const [importando, setImportando] = useState(false);

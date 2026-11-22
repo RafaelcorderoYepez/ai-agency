@@ -1,0 +1,138 @@
+// Nivel cliente (fase 3.1): tablas public.clientes y public.pagos. Las listas deben coincidir con
+// los CHECK de supabase/esquema.sql.
+
+export const ESTADOS_CLIENTE = ["onboarding", "construccion", "piloto", "activo", "pausado", "terminado"] as const;
+export type EstadoCliente = (typeof ESTADOS_CLIENTE)[number];
+
+export const ESTADOS_PAGO = ["pendiente", "pagado", "anulado"] as const;
+export type EstadoPago = (typeof ESTADOS_PAGO)[number];
+
+/** Tareas estándar del onboarding (sus textos se traducen en la interfaz). */
+export const TAREAS_ONBOARDING = ["contrato", "primer_pago", "accesos", "logo", "textos", "fotos", "dominio", "whatsapp"] as const;
+export type TareaEstandar = (typeof TAREAS_ONBOARDING)[number];
+
+export interface TareaOnboarding {
+  /** Id estándar (TareaEstandar) o "extra-…" para las añadidas a mano. */
+  id: string;
+  hecho: boolean;
+  /** Fecha en que se marcó (YYYY-MM-DD). */
+  fecha?: string | null;
+  /** Solo en las tareas añadidas a mano. */
+  texto?: string;
+}
+
+export interface Cliente {
+  id: string;
+  proyecto_id: number;
+  lead_id: string | null;
+  diagnostico_id: string | null;
+  created_at: string;
+  updated_at: string;
+  estado: EstadoCliente;
+  nombre_negocio: string;
+  razon_social: string | null;
+  identificador_fiscal: string | null;
+  contacto_nombre: string | null;
+  email: string | null;
+  telefono: string | null;
+  direccion: string | null;
+  fecha_inicio: string | null;
+  alcance: string | null;
+  monto_total: number | null;
+  moneda: string | null;
+  condiciones_pago: string | null;
+  notas: string | null;
+  onboarding: TareaOnboarding[];
+}
+
+export interface Pago {
+  id: string;
+  cliente_id: string;
+  created_at: string;
+  updated_at: string;
+  concepto: string;
+  monto: number;
+  moneda: string | null;
+  fecha_vencimiento: string | null;
+  estado: EstadoPago;
+  fecha_pago: string | null;
+  metodo: string | null;
+  referencia: string | null;
+  notas: string | null;
+}
+
+export type ClienteConPagos = Cliente & { pagos: Pago[] };
+
+export const CAMPOS_CLIENTE = [
+  "estado",
+  "nombre_negocio",
+  "razon_social",
+  "identificador_fiscal",
+  "contacto_nombre",
+  "email",
+  "telefono",
+  "direccion",
+  "fecha_inicio",
+  "alcance",
+  "monto_total",
+  "moneda",
+  "condiciones_pago",
+  "notas",
+  "onboarding",
+] as const;
+
+export const CAMPOS_PAGO = ["concepto", "monto", "moneda", "fecha_vencimiento", "estado", "fecha_pago", "metodo", "referencia", "notas"] as const;
+
+export const onboardingInicial = (): TareaOnboarding[] => TAREAS_ONBOARDING.map((id) => ({ id, hecho: false }));
+
+/** Resumen de cobro de un cliente (los anulados no cuentan). */
+export function resumenPagos(pagos: Pick<Pago, "monto" | "estado">[]) {
+  const validos = pagos.filter((p) => p.estado !== "anulado");
+  const total = validos.reduce((s, p) => s + Number(p.monto), 0);
+  const pagado = validos.filter((p) => p.estado === "pagado").reduce((s, p) => s + Number(p.monto), 0);
+  return { total, pagado, pendiente: total - pagado, pct: total ? Math.round((pagado / total) * 100) : 0 };
+}
+
+/**
+ * Hitos de cobro a partir de las condiciones de pago, p. ej. "50% al iniciar, 50% contra entrega"
+ * → [{ 50%, "Al iniciar" }, { 50%, "Contra entrega" }]. Si los porcentajes no suman 100, un único hito.
+ */
+export function hitosDesdeCondiciones(condiciones: string | null | undefined, total: number): { concepto: string; monto: number }[] {
+  const tramos = (condiciones ?? "")
+    .split(/[,;\n]|\s+y\s+|\s+and\s+|\.\s/i)
+    .map((t) => t.trim().replace(/\.$/, ""))
+    .map((t) => ({ t, m: t.match(/(\d{1,3}(?:[.,]\d+)?)\s*%/) }))
+    .filter((x) => x.m);
+  const pcts = tramos.map((x) => Number(x.m![1].replace(",", ".")));
+  const suma = pcts.reduce((a, b) => a + b, 0);
+  if (!tramos.length || Math.abs(suma - 100) > 0.5 || !total) return [{ concepto: "100%", monto: total }];
+
+  let acumulado = 0;
+  return tramos.map((x, i) => {
+    const monto = i === tramos.length - 1 ? Math.round((total - acumulado) * 100) / 100 : Math.round(total * pcts[i]) / 100;
+    acumulado += monto;
+    const resto = x.t.replace(x.m![0], "").trim();
+    const concepto = `${pcts[i]}%${resto ? ` ${resto}` : ""}`;
+    return { concepto, monto };
+  });
+}
+
+/** CSV de pagos para llevarlos a una herramienta contable. Con BOM para que Excel lea bien las tildes. */
+export function pagosCsv(
+  filas: (Pago & { cliente: string; proyecto: string; identificador_fiscal: string | null })[],
+  separador: "," | ";" = ",",
+): string {
+  const columnas = [
+    "cliente", "identificador_fiscal", "proyecto", "concepto", "monto", "moneda", "estado",
+    "fecha_vencimiento", "fecha_pago", "metodo", "referencia", "notas", "id_pago",
+  ];
+  const celda = (v: unknown) => {
+    const t = v == null ? "" : String(v);
+    return /["\n\r]|[,;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  const lineas = filas.map((p) =>
+    [p.cliente, p.identificador_fiscal, p.proyecto, p.concepto, Number(p.monto).toFixed(2), p.moneda, p.estado,
+      p.fecha_vencimiento, p.fecha_pago, p.metodo, p.referencia, p.notas, p.id].map(celda).join(separador),
+  );
+  return "﻿" + [columnas.join(separador), ...lineas].join("\r\n") + "\r\n";
+}

@@ -88,6 +88,18 @@ Embudo de leads unificado, junto a "Agentes" en la cabecera del dashboard.
 
 ---
 
+## Clientes (`/clientes`)
+
+Cuando un lead del CRM llega a **Ganado**, su ficha muestra **"Convertir en cliente"**. El cliente se crea con los datos del lead y, si llenó el survey, con el monto, la moneda, las condiciones de pago y el alcance de su diagnóstico.
+
+- **Estados:** `onboarding → construcción → piloto → activo / pausado / terminado`.
+- **Onboarding:** lista de 8 tareas estándar (contrato, primer pago, accesos, logo, textos, fotos, dominio, WhatsApp) más las que añadas; cada casilla guarda su fecha.
+- **Pagos por hitos:** se generan solos a partir de las condiciones (p. ej. "50% al iniciar, 50% contra entrega" → dos pagos). Cada pago tiene vencimiento, estado (pendiente / pagado / anulado), fecha de pago, método y referencia o nº de factura. Avisa si los pagos no suman el monto del contrato.
+- **Exportar a CSV** (todos los pagos o los de un cliente) para llevarlos a una herramienta contable. Elige el separador: coma, o punto y coma para abrirlo en Excel en español.
+- **KPIs:** clientes en curso, en onboarding, por cobrar (sumado por moneda) y pagos vencidos.
+
+---
+
 ## Puesta en marcha
 
 ### Requisitos
@@ -124,12 +136,14 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 ### 2. Base de datos (Supabase)
 
 - **Base nueva:** ejecuta [`supabase/esquema.sql`](supabase/esquema.sql) en el SQL Editor de Supabase. Crea el enum `estados_proyecto`, las tablas `Proyectos` y `diagnosticos_clientes`, los índices, el trigger de `updated_at` y los permisos.
-- **Base existente:** aplica en orden los archivos de [`supabase/migraciones/`](supabase/migraciones/) que aún no tengas (cada uno se puede repetir sin problema). Por ahora: `2026-11-22_estados_ganado_perdido.sql` y `2026-11-22_crm_leads_actividades.sql`.
+- **Base existente:** aplica en orden los archivos de [`supabase/migraciones/`](supabase/migraciones/) que aún no tengas (cada uno se puede repetir sin problema). Por ahora: `2026-11-22_estados_ganado_perdido.sql`, `2026-11-22_crm_leads_actividades.sql` y `2026-11-22_clientes_pagos.sql`.
 
 | Tabla | Contenido |
 |---|---|
 | `Proyectos` (con mayúscula) | Un nicho por fila: `estado` (enum `pendiente` → `research_listo` → `copy_listo` → `leads_listos` → `propuesta_lista` → `construido`) y una columna `jsonb` por agente (`output_research` … `output_construccion`, `config_diagnostico`). |
 | `leads` | Un negocio del embudo del CRM: origen, etapa, contacto, score y gancho del agente 3, próxima acción y valor. No se repite dentro de un proyecto (`clave_dedupe`: teléfono > dominio web > nombre). |
+| `clientes` | Un lead ganado: contrato (alcance, monto, condiciones), estado, datos fiscales y lista de onboarding (`jsonb`). |
+| `pagos` | Hitos de cobro de cada cliente: monto, vencimiento, estado, fecha de pago, método y referencia. |
 | `actividades` | Historial de cada lead: WhatsApp, llamadas, notas, reuniones, cambios de etapa, importaciones. |
 | `diagnosticos_clientes` | Un diagnóstico enviado desde el survey: datos de contacto, respuestas, desglose y precio, estado (`nuevo`, `en_revision`, `propuesta_enviada`, `ganado`, `perdido`, `cerrado`), notas y los 5 documentos. Se borra en cascada con su proyecto. |
 
@@ -183,6 +197,7 @@ dashboard/                   App Next.js
   src/components/            Dashboard, tarjetas, visores, diagnóstico
   src/lib/agentes.ts         Definición de los agentes (comando, columna, requisitos)
   src/lib/crm/               Tipos del CRM, teléfonos (móvil/fijo, WhatsApp) y anti-duplicados
+  src/lib/clientes/          Tipos de clientes y pagos, hitos desde las condiciones, CSV
   src/lib/diagnostico/       Config, precios, validación, documentos es/en
   src/lib/i18n/              Textos de la interfaz (es.ts / en.ts)
   src/lib/servidor/          Supabase, n8n y sesión (solo servidor)
@@ -195,7 +210,7 @@ dashboard/                   App Next.js
 
 - **Ningún secreto llega al navegador.** Todo el acceso a Supabase y n8n pasa por las rutas de la API del dashboard, con variables sin `NEXT_PUBLIC_`.
 - **Login de consultor:** la contraseña solo existe en el servidor y la sesión es una cookie `httpOnly` firmada (HMAC) que dura 12 horas. Cambiar `ADMIN_PASSWORD` cierra todas las sesiones abiertas.
-- **Rutas protegidas:** el dashboard (`/`), el CRM (`/crm`), el Panel de Consultor y sus APIs requieren sesión. Solo son públicos el survey, su configuración y el envío de respuestas.
+- **Rutas protegidas:** el dashboard (`/`), el CRM (`/crm`), los clientes (`/clientes`), el Panel de Consultor y sus APIs requieren sesión. Solo son públicos el survey, su configuración y el envío de respuestas.
 - **Survey público:** valida los datos en el servidor, recalcula el precio, incluye un campo trampa contra bots y nunca expone el research ni la propuesta.
 - **Documentos:** se renderizan como elementos React, nunca como HTML crudo, porque contienen texto escrito por visitantes.
 - **Archivos fuera del repositorio:** `.env`, `dashboard/.env.local` y `entregables/` están en `.gitignore`.
@@ -227,7 +242,10 @@ dashboard/                   App Next.js
 - [x] CRM fases 1 y 2 (embudo, ficha, historial, survey ↔ lead, recordatorio diario)
 - [ ] **Fase 1.5 – Enriquecimiento:** obtener email, WhatsApp y redes desde la web de cada lead (Google Places no da emails)
 - [ ] **Despliegue:** publicar el dashboard para que el enlace del survey funcione fuera del equipo local (`NEXT_PUBLIC_URL_PUBLICA`)
-- [ ] **Fase 3 – Nivel cliente:** del lead ganado al cliente (propuesta personalizada, onboarding, construcción con datos reales y seguimiento del piloto)
+- [x] **Fase 3.1 – Clientes:** del lead ganado al cliente, onboarding y pagos por hitos con exportación a CSV
+- [ ] **Fase 3.2 – Propuesta personalizada con IA (agente 4b):** convive con la propuesta de plantilla del Panel de Consultor
+- [ ] **Fase 3.3 – Construcción por cliente:** agente 5 con los datos reales del cliente
+- [ ] **Fase 3.4 – Piloto y KPIs:** seguimiento semanal e informe mensual en PDF (más adelante, portal del cliente)
 
 ---
 
