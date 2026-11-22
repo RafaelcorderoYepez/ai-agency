@@ -146,7 +146,7 @@ export default function Crm() {
       if (res.status === 401) return alLogin();
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? `Error ${res.status}`);
-      setAviso({ ok: true, texto: c.importado(j.nuevos, j.existentes) });
+      setAviso({ ok: true, texto: c.importado(j.nuevos, j.existentes, j.diagnosticos ?? 0) });
       await cargar();
     } catch (e) {
       setAviso({ ok: false, texto: (e as Error).message });

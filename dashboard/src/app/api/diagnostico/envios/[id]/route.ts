@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { total } from "@/lib/diagnostico/precios";
 import { COLUMNAS_DOCUMENTOS, ESTADOS_DIAGNOSTICO, type LineaPrecio, type PrecioDetalle } from "@/lib/diagnostico/tipos";
 import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
+import { esEspejo, reflejarEnLead } from "@/lib/servidor/crm";
 import { mensajeSupabase } from "@/lib/servidor/diagnostico";
 import { supabase, TABLA_DIAGNOSTICOS } from "@/lib/servidor/supabase";
 
@@ -59,9 +60,24 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/diagno
       cambios.precio_calculado = total(detalle);
     }
 
+    // Estado anterior: el panel envía siempre el estado al guardar, y solo un cambio real se refleja en el CRM.
+    let estadoAntes: string | null = null;
+    if (cambios.estado) {
+      const { data: previo } = await supabase().from(TABLA_DIAGNOSTICOS).select("estado").eq("id", id).maybeSingle<{ estado: string }>();
+      estadoAntes = previo?.estado ?? null;
+    }
+
     const { data, error } = await supabase().from(TABLA_DIAGNOSTICOS).update(cambios).eq("id", id).select("*").maybeSingle();
     if (error) return Response.json({ ok: false, error: mensajeSupabase(error.message) }, { status: 502 });
     if (!data) return Response.json({ ok: false, error: "No existe ese diagnóstico" }, { status: 404 });
+    // CRM: propuesta enviada / ganado / perdido se reflejan en el lead vinculado.
+    if (esEspejo(cambios.estado) && cambios.estado !== estadoAntes) {
+      try {
+        await reflejarEnLead(id, cambios.estado);
+      } catch (e) {
+        console.error("CRM: no se pudo reflejar el estado en el lead", id, (e as Error).message);
+      }
+    }
     return Response.json(data);
   } catch (e) {
     return Response.json({ ok: false, error: (e as Error).message }, { status: 502 });

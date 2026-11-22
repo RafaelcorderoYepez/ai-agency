@@ -1,0 +1,177 @@
+{
+  "name": "CRM - Recordatorio diario de seguimientos",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "name": "Lunes a viernes 8:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "leads",
+        "returnAll": true,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "proxima_accion_fecha",
+              "condition": "lte",
+              "keyValue": "={{ $now.toFormat('yyyy-MM-dd') }}"
+            },
+            {
+              "keyName": "etapa",
+              "condition": "neq",
+              "keyValue": "ganado"
+            },
+            {
+              "keyName": "etapa",
+              "condition": "neq",
+              "keyValue": "perdido"
+            }
+          ]
+        }
+      },
+      "name": "Supabase - Seguimientos pendientes",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "Proyectos",
+        "returnAll": true
+      },
+      "name": "Supabase - Proyectos",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Arma el email con los seguimientos de hoy o vencidos. Sin pendientes no devuelve nada y el flujo termina sin enviar.\nconst URL_CRM = '__URL_DASHBOARD__/crm'; // n8n-setup.sh sustituye __URL_DASHBOARD__ al importar (URL_DASHBOARD en .env)\nconst leads = $('Supabase - Seguimientos pendientes').all().map((i) => i.json).filter((l) => l && l.id);\nif (!leads.length) return [];\n\nconst proyectos = Object.fromEntries($('Supabase - Proyectos').all().map((i) => [i.json.id, i.json.nicho_objetivo]));\nconst hoy = $now.toFormat('yyyy-MM-dd');\nconst ETAPA = { nuevo: 'Nuevo', contactado: 'Contactado', respondio: 'Respondió', reunion: 'Reunión', propuesta_enviada: 'Propuesta enviada' };\nconst esc = (t) => String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst digitos = (t) => String(t ?? '').replace(/\\D/g, '');\n\nleads.sort((a, b) => String(a.proxima_accion_fecha).localeCompare(String(b.proxima_accion_fecha)) || (b.score ?? 0) - (a.score ?? 0));\nconst vencidos = leads.filter((l) => l.proxima_accion_fecha < hoy).length;\n\nconst filas = leads.map((l) => {\n  const vencida = l.proxima_accion_fecha < hoy;\n  const wa = digitos(l.telefono).length >= 8 ? `<a href=\"https://wa.me/${digitos(l.telefono)}\">WhatsApp</a>` : '';\n  return `<tr>\n    <td style=\"padding:8px;border-bottom:1px solid #eee\"><strong>${esc(l.nombre_negocio)}</strong><br><span style=\"color:#888;font-size:12px\">${esc(proyectos[l.proyecto_id] ?? '#' + l.proyecto_id)}</span></td>\n    <td style=\"padding:8px;border-bottom:1px solid #eee\">${esc(ETAPA[l.etapa] ?? l.etapa)}</td>\n    <td style=\"padding:8px;border-bottom:1px solid #eee;color:${vencida ? '#c0262d' : '#7c3aed'};white-space:nowrap\">${vencida ? 'Vencida · ' : 'Hoy · '}${esc(l.proxima_accion_fecha)}</td>\n    <td style=\"padding:8px;border-bottom:1px solid #eee\">${esc(l.proxima_accion ?? '')}</td>\n    <td style=\"padding:8px;border-bottom:1px solid #eee;white-space:nowrap\">${esc(l.telefono ?? '')} ${wa}</td>\n  </tr>`;\n}).join('');\n\nconst html = `<div style=\"font-family:Arial,sans-serif;color:#222;max-width:900px\">\n  <h2 style=\"margin:0 0 4px\">Seguimientos de hoy: ${leads.length}</h2>\n  <p style=\"margin:0 0 16px;color:#666\">${vencidos ? `${vencidos} vencido(s) · ` : ''}<a href=\"${URL_CRM}\">Abrir el CRM</a></p>\n  <table style=\"border-collapse:collapse;width:100%;font-size:14px\">\n    <thead><tr style=\"text-align:left;color:#666;font-size:12px;text-transform:uppercase\">\n      <th style=\"padding:8px\">Lead</th><th style=\"padding:8px\">Etapa</th><th style=\"padding:8px\">Fecha</th><th style=\"padding:8px\">Próxima acción</th><th style=\"padding:8px\">Contacto</th>\n    </tr></thead>\n    <tbody>${filas}</tbody>\n  </table>\n  <p style=\"color:#999;font-size:12px;margin-top:16px\">Recordatorio automático del CRM (lunes a viernes, 8:00).</p>\n</div>`;\n\nreturn [{ json: { asunto: `CRM: ${leads.length} seguimiento(s) para hoy${vencidos ? ` (${vencidos} vencido(s))` : ''}`, html } }];\n"
+      },
+      "name": "Armar email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "__RECORDATORIO_EMAIL_DE__",
+        "toEmail": "__RECORDATORIO_EMAIL_PARA__",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Enviar email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "credSmtp00000001",
+          "name": "SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Lunes a viernes 8:00": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Seguimientos pendientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Seguimientos pendientes": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Proyectos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Proyectos": {
+      "main": [
+        [
+          {
+            "node": "Armar email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar email": {
+      "main": [
+        [
+          {
+            "node": "Enviar email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Santiago"
+  },
+  "pinData": {},
+  "id": "crmRecordatori01"
+}

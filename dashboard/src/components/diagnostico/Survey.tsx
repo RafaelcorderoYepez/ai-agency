@@ -2,6 +2,7 @@
 
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Loader2, LockKeyhole, Send } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { traductor } from "@/lib/diagnostico/localizar";
 import { errorContacto, errorNegocio, errorServicios } from "@/lib/diagnostico/validacion";
@@ -39,6 +40,8 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
   const s = t.survey;
   const { idioma } = useIdioma();
   const a11y = useAccesibilidad();
+  // Enlace enviado desde el CRM (/diagnostico/:id?lead=<uuid>): vincula la respuesta a ese lead.
+  const leadId = useSearchParams().get("lead");
   const [datos, setDatos] = useState<RespuestaConfig | null>(null);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [contacto, setContacto] = useState<DatosCliente>({ nombre: "", email: "", telefono: "" });
@@ -125,7 +128,7 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
       const res = await fetch(`/api/diagnostico/${proyectoId}/envios`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ datos_cliente: contacto, respuestas_survey: { ...r, idioma }, sitio_web_url: trampa.current?.value ?? "" }),
+        body: JSON.stringify({ datos_cliente: contacto, respuestas_survey: { ...r, idioma }, lead_id: leadId, sitio_web_url: trampa.current?.value ?? "" }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error ?? `Error ${res.status}`);

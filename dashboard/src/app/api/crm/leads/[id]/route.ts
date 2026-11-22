@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { esMovil } from "@/lib/crm/contacto";
 import { CAMPOS_EDITABLES, ETAPAS, type Etapa, type Lead } from "@/lib/crm/tipos";
 import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
-import { errorCrm, registrarActividad, TABLA_LEADS } from "@/lib/servidor/crm";
+import { errorCrm, esEspejo, reflejarEnDiagnostico, registrarActividad, TABLA_LEADS } from "@/lib/servidor/crm";
 import { supabase } from "@/lib/servidor/supabase";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -61,6 +61,8 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/crm/le
     if (error) return Response.json({ ok: false, error: errorCrm(error.message) }, { status: 502 });
     if (cambios.etapa && cambios.etapa !== antes.etapa) {
       await registrarActividad(id, "cambio_etapa", (cambios.motivo_perdida as string | null) ?? null, { desde: antes.etapa, hasta: cambios.etapa });
+      // Panel de Consultor: el diagnóstico vinculado toma el mismo estado.
+      if (data.diagnostico_id && esEspejo(cambios.etapa)) await reflejarEnDiagnostico(data.diagnostico_id, cambios.etapa);
     }
     return Response.json(data);
   } catch (e) {

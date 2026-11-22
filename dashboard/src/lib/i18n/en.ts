@@ -206,7 +206,8 @@ export const en: Textos = {
     soloHoy: "Today's follow-ups",
     importar: "Import Agent 3 leads",
     importarElige: "Pick a project to import its leads",
-    importado: (nuevos, existentes) => `${nuevos} new lead(s) imported · ${existentes} already existed`,
+    importado: (nuevos, existentes, diagnosticos) =>
+      `${nuevos} new lead(s) imported · ${existentes} already existed${diagnosticos ? ` · ${diagnosticos} diagnostic(s) linked` : ""}`,
     importadoAuto: (nuevos) => `CRM: ${nuevos} new lead(s) imported from Agent 3`,
     nuevoLead: "New lead",
     kpiLeads: "Leads",
@@ -280,6 +281,12 @@ export const en: Textos = {
     notaPlaceholder: "Write a note or the outcome of a call…",
     sinHistorial: "No activity yet.",
     verDiagnostico: "View their diagnostic in the Consultant Panel",
+    enviarEnlace: "Prepare diagnostic link",
+    mensajeEnlace: (nombre, negocio, url) =>
+      `Hi${nombre ? ` ${nombre}` : ""}, here is a short diagnostic (about 5 minutes) so I can understand what ${negocio} needs. With your answers I'll prepare a tailored proposal: ${url}`,
+    enlaceLocal: (origen) =>
+      `Heads up: the link points to ${origen}, which only works on this computer. To send it to real leads, deploy the dashboard and set NEXT_PUBLIC_URL_PUBLICA.`,
+    seguimientoAuto: "Follow up if no reply",
     modalTitulo: "New lead",
     proyecto: "Project",
     nombreNegocio: "Business name",

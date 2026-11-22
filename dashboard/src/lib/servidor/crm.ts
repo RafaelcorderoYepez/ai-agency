@@ -113,3 +113,115 @@ export async function importarLeads(proyectoId: number): Promise<{ nuevos: numbe
   }
   return { nuevos, existentes: filas.size - nuevos, total: filas.size };
 }
+
+// ── Fase 2: diagnóstico (survey) ↔ lead ─────────────────────────────────────
+
+/** Fila mínima de diagnosticos_clientes que necesita la vinculación. */
+export interface DiagnosticoParaLead {
+  id: string;
+  proyecto_id: number;
+  datos_cliente: { nombre?: string; email?: string; telefono?: string };
+  respuestas_survey: { negocio?: { nombre_negocio?: string; direccion?: string } };
+  precio_calculado: number | null;
+  moneda: string | null;
+  /** Estado en el Panel de Consultor (los diagnósticos anteriores al CRM pueden estar ya avanzados). */
+  estado?: string;
+}
+
+/** Mismo número aunque uno venga con código de país y el otro no: se comparan los últimos 8 dígitos. */
+const mismoTelefono = (a: string | null | undefined, b: string | null | undefined) => {
+  const x = (a ?? "").replace(/\D/g, "");
+  const y = (b ?? "").replace(/\D/g, "");
+  return x.length >= 8 && y.length >= 8 && x.slice(-8) === y.slice(-8);
+};
+
+/**
+ * Asocia un diagnóstico a su lead del mismo proyecto: primero por el id que trae el enlace del
+ * survey (?lead=), luego por teléfono y por email. Si no hay ninguno, crea un lead entrante.
+ * El lead pasa a "respondio" si aún estaba en "nuevo" o "contactado".
+ */
+export async function vincularDiagnostico(d: DiagnosticoParaLead, leadIdEnlace?: string | null): Promise<Lead> {
+  const { data: candidatos, error } = await supabase().from(TABLA_LEADS).select("*").eq("proyecto_id", d.proyecto_id);
+  if (error) throw new Error(errorCrm(error.message));
+  const leads = (candidatos ?? []) as Lead[];
+  const email = d.datos_cliente.email?.trim().toLowerCase() || null;
+  const lead =
+    (leadIdEnlace && leads.find((l) => l.id === leadIdEnlace)) ||
+    leads.find((l) => mismoTelefono(l.telefono, d.datos_cliente.telefono)) ||
+    (email ? leads.find((l) => l.email?.toLowerCase() === email) : undefined);
+
+  const datosDiag = { diagnostico_id: d.id, precio: d.precio_calculado, moneda: d.moneda };
+  // Etapa a la que debe llegar el lead: la del panel si ya avanzó (propuesta/ganado/perdido); si no, "respondio".
+  const etapaDiag: Etapa = esEspejo(d.estado) ? d.estado : "respondio";
+  const orden = ["nuevo", "contactado", "respondio", "reunion", "propuesta_enviada", "ganado", "perdido"];
+
+  if (lead) {
+    const cambios: Record<string, unknown> = { diagnostico_id: d.id };
+    if (!lead.email && email) cambios.email = email;
+    if (!lead.contacto_nombre && d.datos_cliente.nombre) cambios.contacto_nombre = d.datos_cliente.nombre;
+    if (lead.valor_estimado == null && d.precio_calculado != null) cambios.valor_estimado = d.precio_calculado;
+    if (!lead.moneda && d.moneda) cambios.moneda = d.moneda;
+    const { data, error: e2 } = await supabase().from(TABLA_LEADS).update(cambios).eq("id", lead.id).select("*").single();
+    if (e2) throw new Error(errorCrm(e2.message));
+    await registrarActividad(lead.id, "diagnostico", null, datosDiag);
+    // Solo avanza: un lead que ya va más adelante (p. ej. en reunión) no retrocede a "respondio".
+    return orden.indexOf(etapaDiag) > orden.indexOf(lead.etapa) ? cambiarEtapa(data as Lead, etapaDiag) : (data as Lead);
+  }
+
+  const nombre = d.respuestas_survey.negocio?.nombre_negocio?.trim() || d.datos_cliente.nombre?.trim() || "—";
+  const telefono = d.datos_cliente.telefono?.trim() || null;
+  const { data: nuevo, error: e3 } = await supabase()
+    .from(TABLA_LEADS)
+    .insert({
+      proyecto_id: d.proyecto_id,
+      origen: "diagnostico",
+      etapa: etapaDiag,
+      clave_dedupe: claveDedupe({ telefono, nombre_negocio: nombre }),
+      nombre_negocio: nombre,
+      contacto_nombre: d.datos_cliente.nombre || null,
+      telefono,
+      whatsapp_probable: esMovil(telefono),
+      email,
+      direccion: d.respuestas_survey.negocio?.direccion || null,
+      valor_estimado: d.precio_calculado,
+      moneda: d.moneda,
+      diagnostico_id: d.id,
+    })
+    .select("*")
+    .single();
+  if (e3) throw new Error(errorCrm(e3.message));
+  await registrarActividad(nuevo.id, "diagnostico", null, datosDiag);
+  return nuevo as Lead;
+}
+
+/** Vincula los diagnósticos del proyecto que aún no tienen lead (para los recibidos antes del CRM). */
+export async function sincronizarDiagnosticos(proyectoId: number): Promise<number> {
+  const [{ data: diags, error: e1 }, { data: vinculados, error: e2 }] = await Promise.all([
+    supabase().from("diagnosticos_clientes").select("id,proyecto_id,datos_cliente,respuestas_survey,precio_calculado,moneda,estado").eq("proyecto_id", proyectoId),
+    supabase().from(TABLA_LEADS).select("diagnostico_id").eq("proyecto_id", proyectoId).not("diagnostico_id", "is", null),
+  ]);
+  if (e1) throw new Error(errorCrm(e1.message));
+  if (e2) throw new Error(errorCrm(e2.message));
+  const ya = new Set((vinculados ?? []).map((v) => v.diagnostico_id));
+  const pendientes = ((diags ?? []) as DiagnosticoParaLead[]).filter((d) => !ya.has(d.id));
+  for (const d of pendientes) await vincularDiagnostico(d);
+  return pendientes.length;
+}
+
+/** Estados que significan lo mismo en el diagnóstico (Panel de Consultor) y en el lead (CRM). */
+export const ESTADOS_ESPEJO = ["propuesta_enviada", "ganado", "perdido"] as const;
+type EstadoEspejo = (typeof ESTADOS_ESPEJO)[number];
+export const esEspejo = (v: unknown): v is EstadoEspejo => ESTADOS_ESPEJO.includes(v as EstadoEspejo);
+
+/** Panel de Consultor → CRM: el lead vinculado al diagnóstico pasa a la misma etapa. */
+export async function reflejarEnLead(diagnosticoId: string, estado: EstadoEspejo) {
+  const { data: lead, error } = await supabase().from(TABLA_LEADS).select("id,etapa").eq("diagnostico_id", diagnosticoId).maybeSingle<Pick<Lead, "id" | "etapa">>();
+  if (error) throw new Error(errorCrm(error.message));
+  if (lead && lead.etapa !== estado) await cambiarEtapa(lead, estado);
+}
+
+/** CRM → Panel de Consultor: el diagnóstico vinculado al lead pasa al mismo estado. */
+export async function reflejarEnDiagnostico(diagnosticoId: string, etapa: EstadoEspejo) {
+  const { error } = await supabase().from("diagnosticos_clientes").update({ estado: etapa }).eq("id", diagnosticoId);
+  if (error) throw new Error(errorCrm(error.message));
+}

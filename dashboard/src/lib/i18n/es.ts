@@ -207,7 +207,8 @@ export const es = {
     soloHoy: "Seguimientos de hoy",
     importar: "Importar leads del Agente 3",
     importarElige: "Elige un proyecto para importar sus leads",
-    importado: (nuevos: number, existentes: number) => `${nuevos} lead(s) nuevo(s) importado(s) · ${existentes} ya existían`,
+    importado: (nuevos: number, existentes: number, diagnosticos: number) =>
+      `${nuevos} lead(s) nuevo(s) importado(s) · ${existentes} ya existían${diagnosticos ? ` · ${diagnosticos} diagnóstico(s) vinculado(s)` : ""}`,
     importadoAuto: (nuevos: number) => `CRM: ${nuevos} lead(s) nuevo(s) importado(s) desde el Agente 3`,
     nuevoLead: "Nuevo lead",
     kpiLeads: "Leads",
@@ -281,6 +282,12 @@ export const es = {
     notaPlaceholder: "Escribe una nota o el resultado de una llamada…",
     sinHistorial: "Sin actividad todavía.",
     verDiagnostico: "Ver su diagnóstico en el Panel de Consultor",
+    enviarEnlace: "Preparar enlace del diagnóstico",
+    mensajeEnlace: (nombre: string | null, negocio: string, url: string) =>
+      `Hola${nombre ? ` ${nombre}` : ""}, le comparto un diagnóstico breve (unos 5 minutos) para entender qué necesita ${negocio}. Con sus respuestas le preparo una propuesta a medida: ${url}`,
+    enlaceLocal: (origen: string) =>
+      `Ojo: el enlace apunta a ${origen}, que solo funciona en este equipo. Para enviarlo a leads reales hay que publicar el dashboard y definir NEXT_PUBLIC_URL_PUBLICA.`,
+    seguimientoAuto: "Seguimiento si no responde",
     modalTitulo: "Nuevo lead",
     proyecto: "Proyecto",
     nombreNegocio: "Nombre del negocio",

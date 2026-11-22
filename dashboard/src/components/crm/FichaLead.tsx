@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, FileText, Globe, Loader2, Mail, MapPin, MessageCircle, Phone, Save, Star, Trash2, X } from "lucide-react";
+import { ClipboardList, ExternalLink, FileText, Globe, Loader2, Mail, MapPin, MessageCircle, Phone, Save, Star, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { enlaceWhatsApp, sumarDiasISO } from "@/lib/crm/contacto";
@@ -136,11 +136,28 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
   };
 
   const wa = enlaceWhatsApp(form.telefono, mensaje);
-  const abrirWhatsApp = () => {
+  const abrirWhatsApp = async () => {
     if (!wa) return;
     window.open(wa, "_blank", "noopener");
-    registrar("whatsapp", undefined, { mensaje });
+    if (!(await registrar("whatsapp", undefined, { mensaje }))) return;
+    // Cadencia: si no hay un seguimiento futuro programado, se agenda uno a 3 días.
+    if (!lead.proxima_accion_fecha || lead.proxima_accion_fecha < sumarDiasISO(0)) {
+      try {
+        const cambios = { proxima_accion: lead.proxima_accion || c.seguimientoAuto, proxima_accion_fecha: sumarDiasISO(3) };
+        const actualizado = await api(`/api/crm/leads/${lead.id}`, { method: "PATCH", body: JSON.stringify(cambios) });
+        onActualizado(actualizado);
+        setForm((f) => ({ ...f, ...cambios }));
+      } catch {
+        /* el WhatsApp ya quedó registrado; el seguimiento se puede fijar a mano */
+      }
+    }
   };
+
+  // URL pública del survey con ?lead= para vincular la respuesta a este lead.
+  const origenPublico = process.env.NEXT_PUBLIC_URL_PUBLICA?.replace(/\/$/, "") || (typeof window !== "undefined" ? window.location.origin : "");
+  const enlaceLocal = /\/\/(localhost|127\.0\.0\.1)/.test(origenPublico);
+  const prepararEnlace = () =>
+    setMensaje(c.mensajeEnlace(form.contacto_nombre, form.nombre_negocio, `${origenPublico}/diagnostico/${lead.proyecto_id}?lead=${lead.id}`));
 
   const eliminar = async () => {
     if (!confirm(c.confirmarEliminar(lead.nombre_negocio))) return;
@@ -200,6 +217,9 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
                 <p className="mt-1 text-[11px] text-slate-500">{c.mensajeAyuda}</p>
               </>
             ) : null}
+            {form.telefono && enlaceLocal && mensaje.includes("/diagnostico/") && (
+              <p className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/5 px-2.5 py-1.5 text-[11px] text-amber-200">{c.enlaceLocal(origenPublico)}</p>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -209,6 +229,11 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
               >
                 <MessageCircle className="size-4" /> {c.abrirWhatsapp}
               </button>
+              {form.telefono && (
+                <button type="button" onClick={prepararEnlace} className={BOTON_NEON}>
+                  <ClipboardList className="size-4" /> {c.enviarEnlace}
+                </button>
+              )}
               {form.telefono && (
                 <a href={`tel:${form.telefono.replace(/\s/g, "")}`} className={BOTON_NEON}>
                   <Phone className="size-4" /> {c.llamar}
@@ -348,7 +373,7 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
           )}
 
           {lead.diagnostico_id && (
-            <Link href={`/diagnostico/${lead.proyecto_id}/admin`} target="_blank" className={cx(BOTON_NEON, "w-full justify-center")}>
+            <Link href={`/diagnostico/${lead.proyecto_id}/admin?diag=${lead.diagnostico_id}`} target="_blank" className={cx(BOTON_NEON, "w-full justify-center")}>
               <FileText className="size-4" /> {c.verDiagnostico}
             </Link>
           )}

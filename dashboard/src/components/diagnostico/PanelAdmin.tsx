@@ -2,7 +2,7 @@
 
 import { ArrowUpRight, ClipboardList, FileText, Inbox, LayoutDashboard, Loader2, LogOut, RefreshCw, Send, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatoMoneda } from "@/lib/diagnostico/precios";
 import { ESTADOS_DIAGNOSTICO, type Diagnostico, type EstadoDiagnostico, type RespuestaConfig } from "@/lib/diagnostico/tipos";
@@ -29,7 +29,8 @@ function Consola({ proyectoId }: { proyectoId: number }) {
   const [lista, setLista] = useState<Diagnostico[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<EstadoDiagnostico | "todos">("todos");
-  const [abiertoId, setAbiertoId] = useState<string | null>(null);
+  // ?diag=<id> (enlace desde el CRM) abre directamente ese diagnóstico.
+  const [abiertoId, setAbiertoId] = useState<string | null>(useSearchParams().get("diag"));
 
   // Sesión caducada: el proxy protege la página, pero las APIs pueden responder 401 más tarde.
   const alLogin = useCallback(() => router.replace(`/login?siguiente=${encodeURIComponent(`/diagnostico/${proyectoId}/admin`)}`), [router, proyectoId]);

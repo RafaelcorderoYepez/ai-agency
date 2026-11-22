@@ -27,7 +27,7 @@ fi
 # 2) Credenciales: el JSON se genera DENTRO del contenedor desde sus variables de
 #    entorno, así las claves nunca se escriben en archivos del repo.
 #    Los IDs coinciden con los que referencian los flujos.
-echo "→ Creando credenciales (Anthropic, Tavily, Supabase, Google Places)..."
+echo "→ Creando credenciales (Anthropic, Tavily, Supabase, Google Places, SMTP)..."
 docker compose exec -T "$SERVICE" sh -c '
   node -e "
     const e = process.env;
@@ -46,6 +46,14 @@ docker compose exec -T "$SERVICE" sh -c '
     } else {
       console.error(\"⚠ GOOGLE_PLACES_API_KEY vacía: no se crea la credencial Google Places (Agente 3 dará 502).\");
     }
+    // Opcional: correo para el recordatorio diario del CRM (Gmail: smtp.gmail.com, 465 y una contraseña de aplicación).
+    if (e.SMTP_HOST && e.SMTP_USER && e.SMTP_PASSWORD) {
+      const port = Number(e.SMTP_PORT || 465);
+      creds.push({ id: \"credSmtp00000001\", name: \"SMTP\", type: \"smtp\",
+        data: { host: e.SMTP_HOST, port, user: e.SMTP_USER, password: e.SMTP_PASSWORD, secure: port === 465 } });
+    } else {
+      console.error(\"⚠ SMTP_HOST/SMTP_USER/SMTP_PASSWORD vacías: no se crea la credencial SMTP (sin recordatorio diario del CRM).\");
+    }
     require(\"fs\").writeFileSync(\"/tmp/creds.json\", JSON.stringify(creds), { mode: 0o600 });
   " &&
   n8n import:credentials --input=/tmp/creds.json; rc=$?; rm -f /tmp/creds.json; exit $rc'
@@ -63,5 +71,27 @@ for f in "${FLUJOS[@]}"; do
   echo "→ Publicando $id..."
   docker compose exec -T "$SERVICE" n8n publish:workflow --id="$id" | grep -v "license SDK" || true
 done
+
+# 5) Recordatorio diario del CRM (opcional). Tu email y la URL del dashboard se sustituyen DENTRO del
+#    contenedor desde .env, así nunca quedan escritos en archivos del repo.
+if docker compose exec -T "$SERVICE" sh -c '[ -n "${SMTP_HOST:-}" ] && [ -n "${SMTP_PASSWORD:-}" ] && [ -n "${RECORDATORIO_EMAIL_PARA:-}" ]'; then
+  echo "→ Importando flujo_recordatorio_crm.json..."
+  docker compose exec -T "$SERVICE" sh -c '
+    node -e "
+      const e = process.env, fs = require(\"fs\");
+      let t = fs.readFileSync(\"/workspace/flujo_recordatorio_crm.json\", \"utf8\");
+      const v = {
+        __URL_DASHBOARD__: (e.URL_DASHBOARD || \"http://127.0.0.1:3100\").replace(/\\/$/, \"\"),
+        __RECORDATORIO_EMAIL_PARA__: e.RECORDATORIO_EMAIL_PARA,
+        __RECORDATORIO_EMAIL_DE__: e.RECORDATORIO_EMAIL_DE || e.SMTP_USER,
+      };
+      for (const [k, x] of Object.entries(v)) t = t.split(k).join(JSON.stringify(x).slice(1, -1));
+      fs.writeFileSync(\"/tmp/recordatorio.json\", t, { mode: 0o600 });
+    " &&
+    n8n import:workflow --input=/tmp/recordatorio.json; rc=$?; rm -f /tmp/recordatorio.json; exit $rc'
+  docker compose exec -T "$SERVICE" n8n publish:workflow --id=crmRecordatori01 | grep -v "license SDK" || true
+else
+  echo "⚠ Falta SMTP_HOST, SMTP_PASSWORD o RECORDATORIO_EMAIL_PARA en .env: no se importa el recordatorio diario del CRM."
+fi
 
 echo "✓ Listo. Abre http://localhost:5678"

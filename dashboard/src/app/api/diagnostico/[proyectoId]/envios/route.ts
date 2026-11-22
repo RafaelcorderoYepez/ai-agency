@@ -3,10 +3,12 @@ import type { NextRequest } from "next/server";
 import { detalleInicial, total } from "@/lib/diagnostico/precios";
 import { sanearEnvio } from "@/lib/diagnostico/validacion";
 import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
+import { vincularDiagnostico } from "@/lib/servidor/crm";
 import { cargarConfig, idValido, mensajeSupabase } from "@/lib/servidor/diagnostico";
 import { supabase, TABLA_DIAGNOSTICOS } from "@/lib/servidor/supabase";
 
 type Ctx = RouteContext<"/api/diagnostico/[proyectoId]/envios">;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // POST /api/diagnostico/:proyectoId/envios → guarda un survey (público).
 // El precio se recalcula aquí con la config del servidor: nunca se confía en el del navegador.
@@ -32,10 +34,12 @@ export async function POST(request: NextRequest, ctx: Ctx) {
 
     const detalle = detalleInicial(proyecto.config, saneado.respuestas);
     const ahora = new Date().toISOString();
+    const diagnosticoId = randomUUID();
+    const moneda = proyecto.config.branding.moneda;
     const { error } = await supabase()
       .from(TABLA_DIAGNOSTICOS)
       .insert({
-        id: randomUUID(),
+        id: diagnosticoId,
         proyecto_id: id,
         created_at: ahora,
         updated_at: ahora,
@@ -43,11 +47,23 @@ export async function POST(request: NextRequest, ctx: Ctx) {
         datos_cliente: saneado.datos,
         respuestas_survey: { ...saneado.respuestas, precio_detalle: detalle },
         precio_calculado: total(detalle),
-        moneda: proyecto.config.branding.moneda,
+        moneda,
         // Condiciones por defecto en el idioma en que respondió el cliente.
         condiciones_pago: (saneado.respuestas.idioma === "en" ? proyecto.config_en : proyecto.config).precios_base.condiciones_pago_default,
       });
     if (error) return Response.json({ ok: false, error: mensajeSupabase(error.message) }, { status: 502 });
+
+    // CRM: el diagnóstico se asocia a su lead (enlace ?lead=, teléfono o email) o crea uno nuevo.
+    // Si falla, el diagnóstico ya quedó guardado: no se le muestra un error al cliente.
+    const leadId = typeof body.lead_id === "string" && UUID.test(body.lead_id) ? body.lead_id : null;
+    try {
+      await vincularDiagnostico(
+        { id: diagnosticoId, proyecto_id: id, datos_cliente: saneado.datos, respuestas_survey: saneado.respuestas, precio_calculado: total(detalle), moneda },
+        leadId,
+      );
+    } catch (e) {
+      console.error("CRM: no se pudo vincular el diagnóstico", diagnosticoId, (e as Error).message);
+    }
     return Response.json({ ok: true }, { status: 201 });
   } catch (e) {
     return Response.json({ ok: false, error: (e as Error).message }, { status: 502 });

@@ -81,6 +81,10 @@ Embudo de leads unificado, junto a "Agentes" en la cabecera del dashboard.
 - **Ficha del lead:** WhatsApp con el gancho del agente 3 prellenado (al abrirlo se registra en el historial y el lead pasa de "nuevo" a "contactado"), llamada y email, próxima acción con fecha, valor estimado, datos de Google Maps e historial de actividades.
 - **Móvil o fijo:** se detecta por la numeración (Chile, Perú, Colombia, Argentina, España) para saber a quién escribir por WhatsApp y a quién llamar.
 - **WhatsApp siempre manual:** el CRM prepara el mensaje, pero no envía nada solo (política de Meta para mensajes en frío).
+- **Survey ↔ lead:** desde la ficha, "Preparar enlace del diagnóstico" escribe un WhatsApp con el enlace del survey (`/diagnostico/<proyecto>?lead=<id>`). Cuando llega un diagnóstico se vincula a su lead (por ese enlace, por teléfono o por email) y el lead pasa a "respondió"; si no existe, se crea uno nuevo. "Importar" también vincula los diagnósticos recibidos antes del CRM.
+- **Sincronización con el Panel de Consultor:** propuesta enviada, ganado y perdido se reflejan en ambos sentidos entre el diagnóstico y su lead.
+- **Cadencia:** al abrir WhatsApp, si el lead no tiene un seguimiento futuro, se agenda uno a 3 días.
+- **Recordatorio diario por email** (lunes a viernes, 8:00, `flujo_recordatorio_crm.json`): lista los seguimientos de hoy y vencidos. Se activa rellenando `SMTP_*` y `RECORDATORIO_EMAIL_PARA` en `.env` (ver más abajo).
 
 ---
 
@@ -109,6 +113,9 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 | `N8N_ENCRYPTION_KEY` | `.env` | Cifrado de credenciales en n8n. Genérala con `openssl rand -hex 32` y **no la cambies nunca después** |
 | `ADMIN_PASSWORD` | `dashboard/.env.local` | Login de consultor (mínimo 8 caracteres) |
 | `N8N_WEBHOOK_AGENTE_*` | `dashboard/.env.local` | Opcional: URLs de los webhooks si n8n no corre en local |
+| `NEXT_PUBLIC_URL_PUBLICA` | `dashboard/.env.local` | Opcional: URL pública del dashboard para los enlaces del survey que se envían a leads |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | `.env` | Opcional: correo del recordatorio diario del CRM (Gmail: `smtp.gmail.com`, `465` y una contraseña de aplicación) |
+| `RECORDATORIO_EMAIL_PARA`, `RECORDATORIO_EMAIL_DE`, `URL_DASHBOARD` | `.env` | Opcional: destinatario, remitente y enlace "Abrir el CRM" del recordatorio |
 
 ### 2. Base de datos (Supabase)
 
@@ -131,7 +138,7 @@ docker compose up -d --force-recreate   # n8n en http://localhost:5678 (--force-
 ./scripts/n8n-setup.sh                  # crea las credenciales desde .env, importa y publica los flujos
 ```
 
-El script se puede ejecutar varias veces sin problema. Vuelve a ejecutarlo cada vez que edites un flujo o un prompt.
+El script se puede ejecutar varias veces sin problema. Vuelve a ejecutarlo cada vez que edites un flujo o un prompt. Si están las variables `SMTP_*` y `RECORDATORIO_EMAIL_PARA`, también crea la credencial de correo y activa el recordatorio diario del CRM; tu email se inserta dentro del contenedor y nunca queda escrito en el repositorio.
 
 ### 4. Dashboard
 
@@ -159,6 +166,7 @@ El webhook responde `200` con el resultado del agente, o `{ ok: false, error }` 
 ```
 prompts/NN_<rol>.md          Prompts de sistema de cada agente (fuente de verdad)
 flujo_agente_N.json          Flujos de n8n importables (uno por agente; 5_2 = sub-agente)
+flujo_recordatorio_crm.json  Email diario con los seguimientos del CRM (opcional)
 scripts/n8n-setup.sh         Credenciales + importación + publicación de flujos
 scripts/sync-prompts.py      Copia cada prompt dentro de su flujo (lo ejecuta el setup)
 exportar_construccion.py     Exporta los entregables del Agente 5 a entregables/
