@@ -2,6 +2,7 @@
 
 import { ArrowDownWideNarrow, ChevronDown, ExternalLink, Globe, MessageCircle, Phone, Search, Star, Users } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
+import { limpiarNombre } from "@/lib/crm/contacto";
 import { useT } from "@/lib/i18n/idioma";
 import type { Lead, Leads } from "@/lib/tipos";
 import { BotonCopiar, cx, Etiqueta, Panel, Vacio } from "../ui";
@@ -124,7 +125,10 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
                           </span>
                         </td>
                         <td className="max-w-64 py-3 pr-3">
-                          <p className="font-medium text-white">{l.nombre_negocio}</p>
+                          {/* Nombre limpio (sin palabras clave tras "|"), igual que en el CRM; el completo al pasar el ratón. */}
+                          <p className="font-medium text-white" title={l.nombre_negocio}>
+                            {limpiarNombre(l.nombre_negocio ?? "")}
+                          </p>
                           <p className="mt-0.5 text-xs text-slate-500">{l.direccion_zona}</p>
                         </td>
                         <td className="py-3 pr-3 text-xs whitespace-nowrap">
