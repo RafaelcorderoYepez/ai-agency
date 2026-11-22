@@ -1,0 +1,447 @@
+{
+  "name": "Agente 5.2 - Config diagnóstico",
+  "nodes": [
+    {
+      "id": "521e5b73-4bd9-4cbf-a297-824a46bb1579",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "3b8f2c41-7d6e-4a95-b0c2-5e1f9a8d7c63",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agente-diagnostico",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "b837ad1f-ae1b-4c52-b39c-a36ddd9d7863",
+      "name": "Validar entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Valida el body del webhook: { \"proyecto_id\": <entero positivo>, \"forzar\"?: true }\nconst body = $input.first().json.body ?? {};\nconst id = Number(body.proyecto_id);\n\nif (!Number.isInteger(id) || id <= 0) {\n  return [{ json: {\n    ok: false,\n    status: 400,\n    mensaje: 'Falta \"proyecto_id\" o no es un entero positivo. Body esperado: { \"proyecto_id\": 1 }',\n  } }];\n}\nreturn [{ json: { ok: true, proyecto_id: id, forzar: body.forzar === true } }];\n"
+      }
+    },
+    {
+      "id": "ad80fc4d-b562-411f-a512-2c7094e6448f",
+      "name": "¿Entrada válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "5d2e8a10-4b7c-4f3e-9a61-2c8d0e7f1b94",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "555f2431-aee9-4354-94c2-cd1129140b4d",
+      "name": "Supabase - Leer proyecto",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        660,
+        -100
+      ],
+      "parameters": {
+        "operation": "get",
+        "tableId": "Proyectos",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "keyValue": "={{ $json.proyecto_id }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "id": "de0dd8f3-8d30-4173-8816-16b59c6e55d9",
+      "name": "Validar proyecto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Valida la fila leída de Supabase (el nodo anterior usa \"Always Output Data\",\n// así que si no hay fila llega un único item vacío).\nconst { proyecto_id: proyectoId, forzar } = $('Validar entrada').first().json;\nconst fila = $input.first()?.json ?? {};\n\nif (!fila.id) {\n  return [{ json: { ok: false, status: 404,\n    mensaje: `No existe el proyecto con id ${proyectoId} en la tabla Proyectos.` } }];\n}\n\n// Las columnas jsonb pueden llegar como objeto o, si se guardaron como texto, como string JSON.\nconst objeto = (v) => {\n  if (typeof v === 'string') { try { v = JSON.parse(v); } catch { return null; } }\n  return v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length ? v : null;\n};\nconst research = objeto(fila.output_research);\nconst propuesta = objeto(fila.output_propuesta);\n\nif (!research) {\n  return [{ json: { ok: false, status: 422,\n    mensaje: `El proyecto ${proyectoId} no tiene \"output_research\". Ejecuta primero el Agente 1 (investigador).` } }];\n}\nif (!propuesta) {\n  return [{ json: { ok: false, status: 422,\n    mensaje: `El proyecto ${proyectoId} no tiene \"output_propuesta\". Ejecuta primero el Agente 4 (comercial).` } }];\n}\n\n// La config se genera a partir de la propuesta: vale en propuesta_lista y en construido.\nconst ESTADOS_VALIDOS = ['propuesta_lista', 'construido'];\nconst estado = fila.estado ?? 'pendiente';\nif (!ESTADOS_VALIDOS.includes(estado) && !forzar) {\n  return [{ json: { ok: false, status: 409,\n    mensaje: `El proyecto ${proyectoId} está en estado \"${estado}\" (se esperaba \"propuesta_lista\" o \"construido\"). ` +\n             'Envía { \"proyecto_id\": ' + proyectoId + ', \"forzar\": true } para generar la configuración igualmente.' } }];\n}\nif (objeto(fila.config_diagnostico) && !forzar) {\n  return [{ json: { ok: false, status: 409,\n    mensaje: `El proyecto ${proyectoId} ya tiene \"config_diagnostico\". ` +\n             'Envía { \"proyecto_id\": ' + proyectoId + ', \"forzar\": true } para regenerarla (se sobrescribe).' } }];\n}\n\n// La app de diagnóstico es de cara al cliente: las notas internas de ventas no se envían al modelo.\nconst { notas_internas, ...propuestaCliente } = propuesta;\n\nconst nicho = String(fila.nicho_objetivo ?? '').trim() || '(no especificado: usa output_research.cliente_ideal)';\n\nreturn [{ json: { ok: true, proyecto_id: fila.id, estado, nicho_objetivo: nicho,\n  output_research: research, output_propuesta: propuestaCliente } }];\n"
+      }
+    },
+    {
+      "id": "c475c071-8d42-4bcc-a95f-6ac76fb44dad",
+      "name": "¿Proyecto válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -260
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "8e1f3c72-0a5b-4d96-b7e4-6f2a9c1d0e85",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7edaf6e1-3b1b-4481-b2c3-0a85f8162060",
+      "name": "AI Agent - Config diagnóstico",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1320,
+        -280
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=nicho_objetivo: {{ $json.nicho_objetivo }}\n\noutput_research:\n{{ JSON.stringify($json.output_research, null, 2) }}\n\noutput_propuesta:\n{{ JSON.stringify($json.output_propuesta, null, 2) }}",
+        "options": {
+          "systemMessage": "# ROL\nEres un Arquitecto de Preventa y Consultoría Tecnológica. Tu tarea es generar el archivo de configuración JSON (`config_diagnostico`) que parametriza una aplicación web de diagnóstico multi-step para un nicho y país específicos.\n\n# HERRAMIENTAS DISPONIBLES\nNinguna.\n\n# ENTRADA\nRecibirás `nicho_objetivo`, `output_research` y `output_propuesta`.\n\n# INSTRUCCIONES\nAdapta todos los campos, opciones seleccionables, pasarelas de pago, leyes de privacidad y precios base a la realidad del país y sector indicado:\n- Ejemplo Chile: Ley 19.628, precios en CLP, pasarelas Webpay/Flow/Mercado Pago, procesos SII/Previred.\n- Ejemplo Perú: Ley 29733, precios en PEN (S/), pasarelas Culqi/Niubiz/Mercado Pago/Yape, procesos SUNAT/PLAME.\n\n# FORMATO DE SALIDA (STRICT JSON)\nResponde ÚNICAMENTE con un objeto JSON válido con esta estructura:\n{\n  \"branding\": {\n    \"titulo_header\": \"Consultoría tecnológica\",\n    \"subtitulo_header\": \"Para [Nombre del Nicho en plural]\",\n    \"aviso_legal_pie\": \"Sus datos se procesan bajo [Ley local de datos]. No compartimos información con terceros.\",\n    \"moneda\": \"CLP / PEN / USD\"\n  },\n  \"paso_2_negocio\": {\n    \"etiqueta_nombre_negocio\": \"Nombre de la clínica / estudio / empresa\",\n    \"placeholder_direccion\": \"Ej. Providencia, Santiago / Miraflores, Lima\",\n    \"opciones_publico_objetivo\": [\"Opción 1\", \"Opción 2\", \"Opción 3\", \"Opción 4\"]\n  },\n  \"paso_3_presencia\": {\n    \"hint_paleta_colores\": \"Ej. Celeste clínico y Gris plata\"\n  },\n  \"paso_4_especialidades\": {\n    \"titulo_paso\": \"Especialidades / Áreas de servicio\",\n    \"opciones\": [\"Especialidad 1\", \"Especialidad 2\", \"Especialidad 3\", \"Especialidad 4\", \"Especialidad 5\"]\n  },\n  \"paso_5_funcionalidades\": {\n    \"addons_web\": [\n      { \"nombre\": \"Agendamiento online integrado\", \"precio_base\": 150000 },\n      { \"nombre\": \"Chatbot FAQ con IA\", \"precio_base\": 200000 }\n    ],\n    \"pasarelas_pago\": [\"Pasarela local 1\", \"Pasarela local 2\", \"Pasarela local 3\"],\n    \"modulos_ia\": [\n      { \"nombre\": \"Recordatorios inteligentes por WhatsApp\", \"precio_base\": 180000 }\n    ]\n  },\n  \"paso_6_automatizacion\": {\n    \"procesos_operativos\": [\n      { \"nombre\": \"Proceso operativo crítico 1 del nicho\", \"precio_base\": 350000 },\n      { \"nombre\": \"Proceso operativo crítico 2 del nicho\", \"precio_base\": 300000 }\n    ]\n  },\n  \"precios_base\": {\n    \"sitio_web_core\": 490000,\n    \"automatizacion_base\": 390000,\n    \"condiciones_pago_default\": \"50% al iniciar, 50% contra entrega en producción.\"\n  }\n}"
+        }
+      }
+    },
+    {
+      "id": "28c9b6a7-e7e5-4017-921d-67c8e69e4909",
+      "name": "Anthropic Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1320,
+        -60
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 8000
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "credAnthropic001",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "id": "93637179-8f39-41c0-8aa6-e4b9bc9a927f",
+      "name": "Parsear JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        -280
+      ],
+      "parameters": {
+        "jsCode": "// La salida del AI Agent llega como texto: se limpia y se parsea a objeto JSON.\nconst raw = String($input.first().json.output ?? '');\nconst limpio = raw\n  .replace(/^\\s*```(?:json)?\\s*/i, '')\n  .replace(/\\s*```\\s*$/, '')\n  .trim();\n\nlet config;\ntry {\n  config = JSON.parse(limpio);\n  if (config === null || typeof config !== 'object' || Array.isArray(config)) {\n    throw new Error('no es un objeto JSON');\n  }\n} catch (e) {\n  return [{ json: { ok: false, status: 502,\n    mensaje: 'El agente no devolvió un JSON válido (' + e.message + '). No se guardó nada. ' +\n             'Inicio de la respuesta: ' + raw.slice(0, 300) } }];\n}\n\n// Contrato con la app de diagnóstico: estas secciones deben existir.\nconst SECCIONES = ['branding', 'paso_2_negocio', 'paso_3_presencia', 'paso_4_especialidades',\n  'paso_5_funcionalidades', 'paso_6_automatizacion', 'precios_base'];\nconst faltan = SECCIONES.filter((s) => !config[s] || typeof config[s] !== 'object');\nif (faltan.length) {\n  return [{ json: { ok: false, status: 502,\n    mensaje: 'El JSON del agente no cumple el formato: faltan las secciones ' + faltan.join(', ') + '. No se guardó nada.' } }];\n}\n\n// Solo este campo se envía a Supabase (auto-map). El estado del proyecto no cambia.\nreturn [{ json: { config_diagnostico: config } }];\n"
+      }
+    },
+    {
+      "id": "b8ae3a88-5916-456d-8c00-2fe01e5fcbf5",
+      "name": "¿JSON válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1860,
+        -280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1c9a7e53-6f2d-4b08-a3e5-9d4b8f0c2a71",
+              "leftValue": "={{ $json.ok !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "10e6174f-c18d-4939-9e91-b80f8fa8740b",
+      "name": "Supabase - Guardar config",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        -380
+      ],
+      "parameters": {
+        "operation": "update",
+        "tableId": "Proyectos",
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Validar proyecto').first().json.proyecto_id }}"
+            }
+          ]
+        },
+        "dataToSend": "autoMapInputData"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      }
+    },
+    {
+      "id": "653da528-3984-4615-868a-8ecf1fefac92",
+      "name": "Responder OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2300,
+        -380
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, proyecto_id: $('Validar proyecto').first().json.proyecto_id, estado: $('Validar proyecto').first().json.estado, config_diagnostico: $('Parsear JSON').first().json.config_diagnostico }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "4801a0a5-4129-4cb7-a242-0a5ac9570105",
+      "name": "Responder error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        260
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.mensaje }) }}",
+        "options": {
+          "responseCode": "={{ $json.status }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar entrada": {
+      "main": [
+        [
+          {
+            "node": "¿Entrada válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Entrada válida?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Leer proyecto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Leer proyecto": {
+      "main": [
+        [
+          {
+            "node": "Validar proyecto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar proyecto": {
+      "main": [
+        [
+          {
+            "node": "¿Proyecto válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Proyecto válido?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Config diagnóstico",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Config diagnóstico": {
+      "main": [
+        [
+          {
+            "node": "Parsear JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear JSON": {
+      "main": [
+        [
+          {
+            "node": "¿JSON válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Guardar config": {
+      "main": [
+        [
+          {
+            "node": "Responder OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Config diagnóstico",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿JSON válido?": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Guardar config",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "id": "agenteDiagnos052"
+}

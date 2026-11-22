@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Copia cada prompts/NN_*.md al system message de los AI Agent de flujo_agente_<N>.json.
 
+Los sub-agentes usan un sufijo: flujo_agente_5_2.json ↔ prompts/05_2_*.md
+(y prompts/05_*.md sigue siendo solo el del agente 5).
+
 Los prompts son la fuente de verdad; los flujos de n8n llevan una copia embebida.
 Uso: python3 scripts/sync-prompts.py   (n8n-setup.sh lo ejecuta antes de importar)
 """
@@ -14,14 +17,28 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AGENT_TYPE = "@n8n/n8n-nodes-langchain.agent"
 
 cambios = 0
+
+def clave_prompt(ruta):
+    """prompts/05_constructor.md → (5, None); prompts/05_2_config_diagnostico.md → (5, 2)."""
+    m = re.match(r"(\d+)(?:_(\d+))?_[^\d]", os.path.basename(ruta))
+    return (int(m.group(1)), int(m.group(2)) if m.group(2) else None) if m else None
+
+
+todos_prompts = glob.glob(os.path.join(ROOT, "prompts", "*.md"))
+
 for flujo in sorted(glob.glob(os.path.join(ROOT, "flujo_agente_*.json"))):
-    n = int(re.search(r"flujo_agente_(\d+)\.json$", flujo).group(1))
-    prompts = glob.glob(os.path.join(ROOT, "prompts", f"{n:02d}_*.md"))
+    m = re.search(r"flujo_agente_(\d+)(?:_(\d+))?\.json$", flujo)
+    if not m:
+        print(f"⚠ {os.path.basename(flujo)}: nombre no reconocido; se ignora.")
+        continue
+    clave = (int(m.group(1)), int(m.group(2)) if m.group(2) else None)
+    patron = f"{clave[0]:02d}_" + (f"{clave[1]}_" if clave[1] is not None else "") + "*.md"
+    prompts = [p for p in todos_prompts if clave_prompt(p) == clave]
     if not prompts:
-        print(f"⚠ {os.path.basename(flujo)}: falta prompts/{n:02d}_*.md; se deja su system message sin cambios.")
+        print(f"⚠ {os.path.basename(flujo)}: falta prompts/{patron}; se deja su system message sin cambios.")
         continue
     if len(prompts) > 1:
-        sys.exit(f"Se esperaba un único prompts/{n:02d}_*.md para {os.path.basename(flujo)}; hay {len(prompts)}.")
+        sys.exit(f"Se esperaba un único prompts/{patron} para {os.path.basename(flujo)}; hay {len(prompts)}.")
     texto = open(prompts[0], encoding="utf-8").read()
 
     with open(flujo, encoding="utf-8") as f:

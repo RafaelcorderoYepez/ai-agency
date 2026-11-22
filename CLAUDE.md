@@ -21,6 +21,8 @@ curl -X POST http://localhost:5678/webhook/agente-comercial \
   -H 'Content-Type: application/json' -d '{"proyecto_id": 1}'   # agent 4 (needs copy_listo or leads_listos)
 curl -X POST http://localhost:5678/webhook/agente-constructor \
   -H 'Content-Type: application/json' -d '{"proyecto_id": 1}'   # agent 5 (needs propuesta_lista; ~3 min)
+curl -X POST http://localhost:5678/webhook/agente-diagnostico \
+  -H 'Content-Type: application/json' -d '{"proyecto_id": 1}'   # agent 5.2 (needs propuesta_lista or construido; ~15 s)
 python3 exportar_construccion.py 1                               # write agent 5 deliverables to entregables/proyecto_1/
 ```
 
@@ -53,6 +55,8 @@ An "AI agency": a pipeline of specialized LLM agents for a B2B digital agency. E
 4. **Comercial** (`prompts/04_comercial.md`, `flujo_agente_4.json`, webhook `agente-comercial`): builds the niche's base commercial proposal from `nicho_objetivo` + `output_research` + `output_copy` into `output_propuesta`, setting `estado = propuesta_lista`. Every field is client-facing ("usted", ready to send) except `notas_internas`, which holds assumptions, estimated figures and things the salesperson must confirm; strip it before sending a proposal to a client.
 
 5. **Constructor** (`prompts/05_constructor.md`, `flujo_agente_5.json`, webhook `agente-constructor`, needs `propuesta_lista`): builds a Tailwind landing page and an importable n8n workflow for the client from research + copy + proposal (`notas_internas` is stripped first so sales notes never reach client assets). It runs **two AI Agent calls** sharing the same system prompt — the user message starts with `PARTE: landing` (raw HTML, no JSON) or `PARTE: flujo` (JSON `{instrucciones_despliegue, n8n_workflow_json}`) — because Sonnet 5.5's adaptive thinking counts against the 20k output limit and both assets don't fit in one call. A Code node joins them into `output_construccion` with a non-blocking `control_calidad.avisos`. The landing form posts `{nombre, empresa, whatsapp, origen}`, which is the contract with the generated workflow's Webhook. `python3 exportar_construccion.py <id>` (stdlib only, reads `.env`) writes `entregables/proyecto_<id>/{index.html, flujo_operativo_n8n.json, LEEME.md}`.
+
+5.2. **Config diagnóstico** (`prompts/05_2_config_diagnostico.md`, `flujo_agente_5_2.json`, webhook `agente-diagnostico`, needs `output_research` + `output_propuesta`, estado `propuesta_lista` or `construido`): generates `config_diagnostico`, the JSON that parametrizes the multi-step diagnostic web app for the niche/country (branding + data-protection law, currency, local payment gateways, add-ons and processes with `precio_base`, `precios_base`). Client-facing, so `notas_internas` is stripped from the proposal first. It does **not** change `estado` (no enum value for it) and returns 409 if `config_diagnostico` already exists unless `forzar: true`. Sub-agent naming: `flujo_agente_5_2.json` ↔ `prompts/05_2_*.md` (`sync-prompts.py` keeps it separate from agent 5's `05_*.md`).
 
 **Development order differs from production:** production runs 1 → 2 → 3 → 4 → 5, but agent 4 is being built *before* agent 3. Until agent 3 exists, `output_leads` is NULL everywhere, so agent 4 must not read or require it, and it accepts projects in `copy_listo` (dev path) as well as `leads_listos` (future production path).
 
