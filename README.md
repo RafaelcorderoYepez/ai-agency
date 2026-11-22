@@ -115,6 +115,7 @@ Las dos propuestas (la de plantilla del Panel de Consultor y la personalizada de
 - **Cumplimiento regulatorio y accesibilidad** según el país (en Chile: Ley 19.628, Ley 19.799 y SII; en Perú: Ley 29733, Ley 27269 y SUNAT…) más WCAG 2.1 AA.
 - Los datos de la agencia se rellenan en **Configuración** (`/configuracion`): nombre comercial, lema, logo (PNG/JPG/WebP/SVG hasta 300 KB), color de marca, razón social, identificador fiscal, dirección, contacto, quién firma, validez y nota de confidencialidad. Los campos vacíos no se muestran.
 - **PDF:** al imprimir, desmarca "Encabezados y pies de página" en el diálogo del navegador para que no aparezcan la fecha ni "about:blank".
+- **Vista para imprimir:** `/propuesta/<id del lead>` muestra la propuesta personalizada sola en la página (sin la interfaz), lista para imprimir o guardar como PDF.
 
 ---
 

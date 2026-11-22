@@ -21,6 +21,7 @@ export const config = {
     "/crm",
     "/clientes",
     "/configuracion",
+    "/propuesta/:leadId",
     "/diagnostico/:proyectoId/admin",
     "/api/proyectos/:path*",
     "/api/agentes/:path*",

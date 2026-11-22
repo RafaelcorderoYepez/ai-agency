@@ -80,13 +80,19 @@ export default function Markdown({ texto }: { texto: string }) {
       while (i < lineas.length && lineas[i].startsWith("|")) filas.push(lineas[i++]);
       const [cabecera, separador, ...cuerpo] = filas;
       const alinear = celdas(separador ?? "").map((s) => (s.endsWith(":") ? "text-right" : "text-left"));
+      // Columnas de textos cortos (fases, fechas, montos): sin saltos de línea, para que
+      // "Semanas 3 a 4" o "1.500.000" no se partan. Las de textos largos siguen ajustándose.
+      const filasCeldas = [cabecera, ...cuerpo].map(celdas);
+      const sinSalto = celdas(cabecera).map((_, j) => Math.max(...filasCeldas.map((f) => (f[j] ?? "").replace(/[*_\\]/g, "").length)) <= 22);
       bloques.push(
-        <div key={key} className="my-4 overflow-x-auto break-inside-avoid">
+        // Tablas pequeñas (totales, SLA, plan) nunca se parten entre páginas; las largas (desglose)
+        // pueden continuar en la siguiente, pero sin cortar ninguna fila.
+        <div key={key} className={`my-4 overflow-x-auto print:overflow-visible ${cuerpo.length <= 8 ? "break-inside-avoid" : ""}`}>
           <table className="w-full border-collapse text-sm">
             <thead className="bg-slate-100">
               <tr>
                 {celdas(cabecera).map((c, j) => (
-                  <th key={j} className={`border-b-2 border-slate-300 px-3 py-2 font-semibold ${alinear[j] ?? ""}`}>
+                  <th key={j} className={`border-b-2 border-slate-300 px-3 py-2 font-semibold ${alinear[j] ?? ""} ${sinSalto[j] ? "whitespace-nowrap" : ""}`}>
                     {inline(c, `${key}h${j}`)}
                   </th>
                 ))}
@@ -94,9 +100,9 @@ export default function Markdown({ texto }: { texto: string }) {
             </thead>
             <tbody>
               {cuerpo.map((f, n) => (
-                <tr key={n} className="border-b border-slate-200">
+                <tr key={n} className="border-b border-slate-200 break-inside-avoid">
                   {celdas(f).map((c, j) => (
-                    <td key={j} className={`px-3 py-2 align-top ${alinear[j] ?? ""} ${c ? "" : "h-10"}`}>
+                    <td key={j} className={`px-3 py-2 align-top ${alinear[j] ?? ""} ${c ? "" : "h-10"} ${sinSalto[j] ? "whitespace-nowrap" : ""}`}>
                       {inline(c, `${key}r${n}c${j}`)}
                     </td>
                   ))}

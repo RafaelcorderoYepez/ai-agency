@@ -43,7 +43,7 @@ export function Membrete({ agencia, para, fecha, numero, idioma }: { agencia: Ag
             <img src={agencia.logo} alt={agencia.nombre_comercial ?? "Logo"} className="max-h-16 max-w-40 object-contain" />
           ) : (
             <div
-              className="grid size-14 shrink-0 place-items-center rounded-lg border-2 border-dashed text-xs font-semibold text-slate-400"
+              className={`grid size-14 shrink-0 place-items-center rounded-lg border-2 border-dashed text-xs font-semibold text-slate-400 ${agencia.nombre_comercial ? "" : "print:hidden"}`}
               style={{ borderColor: `${marca}66` }}
               title={idioma === "en" ? "Add your logo in Settings" : "Añade tu logo en Configuración"}
             >
@@ -51,7 +51,11 @@ export function Membrete({ agencia, para, fecha, numero, idioma }: { agencia: Ag
             </div>
           )}
           <div className="min-w-0 text-xs leading-relaxed text-slate-600">
-            <p className="font-display text-lg font-semibold text-slate-900">{agencia.nombre_comercial || "—"}</p>
+            {agencia.nombre_comercial ? (
+              <p className="font-display text-lg font-semibold text-slate-900">{agencia.nombre_comercial}</p>
+            ) : (
+              <p className="text-slate-400 italic print:hidden">{idioma === "en" ? "Agency details: fill them in Settings" : "Datos de la agencia: complétalos en Configuración"}</p>
+            )}
             {agencia.lema && <p className="mb-1 italic">{agencia.lema}</p>}
             {datosAgencia.map((d) => (
               <p key={d}>{d}</p>
