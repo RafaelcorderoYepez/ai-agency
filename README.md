@@ -114,7 +114,7 @@ Las dos propuestas (la de plantilla del Panel de Consultor y la personalizada de
 - **Inversión:** tabla Concepto · Detalle · Monto (moneda en la cabecera), agrupada por bloques con subtotales, y resumen subtotal → descuento → neto → **impuesto del país** → total. Los precios son **netos**: el impuesto se suma aparte (IVA 19% en Chile, IGV 18% en Perú, IVA 19% en Colombia, 16% en México, 21% en Argentina y España; sin impuesto para USD).
 - **Cumplimiento regulatorio y accesibilidad** según el país (en Chile: Ley 19.628, Ley 19.799 y SII; en Perú: Ley 29733, Ley 27269 y SUNAT…) más WCAG 2.1 AA.
 - Los datos de la agencia se rellenan en **Configuración** (`/configuracion`): nombre comercial, lema, logo (PNG/JPG/WebP/SVG hasta 300 KB), color de marca, razón social, identificador fiscal, dirección, contacto, quién firma, validez y nota de confidencialidad. Los campos vacíos no se muestran.
-- **PDF:** al imprimir, desmarca "Encabezados y pies de página" en el diálogo del navegador para que no aparezcan la fecha ni "about:blank".
+- **PDF:** desde "PDF" o "Abrir para imprimir", elige "Guardar como PDF". En **Chrome y Edge** el documento define su propio encabezado y pie (agencia, nº de propuesta y "Página X de Y"), así que no aparecen la fecha ni "about:blank" aunque la casilla "Encabezados y pies de página" esté marcada, y conserva los colores aunque "Gráficos de fondo" esté desmarcado. En otros navegadores, desmarca esa casilla a mano.
 - **Vista para imprimir:** `/propuesta/<id del lead>` muestra la propuesta personalizada sola en la página (sin la interfaz), lista para imprimir o guardar como PDF.
 
 ---

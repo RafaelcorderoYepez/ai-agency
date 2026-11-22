@@ -19,7 +19,7 @@ export const en: Textos = {
     modoOscuro: "Dark mode",
     cambiarAClaro: "Switch to light mode",
     cambiarAOscuro: "Switch to dark mode",
-    consejoPdf: "When printing, untick “Headers and footers” in the browser dialog so the date and “about:blank” don't appear.",
+    consejoPdf: "When printing, choose “Save as PDF”. In Chrome and Edge the document already hides the date and “about:blank” and keeps its colors; in other browsers, untick “Headers and footers”.",
   },
   login: {
     titulo: "Your Agency inside AI",

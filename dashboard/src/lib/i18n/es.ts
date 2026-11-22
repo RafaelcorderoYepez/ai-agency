@@ -19,7 +19,7 @@ export const es = {
     modoOscuro: "Modo oscuro",
     cambiarAClaro: "Cambiar a modo claro",
     cambiarAOscuro: "Cambiar a modo oscuro",
-    consejoPdf: "Al imprimir, desmarca «Encabezados y pies de página» en el diálogo del navegador para que no aparezcan la fecha ni «about:blank».",
+    consejoPdf: "Al imprimir, elige «Guardar como PDF». En Chrome y Edge el documento ya oculta la fecha y «about:blank» y conserva los colores; en otros navegadores, desmarca «Encabezados y pies de página».",
   },
   login: {
     titulo: "Tu Agencia dentro de la IA",

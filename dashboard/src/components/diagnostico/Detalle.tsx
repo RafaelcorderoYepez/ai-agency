@@ -18,7 +18,7 @@ import {
 import { IDIOMAS, useIdioma, useT } from "@/lib/i18n/idioma";
 import { cx } from "../ui";
 import { documentoCompletoMd } from "@/lib/propuestas/comun";
-import { estiloMarca, FirmaYPie, Membrete, type Destinatario } from "../propuestas/Membrete";
+import { EstiloImpresion, estiloMarca, FirmaYPie, Membrete, type Destinatario } from "../propuestas/Membrete";
 import { useAgencia } from "../propuestas/useAgencia";
 import Markdown from "./Markdown";
 import { BOTON_NEON, BOTON_PRIMARIO, EtiquetaEstado, INPUT_NEON } from "./estilosConsultor";
@@ -373,7 +373,10 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
                   <FirmaYPie agencia={agencia} para={para} idioma={idiomaDoc} />
                 </div>
               ) : (
-                <Markdown texto={docs[pestana]} />
+                <>
+                  <EstiloImpresion izquierda={[agencia.nombre_comercial, titulos[pestana].titulo].filter(Boolean).join(" · ")} idioma={idiomaDoc} />
+                  <Markdown texto={docs[pestana]} />
+                </>
               )}
             </article>
             <p className="mx-auto mt-2 max-w-4xl text-center text-[11px] text-slate-500 print:hidden">{t.comun.consejoPdf}</p>

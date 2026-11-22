@@ -97,8 +97,11 @@ body {
   .oscuro {
     color-scheme: light;
   }
+  /* Márgenes de la hoja. El encabezado/pie propios (que ocultan los del navegador) y forzar los colores
+     de fondo van en <EstiloImpresion> (components/propuestas/Membrete.tsx): el compilador de CSS
+     elimina las reglas de margen de página (@top-left…) y print-color-adjust si se ponen aquí. */
   @page {
-    margin: 18mm 16mm;
+    margin: 16mm 16mm 18mm;
   }
   /* Propuesta personalizada (components/crm/PropuestaIA.tsx): solo se imprime su hoja,
      que es un hijo directo de <body> para que el PDF no quede recortado por el modal. */

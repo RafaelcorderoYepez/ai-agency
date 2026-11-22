@@ -21,6 +21,35 @@ const iniciales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(
 /** Color de acento de los documentos (CSS var --marca, que usan los títulos de sección del Markdown). */
 export const estiloMarca = (a: Agencia) => ({ ["--marca" as string]: a.color_marca || COLOR_MARCA_DEFECTO });
 
+/** Texto seguro dentro de un string CSS (content: "..."). */
+const cssTexto = (t: string) => t.replace(/[\\"]/g, "\\$&").replace(/[\r\n]+/g, " ");
+
+/**
+ * CSS de impresión inyectado tal cual (sin pasar por el compilador de Tailwind, que lo eliminaría):
+ * - encabezado vacío y pie propio en cada página → Chrome y Edge dejan de imprimir los suyos (fecha,
+ *   título, "about:blank", URL) aunque la casilla "Encabezados y pies de página" esté marcada;
+ * - colores y fondos aunque "Gráficos de fondo" esté desmarcado.
+ * Pie: `izquierda` (agencia · nº) y "Página X de Y".
+ */
+export function EstiloImpresion({ izquierda, idioma }: { izquierda?: string; idioma: "es" | "en" }) {
+  const pagina = idioma === "en" ? ["Page ", " of "] : ["Página ", " de "];
+  const fuente = "font: 9px/1 system-ui, sans-serif; color: #64748b;";
+  const css = `@media print {
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page {
+    @top-left { content: ""; } @top-center { content: ""; } @top-right { content: ""; }
+    @bottom-left { content: "${cssTexto(izquierda ?? "")}"; ${fuente} }
+    @bottom-right { content: "${pagina[0]}" counter(page) "${pagina[1]}" counter(pages); ${fuente} }
+  }
+}`;
+  return <style>{css}</style>;
+}
+
+function PiePagina({ agencia, numero, idioma }: { agencia: Agencia; numero?: string; idioma: "es" | "en" }) {
+  const izquierda = [agencia.nombre_comercial, numero && `${T[idioma].numero} ${numero}`].filter(Boolean).join(" · ");
+  return <EstiloImpresion izquierda={izquierda} idioma={idioma} />;
+}
+
 export function Membrete({ agencia, para, fecha, numero, idioma }: { agencia: Agencia; para: Destinatario; fecha: Date; numero?: string; idioma: "es" | "en" }) {
   const t = T[idioma];
   const marca = agencia.color_marca || COLOR_MARCA_DEFECTO;
@@ -35,6 +64,7 @@ export function Membrete({ agencia, para, fecha, numero, idioma }: { agencia: Ag
 
   return (
     <header className="mb-8 break-inside-avoid">
+      <PiePagina agencia={agencia} numero={numero} idioma={idioma} />
       <div className="flex items-start justify-between gap-6 border-b-4 pb-5" style={{ borderColor: marca }}>
         {/* Agencia */}
         <div className="flex min-w-0 items-start gap-4">
