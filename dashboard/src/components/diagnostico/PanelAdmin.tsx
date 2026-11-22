@@ -4,7 +4,7 @@ import { ArrowUpRight, ClipboardList, FileText, Inbox, LayoutDashboard, Loader2,
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { formatoMoneda } from "@/lib/diagnostico/precios";
+import { importe } from "@/lib/diagnostico/precios";
 import { ESTADOS_DIAGNOSTICO, type Diagnostico, type EstadoDiagnostico, type RespuestaConfig } from "@/lib/diagnostico/tipos";
 import { SelectorIdioma, useIdioma, useT } from "@/lib/i18n/idioma";
 import type { ProyectoResumen } from "@/lib/tipos";
@@ -209,7 +209,7 @@ function Consola({ proyectoId }: { proyectoId: number }) {
                             {[d.respuestas_survey?.solicita_web && a.web, d.respuestas_survey?.solicita_automatizacion && a.automatizacion].filter(Boolean).join(" + ")}
                           </td>
                           <td className="px-4 py-3 text-right font-semibold whitespace-nowrap text-white tabular-nums">
-                            {d.precio_calculado != null ? formatoMoneda(Number(d.precio_calculado), d.moneda ?? proyecto?.config.branding.moneda ?? "USD") : "—"}
+                            {d.precio_calculado != null ? importe(Number(d.precio_calculado), d.moneda ?? proyecto?.config.branding.moneda ?? "USD") : "—"}
                           </td>
                           <td className="px-4 py-3">
                             <EtiquetaEstado estado={d.estado} />

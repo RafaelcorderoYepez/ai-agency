@@ -41,6 +41,22 @@ const LOCALE_MONEDA: Record<string, string> = {
   VES: "es-VE", EUR: "es-ES", USD: "es-US",
 };
 
+/**
+ * Importe con el CÓDIGO de la moneda delante ("CLP 1.500.000", "PEN 2,500.00", "USD 1,479.00"), para las
+ * pantallas internas donde conviven monedas y "$" sería ambiguo (CLP, USD, MXN, COP…). Respeta los
+ * decimales de cada moneda (CLP sin decimales) y el formato de números de su país.
+ */
+export function importe(valor: number, moneda: string, decimales?: number): string {
+  const locale = LOCALE_MONEDA[moneda] ?? "es-419";
+  try {
+    const d = decimales ?? new Intl.NumberFormat(locale, { style: "currency", currency: moneda }).resolvedOptions().maximumFractionDigits;
+    return `${moneda} ${new Intl.NumberFormat(locale, { minimumFractionDigits: d, maximumFractionDigits: d }).format(valor)}`;
+  } catch {
+    return `${moneda} ${valor.toLocaleString("es")}`;
+  }
+}
+
+/** Importe con el símbolo local ("$1.500.000", "S/ 2,500.00"): para lo que ve el cliente (propuesta, documentos, email). */
 export function formatoMoneda(valor: number, moneda: string): string {
   try {
     return new Intl.NumberFormat(LOCALE_MONEDA[moneda] ?? "es-419", { style: "currency", currency: moneda, maximumFractionDigits: 2 }).format(valor);

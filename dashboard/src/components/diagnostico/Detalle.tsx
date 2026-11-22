@@ -4,7 +4,7 @@ import { ArrowLeft, Check, Copy, Download, FileText, Loader2, Mail, Plus, Printe
 import { useMemo, useState, type ReactNode } from "react";
 import { correoPropuesta, generarDocumentos, TITULOS_DOCS, type EntradaDocumentos, type IdiomaDoc } from "@/lib/diagnostico/generar";
 import { CONCEPTOS_BASE, traductor } from "@/lib/diagnostico/localizar";
-import { detalleInicial, formatoMoneda, subtotal, total } from "@/lib/diagnostico/precios";
+import { detalleInicial, importe, subtotal, total } from "@/lib/diagnostico/precios";
 import {
   COLUMNAS_DOCUMENTOS,
   ESTADOS_DIAGNOSTICO,
@@ -78,7 +78,7 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
   const docs = useMemo(() => generarDocumentos(entrada, idiomaDoc), [proyecto, d.datos_cliente, r, detalle, condiciones, notas, idiomaDoc]);
   const titulos = TITULOS_DOCS[idiomaDoc];
   const empresa = r.negocio?.nombre_negocio || d.datos_cliente.nombre;
-  const $ = (n: number) => formatoMoneda(n, moneda);
+  const $ = (n: number) => importe(n, moneda);
   const conceptoVisible = (l: LineaPrecio) => (l.concepto === CONCEPTOS_BASE.es[l.id] ? CONCEPTOS_BASE[idioma][l.id] : tr(l.concepto));
 
   const sinGuardar =

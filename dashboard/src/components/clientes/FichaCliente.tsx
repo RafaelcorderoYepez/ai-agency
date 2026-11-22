@@ -4,7 +4,7 @@ import { Check, CircleDollarSign, ClipboardCheck, Download, ExternalLink, FileTe
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { hoyISO } from "@/lib/crm/contacto";
-import { formatoMoneda } from "@/lib/diagnostico/precios";
+import { importe } from "@/lib/diagnostico/precios";
 import {
   ESTADOS_CLIENTE,
   ESTADOS_PAGO,
@@ -98,7 +98,7 @@ function FilaPago({ pago, moneda, onGuardar, onEliminar }: { pago: Pago; moneda:
         </Campo>
       </div>
       <div className="mt-2 flex items-center gap-2 text-xs">
-        <span className="text-slate-500 tabular-nums">{formatoMoneda(Number(f.monto) || 0, f.moneda || moneda)}</span>
+        <span className="text-slate-500 tabular-nums">{importe(Number(f.monto) || 0, f.moneda || moneda)}</span>
         <button type="button" onClick={() => onEliminar(pago)} className="ml-auto rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-300" aria-label={c.confirmarEliminarPago(pago.concepto)}>
           <Trash2 className="size-4" />
         </button>
@@ -132,7 +132,7 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
   const moneda = form.moneda || cliente.moneda || "USD";
-  const $ = (n: number) => formatoMoneda(n, moneda);
+  const $ = (n: number) => importe(n, moneda);
 
   const api = useCallback(
     async (url: string, init?: RequestInit) => {

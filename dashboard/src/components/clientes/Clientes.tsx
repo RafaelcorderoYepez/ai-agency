@@ -4,7 +4,7 @@ import { AlertTriangle, Briefcase, ChevronDown, CircleDollarSign, ClipboardCheck
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { hoyISO } from "@/lib/crm/contacto";
-import { formatoMoneda } from "@/lib/diagnostico/precios";
+import { importe } from "@/lib/diagnostico/precios";
 import { ESTADOS_CLIENTE, resumenPagos, type ClienteConPagos, type EstadoCliente } from "@/lib/clientes/tipos";
 import { SelectorIdioma, useT } from "@/lib/i18n/idioma";
 import type { ProyectoResumen } from "@/lib/tipos";
@@ -29,7 +29,7 @@ const enUSD = (monto: number, moneda: string | null, tc: TiposCambio | null) => 
   const tasa = tc?.tasas[moneda || "USD"];
   return tasa ? monto / tasa : null;
 };
-const usd = (v: number) => `≈ ${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(v)}`;
+const usd = (v: number) => `≈ ${importe(v, "USD", 0)}`;
 /** Total aproximado en USD de varias monedas (null si falta alguna tasa). */
 const totalUSD = (items: [string, number][], tc: TiposCambio | null) => {
   let s = 0;
@@ -124,7 +124,7 @@ export default function Clientes() {
     { titulo: c.kpiOnboarding, valor: String(todos.filter((x) => x.estado === "onboarding").length), icono: ClipboardCheck },
     {
       titulo: c.kpiPorCobrar,
-      valor: porCobrar.length ? porCobrar.map(([m, v]) => formatoMoneda(v, m)).join(" · ") : "—",
+      valor: porCobrar.length ? porCobrar.map(([m, v]) => importe(v, m)).join(" · ") : "—",
       sub: porCobrar.length > 0 && usdPorCobrar != null ? usd(usdPorCobrar) : null,
       icono: CircleDollarSign,
       detalle: "porCobrar" as const,
@@ -254,7 +254,7 @@ export default function Clientes() {
                         <tr key={f.cliente.id} onClick={() => setAbiertoId(f.cliente.id)} className="cursor-pointer border-b border-borde/50 hover:bg-white/[0.03]">
                           <td className="px-4 py-2.5 font-medium text-white">{f.cliente.nombre_negocio}</td>
                           <td className="px-4 py-2.5 text-right text-slate-400 tabular-nums">{f.pagos}</td>
-                          <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap text-amber-300 tabular-nums">{f.porMon.map(([m, v]) => formatoMoneda(v, m)).join(" · ")}</td>
+                          <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap text-amber-300 tabular-nums">{f.porMon.map(([m, v]) => importe(v, m)).join(" · ")}</td>
                           <td className="px-4 py-2.5 text-right whitespace-nowrap text-slate-400 tabular-nums">{f.usd != null ? usd(f.usd).replace("≈ ", "") : "—"}</td>
                           <td className="px-4 py-2.5 text-xs whitespace-nowrap">
                             {f.proximo ? (
@@ -279,7 +279,7 @@ export default function Clientes() {
                         <tr key={f.pago.id} onClick={() => setAbiertoId(f.cliente.id)} className="cursor-pointer border-b border-borde/50 hover:bg-white/[0.03]">
                           <td className="px-4 py-2.5 font-medium text-white">{f.cliente.nombre_negocio}</td>
                           <td className="px-4 py-2.5 text-slate-300">{f.pago.concepto}</td>
-                          <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap text-rose-300 tabular-nums">{formatoMoneda(Number(f.pago.monto), f.moneda || "USD")}</td>
+                          <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap text-rose-300 tabular-nums">{importe(Number(f.pago.monto), f.moneda || "USD")}</td>
                           <td className="px-4 py-2.5 text-right whitespace-nowrap text-slate-400 tabular-nums">
                             {(() => {
                               const v = enUSD(Number(f.pago.monto), f.moneda, tc);
@@ -323,8 +323,8 @@ export default function Clientes() {
               >
                 <span className={cx("inline-flex rounded-full border px-2 py-0.5 text-[11px]", COLOR_ESTADO_CLIENTE[estado])}>{c.estados[estado]}</span>
                 <p className="mt-2 text-2xl font-bold text-white tabular-nums">{clientes ? enEstado.length : "–"}</p>
-                <p className="truncate text-[11px] text-slate-400 tabular-nums" title={valor.map(([m, v]) => formatoMoneda(v, m)).join(" · ")}>
-                  {valor.length ? valor.map(([m, v]) => formatoMoneda(v, m)).join(" · ") : "—"}
+                <p className="truncate text-[11px] text-slate-400 tabular-nums" title={valor.map(([m, v]) => importe(v, m)).join(" · ")}>
+                  {valor.length ? valor.map(([m, v]) => importe(v, m)).join(" · ") : "—"}
                 </p>
                 {valor.length > 1 && totalUSD(valor, tc) != null && <p className="text-[11px] text-slate-500 tabular-nums">{usd(totalUSD(valor, tc)!)}</p>}
               </button>
@@ -417,15 +417,15 @@ export default function Clientes() {
                             </span>
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right font-semibold whitespace-nowrap text-white tabular-nums">{x.monto_total != null ? formatoMoneda(Number(x.monto_total), moneda) : "—"}</td>
+                        <td className="px-4 py-3 text-right font-semibold whitespace-nowrap text-white tabular-nums">{x.monto_total != null ? importe(Number(x.monto_total), moneda) : "—"}</td>
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
-                          <span className="text-emerald-300 tabular-nums">{formatoMoneda(r.pagado, moneda)}</span> <span className="text-slate-500">({r.pct}%)</span>
+                          <span className="text-emerald-300 tabular-nums">{importe(r.pagado, moneda)}</span> <span className="text-slate-500">({r.pct}%)</span>
                         </td>
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {proximo ? (
                             <span className={proximo.fecha_vencimiento! < hoy ? "text-rose-300" : "text-slate-300"}>
                               {proximo.fecha_vencimiento! < hoy ? `${c.vencido} · ` : ""}
-                              {fechaCorta(proximo.fecha_vencimiento!, t.locale)} · {formatoMoneda(Number(proximo.monto), proximo.moneda ?? moneda)}
+                              {fechaCorta(proximo.fecha_vencimiento!, t.locale)} · {importe(Number(proximo.monto), proximo.moneda ?? moneda)}
                             </span>
                           ) : (
                             <span className="text-slate-600">—</span>
