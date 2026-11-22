@@ -257,7 +257,7 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1500px] flex-1 px-6 pt-8 pb-72">
+      <main className="mx-auto w-full max-w-[1500px] flex-1 px-6 pt-8 pb-36">
         {errorCarga && (
           <div className="mb-6 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
             {errorCarga}

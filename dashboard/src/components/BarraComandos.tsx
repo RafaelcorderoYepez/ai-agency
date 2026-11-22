@@ -27,7 +27,9 @@ export default function BarraComandos({ log, ocupado, onComando }: {
   onComando: (texto: string) => void;
 }) {
   const [texto, setTexto] = useState("");
-  const [abierta, setAbierta] = useState(true);
+  // Contraída por defecto para no ocupar media pantalla; se abre sola cuando llega una línea nueva al log.
+  const [abierta, setAbierta] = useState(false);
+  const lineasVistas = useRef(log.length);
   const [historial, setHistorial] = useState<string[]>([]);
   const [posHistorial, setPosHistorial] = useState(-1);
   const fin = useRef<HTMLDivElement>(null);
@@ -37,6 +39,13 @@ export default function BarraComandos({ log, ocupado, onComando }: {
     { comando: "/ayuda", ayuda: t.consola.ayudaComando },
     { comando: "/limpiar", ayuda: t.consola.limpiarComando },
   ];
+
+  useEffect(() => {
+    if (log.length > lineasVistas.current) {
+      setAbierta(true);
+    }
+    lineasVistas.current = log.length;
+  }, [log.length]);
 
   useEffect(() => {
     fin.current?.scrollIntoView({ block: "end" });
