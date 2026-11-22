@@ -84,7 +84,7 @@ Embudo de leads unificado, junto a "Agentes" en la cabecera del dashboard.
 - **Survey ↔ lead:** desde la ficha, "Preparar enlace del diagnóstico" escribe un WhatsApp con el enlace del survey (`/diagnostico/<proyecto>?lead=<id>`). Cuando llega un diagnóstico se vincula a su lead (por ese enlace, por teléfono o por email) y el lead pasa a "respondió"; si no existe, se crea uno nuevo. "Importar" también vincula los diagnósticos recibidos antes del CRM.
 - **Sincronización con el Panel de Consultor:** propuesta enviada, ganado y perdido se reflejan en ambos sentidos entre el diagnóstico y su lead.
 - **Cadencia:** al abrir WhatsApp, si el lead no tiene un seguimiento futuro, se agenda uno a 3 días.
-- **Recordatorio diario por email** (lunes a viernes, 8:00, `flujo_recordatorio_crm.json`): lista los seguimientos de hoy y vencidos. Se activa rellenando `SMTP_*` y `RECORDATORIO_EMAIL_PARA` en `.env` (ver más abajo).
+- **Recordatorio diario por email** (lunes a viernes, 8:00, `flujo_recordatorio_crm.json`): lista los seguimientos de hoy y vencidos. Se activa rellenando `SMTP_*` en `.env`; el destinatario es `RECORDATORIO_EMAIL_PARA` o, si está vacío, `SMTP_USER`.
 
 ---
 
@@ -114,7 +114,7 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 | `ADMIN_PASSWORD` | `dashboard/.env.local` | Login de consultor (mínimo 8 caracteres) |
 | `N8N_WEBHOOK_AGENTE_*` | `dashboard/.env.local` | Opcional: URLs de los webhooks si n8n no corre en local |
 | `NEXT_PUBLIC_URL_PUBLICA` | `dashboard/.env.local` | Opcional: URL pública del dashboard para los enlaces del survey que se envían a leads |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | `.env` | Opcional: correo del recordatorio diario del CRM (Gmail: `smtp.gmail.com`, `465` y una contraseña de aplicación) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | `.env` | Opcional: correo del recordatorio diario del CRM (Gmail: `smtp.gmail.com`, `587` y una contraseña de aplicación; desde Docker el 465 puede no responder) |
 | `RECORDATORIO_EMAIL_PARA`, `RECORDATORIO_EMAIL_DE`, `URL_DASHBOARD` | `.env` | Opcional: destinatario, remitente y enlace "Abrir el CRM" del recordatorio |
 
 ### 2. Base de datos (Supabase)
@@ -138,7 +138,7 @@ docker compose up -d --force-recreate   # n8n en http://localhost:5678 (--force-
 ./scripts/n8n-setup.sh                  # crea las credenciales desde .env, importa y publica los flujos
 ```
 
-El script se puede ejecutar varias veces sin problema. Vuelve a ejecutarlo cada vez que edites un flujo o un prompt. Si están las variables `SMTP_*` y `RECORDATORIO_EMAIL_PARA`, también crea la credencial de correo y activa el recordatorio diario del CRM; tu email se inserta dentro del contenedor y nunca queda escrito en el repositorio.
+El script se puede ejecutar varias veces sin problema. Vuelve a ejecutarlo cada vez que edites un flujo o un prompt. Si están las variables `SMTP_*`, también crea la credencial de correo y activa el recordatorio diario del CRM; tu email se inserta dentro del contenedor y nunca queda escrito en el repositorio.
 
 ### 4. Dashboard
 

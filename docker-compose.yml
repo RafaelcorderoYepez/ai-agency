@@ -27,3 +27,11 @@ services:
 
 volumes:
   n8n_data:
+
+# MTU menor que el de WSL (1420): con el 1500 por defecto, las respuestas TLS grandes (p. ej. la cadena de
+# certificados del SMTP de Gmail) se pierden y la conexión se queda colgada. Tras cambiarlo:
+#   docker compose down && docker compose up -d
+networks:
+  default:
+    driver_opts:
+      com.docker.network.driver.mtu: 1400

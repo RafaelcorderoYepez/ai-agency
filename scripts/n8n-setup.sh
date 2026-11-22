@@ -46,7 +46,8 @@ docker compose exec -T "$SERVICE" sh -c '
     } else {
       console.error(\"⚠ GOOGLE_PLACES_API_KEY vacía: no se crea la credencial Google Places (Agente 3 dará 502).\");
     }
-    // Opcional: correo para el recordatorio diario del CRM (Gmail: smtp.gmail.com, 465 y una contraseña de aplicación).
+    // Opcional: correo para el recordatorio diario del CRM (Gmail: smtp.gmail.com, 587 y una contraseña de aplicación).
+    // 465 = TLS directo; cualquier otro puerto usa STARTTLS (desde Docker, el 465 de Gmail puede no responder).
     if (e.SMTP_HOST && e.SMTP_USER && e.SMTP_PASSWORD) {
       const port = Number(e.SMTP_PORT || 465);
       creds.push({ id: \"credSmtp00000001\", name: \"SMTP\", type: \"smtp\",
@@ -72,9 +73,10 @@ for f in "${FLUJOS[@]}"; do
   docker compose exec -T "$SERVICE" n8n publish:workflow --id="$id" | grep -v "license SDK" || true
 done
 
-# 5) Recordatorio diario del CRM (opcional). Tu email y la URL del dashboard se sustituyen DENTRO del
+# 5) Recordatorio diario del CRM (opcional; destinatario: RECORDATORIO_EMAIL_PARA o, si está vacío, SMTP_USER).
+#    Tu email y la URL del dashboard se sustituyen DENTRO del
 #    contenedor desde .env, así nunca quedan escritos en archivos del repo.
-if docker compose exec -T "$SERVICE" sh -c '[ -n "${SMTP_HOST:-}" ] && [ -n "${SMTP_PASSWORD:-}" ] && [ -n "${RECORDATORIO_EMAIL_PARA:-}" ]'; then
+if docker compose exec -T "$SERVICE" sh -c '[ -n "${SMTP_HOST:-}" ] && [ -n "${SMTP_USER:-}" ] && [ -n "${SMTP_PASSWORD:-}" ]'; then
   echo "→ Importando flujo_recordatorio_crm.json..."
   docker compose exec -T "$SERVICE" sh -c '
     node -e "
@@ -82,7 +84,7 @@ if docker compose exec -T "$SERVICE" sh -c '[ -n "${SMTP_HOST:-}" ] && [ -n "${S
       let t = fs.readFileSync(\"/workspace/flujo_recordatorio_crm.json\", \"utf8\");
       const v = {
         __URL_DASHBOARD__: (e.URL_DASHBOARD || \"http://127.0.0.1:3100\").replace(/\\/$/, \"\"),
-        __RECORDATORIO_EMAIL_PARA__: e.RECORDATORIO_EMAIL_PARA,
+        __RECORDATORIO_EMAIL_PARA__: e.RECORDATORIO_EMAIL_PARA || e.SMTP_USER,
         __RECORDATORIO_EMAIL_DE__: e.RECORDATORIO_EMAIL_DE || e.SMTP_USER,
       };
       for (const [k, x] of Object.entries(v)) t = t.split(k).join(JSON.stringify(x).slice(1, -1));
@@ -91,7 +93,7 @@ if docker compose exec -T "$SERVICE" sh -c '[ -n "${SMTP_HOST:-}" ] && [ -n "${S
     n8n import:workflow --input=/tmp/recordatorio.json; rc=$?; rm -f /tmp/recordatorio.json; exit $rc'
   docker compose exec -T "$SERVICE" n8n publish:workflow --id=crmRecordatori01 | grep -v "license SDK" || true
 else
-  echo "⚠ Falta SMTP_HOST, SMTP_PASSWORD o RECORDATORIO_EMAIL_PARA en .env: no se importa el recordatorio diario del CRM."
+  echo "⚠ Falta SMTP_HOST, SMTP_USER o SMTP_PASSWORD en .env: no se importa el recordatorio diario del CRM."
 fi
 
 echo "✓ Listo. Abre http://localhost:5678"
