@@ -368,7 +368,7 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
           </Bloque>
 
           {/* Prospección (Agente 3) */}
-          {(lead.gancho || p.motivo_calificacion || p.rating_google != null || lead.sitio_web) && (
+          {(lead.gancho || p.motivo_calificacion || p.rating_google != null || lead.sitio_web || p.nombre_maps) && (
             <Bloque titulo={c.prospeccion}>
               <div className="mb-3 flex flex-wrap items-center gap-4 text-sm">
                 {p.rating_google != null && (
@@ -389,6 +389,12 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
                   </a>
                 )}
               </div>
+              {p.nombre_maps && (
+                <>
+                  <p className="text-xs text-purple-300">{c.nombreMaps}</p>
+                  <p className="mb-3 text-sm text-slate-400">{p.nombre_maps}</p>
+                </>
+              )}
               {p.motivo_calificacion && (
                 <>
                   <p className="text-xs text-purple-300">{c.motivo}</p>

@@ -40,6 +40,8 @@ export interface Lead {
     total_resenas?: number | null;
     motivo_calificacion?: string;
     fuente?: string;
+    /** Nombre original de Google Maps cuando nombre_negocio se limpió (palabras clave tras "|"). */
+    nombre_maps?: string;
   };
   proxima_accion: string | null;
   proxima_accion_fecha: string | null; // YYYY-MM-DD

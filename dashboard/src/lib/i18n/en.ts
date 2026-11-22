@@ -274,6 +274,7 @@ export const en: Textos = {
     prospeccion: "Google Maps data",
     resenas: (n) => `${n} reviews`,
     motivo: "Why it was qualified",
+    nombreMaps: "Full name on Google Maps",
     gancho: "Personalized hook",
     historial: "History",
     registrar: "Log",

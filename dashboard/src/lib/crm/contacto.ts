@@ -8,6 +8,15 @@ const dominio = (url: string) =>
 const normalizarTexto = (t: string) =>
   t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
+/**
+ * Nombre comercial limpio: en Google Maps muchos negocios añaden palabras clave separadas por "|"
+ * ("Centro Odontológico Las Condes|Dentista en Las Condes|Ortodoncia…"). Se queda con la primera parte.
+ */
+export function limpiarNombre(nombre: string): string {
+  const primero = nombre.split(/\s*[|｜]\s*/)[0]?.trim();
+  return primero || nombre.trim();
+}
+
 /** Clave única del lead dentro de su proyecto: teléfono > dominio web > nombre. */
 export function claveDedupe(l: { telefono?: string | null; sitio_web?: string | null; nombre_negocio: string }): string {
   const tel = digitos(l.telefono);

@@ -1,5 +1,5 @@
 import "server-only";
-import { claveDedupe, esMovil } from "../crm/contacto";
+import { claveDedupe, esMovil, limpiarNombre } from "../crm/contacto";
 import { TIPOS_CONTACTO, type Etapa, type Lead, type TipoActividad } from "../crm/tipos";
 import type { Leads, Research } from "../tipos";
 import { supabase, TABLA } from "./supabase";
@@ -72,14 +72,16 @@ export async function importarLeads(proyectoId: number): Promise<{ nuevos: numbe
   for (const l of calificados) {
     const nombre = l.nombre_negocio?.trim();
     if (!nombre) continue;
+    // La clave se calcula con el nombre original de Maps (como siempre), para no duplicar al reimportar.
     const clave = claveDedupe({ telefono: l.telefono, sitio_web: l.sitio_web, nombre_negocio: nombre });
+    const limpio = limpiarNombre(nombre);
     if (filas.has(clave)) continue;
     filas.set(clave, {
       proyecto_id: proyectoId,
       origen: "prospeccion",
       etapa: "nuevo",
       clave_dedupe: clave,
-      nombre_negocio: nombre,
+      nombre_negocio: limpio,
       telefono: l.telefono || null,
       whatsapp_probable: esMovil(l.telefono),
       email: l.email || null,
@@ -92,6 +94,8 @@ export async function importarLeads(proyectoId: number): Promise<{ nuevos: numbe
         total_resenas: l.total_resenas ?? null,
         motivo_calificacion: l.motivo_calificacion ?? null,
         fuente: l.fuente ?? proyecto.output_leads?.parametros_busqueda?.fuente ?? null,
+        // Nombre tal como aparece en Google Maps (con sus palabras clave), si se limpió.
+        ...(limpio !== nombre ? { nombre_maps: nombre } : {}),
       },
       moneda,
     });

@@ -275,6 +275,7 @@ export const es = {
     prospeccion: "Datos de Google Maps",
     resenas: (n: number) => `${n} reseñas`,
     motivo: "Por qué se calificó",
+    nombreMaps: "Nombre completo en Google Maps",
     gancho: "Gancho personalizado",
     historial: "Historial",
     registrar: "Registrar",
