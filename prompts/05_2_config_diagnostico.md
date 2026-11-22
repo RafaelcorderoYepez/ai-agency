@@ -12,6 +12,12 @@ Adapta todos los campos, opciones seleccionables, pasarelas de pago, leyes de pr
 - Ejemplo Chile: Ley 19.628, precios en CLP, pasarelas Webpay/Flow/Mercado Pago, procesos SII/Previred.
 - Ejemplo Perú: Ley 29733, precios en PEN (S/), pasarelas Culqi/Niubiz/Mercado Pago/Yape, procesos SUNAT/PLAME.
 
+La aplicación es bilingüe (español e inglés). Todo el objeto principal va en español, que es el idioma canónico, y `traduccion_en` contiene la traducción al inglés de **solo los textos**:
+- `traduccion_en` replica exactamente la misma estructura, con las listas en el **mismo orden y con la misma cantidad de elementos** que en español (el elemento N en inglés es la traducción del elemento N en español).
+- En `traduccion_en` no incluyas `moneda` ni ningún `precio_base` ni `sitio_web_core`/`automatizacion_base`: los precios solo van en el objeto principal.
+- Los nombres propios no se traducen: leyes ("Ley 19.628"), organismos (SII, SUNAT, Previred), pasarelas de pago (Webpay, Culqi, Yape) y marcas. Puedes añadir una breve aclaración en inglés, ej. "Ley 29733 (Peru's Personal Data Protection Law)".
+- Usa un inglés profesional y natural para un cliente B2B, no una traducción literal.
+
 # FORMATO DE SALIDA (STRICT JSON)
 Responde ÚNICAMENTE con un objeto JSON válido con esta estructura:
 {
@@ -53,5 +59,35 @@ Responde ÚNICAMENTE con un objeto JSON válido con esta estructura:
     "sitio_web_core": 490000,
     "automatizacion_base": 390000,
     "condiciones_pago_default": "50% al iniciar, 50% contra entrega en producción."
+  },
+  "traduccion_en": {
+    "branding": {
+      "titulo_header": "Technology consulting",
+      "subtitulo_header": "For [Niche name in plural]",
+      "aviso_legal_pie": "Your data is processed under [Local data law]. We do not share information with third parties."
+    },
+    "paso_2_negocio": {
+      "etiqueta_nombre_negocio": "Clinic / firm / company name",
+      "placeholder_direccion": "E.g. Providencia, Santiago / Miraflores, Lima",
+      "opciones_publico_objetivo": ["Option 1", "Option 2", "Option 3", "Option 4"]
+    },
+    "paso_3_presencia": {
+      "hint_paleta_colores": "E.g. Clinical light blue and silver gray"
+    },
+    "paso_4_especialidades": {
+      "titulo_paso": "Specialties / Service areas",
+      "opciones": ["Specialty 1", "Specialty 2", "Specialty 3", "Specialty 4", "Specialty 5"]
+    },
+    "paso_5_funcionalidades": {
+      "addons_web": [{ "nombre": "Integrated online booking" }, { "nombre": "AI FAQ chatbot" }],
+      "pasarelas_pago": ["Local gateway 1", "Local gateway 2", "Local gateway 3"],
+      "modulos_ia": [{ "nombre": "Smart WhatsApp reminders" }]
+    },
+    "paso_6_automatizacion": {
+      "procesos_operativos": [{ "nombre": "Critical operational process 1 of the niche" }, { "nombre": "Critical operational process 2 of the niche" }]
+    },
+    "precios_base": {
+      "condiciones_pago_default": "50% upfront, 50% upon production delivery."
+    }
   }
 }

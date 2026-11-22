@@ -2,6 +2,7 @@
 
 import { MousePointerClick } from "lucide-react";
 import { agentePorNumero, tieneDatos, type NumeroAgente } from "@/lib/agentes";
+import { useT } from "@/lib/i18n/idioma";
 import type { Proyecto } from "@/lib/tipos";
 import { ICONOS } from "../TarjetaAgente";
 import VisorComercial from "./VisorComercial";
@@ -11,12 +12,13 @@ import VisorMarketing from "./VisorMarketing";
 import VisorProspectador from "./VisorProspectador";
 
 export default function VisorEntregable({ proyecto, numero }: { proyecto: Proyecto | null; numero: NumeroAgente | null }) {
+  const t = useT();
   const agente = numero ? agentePorNumero(numero) : undefined;
   if (!proyecto || !agente || !tieneDatos(proyecto[agente.columna])) {
     return (
       <div className="flex items-center justify-center gap-3 rounded-2xl border border-dashed border-borde py-14 text-sm text-slate-500">
         <MousePointerClick className="size-5" />
-        Selecciona una tarjeta completada para ver su entregable.
+        {t.dashboard.seleccionaTarjeta}
       </div>
     );
   }
@@ -29,7 +31,7 @@ export default function VisorEntregable({ proyecto, numero }: { proyecto: Proyec
           <Icono className="size-4" />
         </div>
         <h2 className="text-xl font-semibold text-white">
-          Entregable · {agente.numero}. {agente.nombre}
+          {t.dashboard.entregable} · {agente.numero}. {t.agentes[agente.numero].nombre}
         </h2>
         <code className="text-xs text-fuchsia-300">{agente.columna}</code>
       </div>

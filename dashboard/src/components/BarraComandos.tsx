@@ -2,7 +2,8 @@
 
 import { ChevronUp, Loader2, Terminal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { AGENTES } from "@/lib/agentes";
+import { AGENTES, SUBAGENTE_DIAGNOSTICO } from "@/lib/agentes";
+import { useT } from "@/lib/i18n/idioma";
 import { cx } from "./ui";
 
 export interface LineaLog {
@@ -12,9 +13,6 @@ export interface LineaLog {
   hora: string;
 }
 
-const COMANDOS = [...AGENTES.map((a) => ({ comando: a.comando, ayuda: `${a.numero}. ${a.nombre}` })),
-  { comando: "/ayuda", ayuda: "Lista de comandos" },
-  { comando: "/limpiar", ayuda: "Borra la consola" }];
 
 const COLOR: Record<LineaLog["tipo"], string> = {
   cmd: "text-fuchsia-300",
@@ -33,6 +31,12 @@ export default function BarraComandos({ log, ocupado, onComando }: {
   const [historial, setHistorial] = useState<string[]>([]);
   const [posHistorial, setPosHistorial] = useState(-1);
   const fin = useRef<HTMLDivElement>(null);
+  const t = useT();
+  const COMANDOS = [
+    ...[...AGENTES, SUBAGENTE_DIAGNOSTICO].map((a) => ({ comando: a.comando, ayuda: `${a.numero}. ${t.agentes[a.numero].nombre}` })),
+    { comando: "/ayuda", ayuda: t.consola.ayudaComando },
+    { comando: "/limpiar", ayuda: t.consola.limpiarComando },
+  ];
 
   useEffect(() => {
     fin.current?.scrollIntoView({ block: "end" });
@@ -59,7 +63,7 @@ export default function BarraComandos({ log, ocupado, onComando }: {
           onClick={() => setAbierta((a) => !a)}
           className="flex w-full items-center gap-2 py-2 text-xs text-purple-300/80 hover:text-purple-200"
         >
-          <Terminal className="size-3.5" /> consola de agentes
+          <Terminal className="size-3.5" /> {t.consola.titulo}
           {ocupado && <Loader2 className="size-3.5 animate-spin text-fuchsia-400" />}
           <ChevronUp className={cx("ml-auto size-4 transition", !abierta && "rotate-180")} />
         </button>
@@ -68,7 +72,7 @@ export default function BarraComandos({ log, ocupado, onComando }: {
           <div className="h-32 overflow-y-auto pb-1 text-xs leading-relaxed">
             {!log.length && (
               <p className="text-slate-600">
-                Escribe un comando: {AGENTES.map((a) => a.comando).join(" · ")} · /ayuda
+                {t.consola.escribe} {AGENTES.map((a) => a.comando).join(" · ")} · /ayuda
               </p>
             )}
             {log.map((l) => (

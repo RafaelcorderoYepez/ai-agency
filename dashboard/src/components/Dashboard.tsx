@@ -1,8 +1,10 @@
 "use client";
 
-import { ChevronRight, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { ChevronRight, Loader2, LogOut, RefreshCw, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AGENTES, agentePorComando, tieneDatos, type Agente, type NumeroAgente } from "@/lib/agentes";
+import { AGENTES, agentePorComando, SUBAGENTE_DIAGNOSTICO, tieneDatos, type Ejecutable, type IdAgente, type NumeroAgente } from "@/lib/agentes";
+import { SelectorIdioma, useT } from "@/lib/i18n/idioma";
 import type { Proyecto, ProyectoResumen, RespuestaAgente } from "@/lib/tipos";
 import BarraComandos, { type LineaLog } from "./BarraComandos";
 import ModalNuevoProyecto from "./ModalNuevoProyecto";
@@ -13,12 +15,16 @@ import VisorEntregable from "./visores/VisorEntregable";
 const CLAVE_ACTIVO = "agencia:proyectoActivo";
 
 export default function Dashboard() {
+  const router = useRouter();
+  const t = useT();
+  const td = t.dashboard;
+  const nombre = useCallback((a: Ejecutable) => t.agentes[a.numero].nombre, [t]);
   const [proyectos, setProyectos] = useState<ProyectoResumen[]>([]);
   const [activoId, setActivoId] = useState<number | null>(null);
   const [proyecto, setProyecto] = useState<Proyecto | null>(null);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
-  const [ejecutando, setEjecutando] = useState<{ numero: NumeroAgente; inicio: number } | null>(null);
+  const [ejecutando, setEjecutando] = useState<{ numero: IdAgente; inicio: number } | null>(null);
   const [seleccionado, setSeleccionado] = useState<NumeroAgente | null>(null);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [log, setLog] = useState<LineaLog[]>([]);
@@ -90,7 +96,7 @@ export default function Dashboard() {
   }, [activoId, cargarLista, cargarProyecto]);
 
   const llamarAgente = useCallback(
-    async (agente: Agente, proyectoId: number, forzar: boolean): Promise<{ status: number; datos: RespuestaAgente }> => {
+    async (agente: Ejecutable, proyectoId: number, forzar: boolean): Promise<{ status: number; datos: RespuestaAgente }> => {
       const res = await fetch(`/api/agentes/${agente.numero}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -100,55 +106,53 @@ export default function Dashboard() {
       try {
         datos = await res.json();
       } catch {
-        datos = { ok: false, error: `Respuesta inválida (HTTP ${res.status})` };
+        datos = { ok: false, error: td.respuestaInvalida(res.status) };
       }
       return { status: res.status, datos };
     },
-    [],
+    [td],
   );
 
   const ejecutar = useCallback(
-    async (agente: Agente) => {
+    async (agente: Ejecutable) => {
       if (!proyecto || ejecutando) return;
       const yaTiene = tieneDatos(proyecto[agente.columna]);
       if (
         yaTiene &&
-        !confirm(
-          `${agente.nombre} ya tiene resultado en el proyecto #${proyecto.id}.\n\n` +
-            "Re-ejecutarlo sobrescribe ese resultado (y consume créditos de API). ¿Continuar?",
-        )
+        !confirm(td.confirmarReejecutar(nombre(agente), proyecto.id))
       ) {
         return;
       }
 
       const proyectoId = proyecto.id;
       setEjecutando({ numero: agente.numero, inicio: Date.now() });
-      escribir("cmd", `${agente.comando} → ${agente.nombre} sobre proyecto #${proyectoId}${yaTiene ? " (forzar)" : ""}…`);
+      escribir("cmd", td.logEjecutando(agente.comando, nombre(agente), proyectoId, yaTiene));
       const t0 = Date.now();
       try {
         let { status, datos } = await llamarAgente(agente, proyectoId, yaTiene);
 
         // 409 = el flujo pide confirmación (estado inesperado o resultado previo): se ofrece forzar.
-        if (status === 409 && !yaTiene && confirm(`n8n indica:\n\n${datos.error}\n\n¿Forzar la ejecución?`)) {
-          escribir("info", "Reintentando con forzar…");
+        if (status === 409 && !yaTiene && confirm(td.confirmarForzar(datos.error ?? ""))) {
+          escribir("info", td.logReintentando);
           ({ status, datos } = await llamarAgente(agente, proyectoId, true));
         }
 
         const segundos = Math.round((Date.now() - t0) / 1000);
         if (datos.ok) {
-          escribir("ok", `✓ ${agente.nombre} terminó en ${segundos} s${datos.estado ? ` · estado: ${datos.estado}` : ""}`);
-          setSeleccionado(agente.numero);
+          escribir("ok", td.logTermino(nombre(agente), segundos, datos.estado));
+          // Un sub-agente abre el entregable de su agente padre.
+          setSeleccionado("padre" in agente ? agente.padre : agente.numero);
         } else {
-          escribir("error", `✗ ${agente.nombre} (HTTP ${status}): ${datos.error ?? "error desconocido"}`);
+          escribir("error", td.logError(nombre(agente), status, datos.error ?? td.errorDesconocido));
         }
       } catch (e) {
-        escribir("error", `✗ No se pudo contactar al servidor del dashboard: ${(e as Error).message}`);
+        escribir("error", td.sinServidor((e as Error).message));
       } finally {
         setEjecutando(null);
         await refrescar();
       }
     },
-    [proyecto, ejecutando, escribir, llamarAgente, refrescar],
+    [proyecto, ejecutando, escribir, llamarAgente, refrescar, td, nombre],
   );
 
   const onComando = useCallback(
@@ -158,32 +162,32 @@ export default function Dashboard() {
       if (comando === "/limpiar") return setLog([]);
       if (comando === "/ayuda" || comando === "/help") {
         escribir("cmd", texto);
-        AGENTES.forEach((a) => escribir("info", `${a.comando.padEnd(12)} ${a.numero}. ${a.nombre}: ${a.frase}`));
-        escribir("info", "/limpiar     borra esta consola");
+        [...AGENTES, SUBAGENTE_DIAGNOSTICO].forEach((a) => escribir("info", `${a.comando.padEnd(12)} ${a.numero}. ${nombre(a)}: ${t.agentes[a.numero].frase}`));
+        escribir("info", td.limpiarAyuda);
         return;
       }
       const agente = agentePorComando(comando);
       if (!agente) {
         escribir("cmd", texto);
-        escribir("error", `Comando desconocido: ${comando}. Escribe /ayuda.`);
+        escribir("error", td.comandoDesconocido(comando));
         return;
       }
-      if (!proyecto) return escribir("error", "Primero crea o selecciona un proyecto.");
-      if (ejecutando) return escribir("error", "Ya hay un agente ejecutándose; espera a que termine.");
+      if (!proyecto) return escribir("error", td.primeroProyecto);
+      if (ejecutando) return escribir("error", td.yaEjecutando);
       ejecutar(agente);
     },
-    [proyecto, ejecutando, ejecutar, escribir],
+    [proyecto, ejecutando, ejecutar, escribir, td, t, nombre],
   );
 
   const onCreado = useCallback(
     async (nuevo: ProyectoResumen) => {
       setModalAbierto(false);
-      escribir("ok", `✓ Proyecto #${nuevo.id} creado: "${nuevo.nicho_objetivo}". Siguiente paso: /research`);
+      escribir("ok", td.proyectoCreado(nuevo.id, nuevo.nicho_objetivo ?? ""));
       await cargarLista();
       setSeleccionado(null);
       setActivoId(nuevo.id);
     },
-    [cargarLista, escribir],
+    [cargarLista, escribir, td],
   );
 
   return (
@@ -195,12 +199,13 @@ export default function Dashboard() {
               <Sparkles className="size-5 text-white" />
             </div>
             <div>
-              <h1 className="text-lg leading-tight font-bold text-white">Tu Agencia dentro de la IA</h1>
-              <p className="text-xs text-purple-300/70">Pipeline de 5 agentes · n8n + Claude + Supabase</p>
+              <h1 className="text-lg leading-tight font-bold text-white">{td.titulo}</h1>
+              <p className="text-xs text-purple-300/70">{td.subtitulo}</p>
             </div>
           </div>
 
           <div className="ml-auto flex flex-wrap items-center gap-3">
+            <SelectorIdioma variante="neon" />
             <SelectorProyecto
               proyectos={proyectos}
               activoId={activoId}
@@ -216,9 +221,20 @@ export default function Dashboard() {
               onClick={refrescar}
               disabled={!activoId || !!ejecutando}
               className="grid size-10 place-items-center rounded-xl border border-borde text-purple-200 transition hover:border-purple-400 disabled:opacity-40"
-              title="Refrescar desde Supabase"
+              title={td.refrescar}
             >
               <RefreshCw className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await fetch("/api/diagnostico/sesion", { method: "DELETE" });
+                router.replace("/login");
+              }}
+              className="grid size-10 place-items-center rounded-xl border border-borde text-purple-200 transition hover:border-purple-400"
+              title={t.comun.cerrarSesion}
+            >
+              <LogOut className="size-4" />
             </button>
           </div>
         </div>
@@ -233,18 +249,18 @@ export default function Dashboard() {
 
         {cargando ? (
           <div className="flex items-center gap-3 text-purple-300">
-            <Loader2 className="size-5 animate-spin" /> Cargando proyectos…
+            <Loader2 className="size-5 animate-spin" /> {td.cargando}
           </div>
         ) : !proyectos.length ? (
           <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-purple-500/40 p-10 text-center">
             <Sparkles className="mx-auto mb-4 size-8 text-fuchsia-400" />
-            <p className="mb-5 text-slate-300">Aún no hay proyectos. Crea el primero indicando un nicho.</p>
+            <p className="mb-5 text-slate-300">{td.sinProyectos}</p>
             <button
               type="button"
               onClick={() => setModalAbierto(true)}
               className="rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-2.5 font-medium text-white"
             >
-              Nuevo proyecto
+              {td.nuevoProyecto}
             </button>
           </div>
         ) : (
@@ -254,7 +270,7 @@ export default function Dashboard() {
                 <span className="font-mono text-sm text-purple-400">#{proyecto.id}</span>
                 <h2 className="text-2xl font-semibold text-white">{proyecto.nicho_objetivo}</h2>
                 <span className="rounded-full border border-fuchsia-500/40 bg-fuchsia-500/10 px-3 py-0.5 font-mono text-xs text-fuchsia-200">
-                  {proyecto.estado ?? "sin estado"}
+                  {proyecto.estado ?? td.sinEstado}
                 </span>
               </div>
             )}
@@ -270,6 +286,15 @@ export default function Dashboard() {
                     seleccionada={seleccionado === agente.numero}
                     onSeleccionar={() => setSeleccionado(agente.numero)}
                     onEjecutar={() => ejecutar(agente)}
+                    subagente={
+                      agente.numero === SUBAGENTE_DIAGNOSTICO.padre
+                        ? {
+                            agente: SUBAGENTE_DIAGNOSTICO,
+                            ejecutando: ejecutando?.numero === SUBAGENTE_DIAGNOSTICO.numero ? ejecutando.inicio : null,
+                            onEjecutar: () => ejecutar(SUBAGENTE_DIAGNOSTICO),
+                          }
+                        : undefined
+                    }
                   />
                   {i < AGENTES.length - 1 && (
                     <ChevronRight className="absolute top-1/2 -right-4 z-10 hidden size-4 -translate-y-1/2 text-purple-500/60 xl:block" />

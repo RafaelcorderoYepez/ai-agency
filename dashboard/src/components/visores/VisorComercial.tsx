@@ -2,10 +2,12 @@
 
 import { Ban, CalendarRange, ChevronDown, Footprints, Gauge, Lock, Package, ShieldCheck, Stethoscope, Wallet } from "lucide-react";
 import { useState } from "react";
+import { useT } from "@/lib/i18n/idioma";
 import type { Propuesta } from "@/lib/tipos";
 import { cx, Etiqueta, Lista, Panel, Parrafo, Vacio } from "../ui";
 
 export default function VisorComercial({ datos }: { datos: Propuesta }) {
+  const t = useT().comercial;
   const [objecionAbierta, setObjecionAbierta] = useState<number | null>(0);
   const sol = datos.solucion_propuesta;
   const piloto = datos.estructura_piloto;
@@ -18,7 +20,7 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
       <div className="rounded-2xl border border-purple-500/40 bg-gradient-to-br from-purple-950/80 via-panel to-fuchsia-950/40 p-7">
         <div className="mb-3 flex flex-wrap gap-2">
           {sol?.nombre_sistema && <Etiqueta>{sol.nombre_sistema}</Etiqueta>}
-          {piloto?.duracion && <Etiqueta tono="verde">Piloto: {piloto.duracion.split(/[(.]/)[0].trim()}</Etiqueta>}
+          {piloto?.duracion && <Etiqueta tono="verde">{t.piloto}: {piloto.duracion.split(/[(.]/)[0].trim()}</Etiqueta>}
           {inv?.moneda && <Etiqueta tono="gris">{inv.moneda}</Etiqueta>}
         </div>
         <h3 className="text-2xl leading-snug font-bold text-white">{datos.titulo_propuesta}</h3>
@@ -31,10 +33,10 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
       {/* Entregables */}
       <div className="grid gap-4 md:grid-cols-3">
         {(sol?.entregables_clave ?? []).map((e, i) => (
-          <Panel key={i} titulo={`Módulo ${i + 1}`} icono={<Package className="size-4" />}>
+          <Panel key={i} titulo={t.modulo(i + 1)} icono={<Package className="size-4" />}>
             <h4 className="mb-3 font-semibold text-white">{e.modulo}</h4>
             <Parrafo className="mb-3">{e.que_incluye}</Parrafo>
-            <p className="mb-1 text-xs font-medium text-emerald-300">Impacto esperado</p>
+            <p className="mb-1 text-xs font-medium text-emerald-300">{t.impacto}</p>
             <Parrafo>{e.impacto_esperado}</Parrafo>
           </Panel>
         ))}
@@ -42,7 +44,7 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Fases del piloto */}
-        <Panel titulo="Fases del piloto" icono={<CalendarRange className="size-4" />}>
+        <Panel titulo={t.fases} icono={<CalendarRange className="size-4" />}>
           {piloto?.duracion && <Parrafo className="mb-4 text-slate-400">{piloto.duracion}</Parrafo>}
           <ol className="relative space-y-4 border-l border-purple-500/40 pl-5">
             {(piloto?.fases_implementacion ?? []).map((f, i) => (
@@ -56,7 +58,7 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
           {piloto?.kpis_exito?.length ? (
             <div className="mt-5">
               <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-purple-300 uppercase">
-                <Gauge className="size-3.5" /> KPIs de éxito
+                <Gauge className="size-3.5" /> {t.kpis}
               </p>
               <Lista items={piloto.kpis_exito} marcador="◆" />
             </div>
@@ -64,15 +66,15 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
         </Panel>
 
         {/* Inversión */}
-        <Panel titulo={`Inversión y ROI${inv?.moneda ? ` · ${inv.moneda}` : ""}`} icono={<Wallet className="size-4" />}>
+        <Panel titulo={`${t.inversion}${inv?.moneda ? ` · ${inv.moneda}` : ""}`} icono={<Wallet className="size-4" />}>
           {op1 ? (
             <table className="w-full text-sm">
               <tbody>
                 {[
-                  { k: op1.nombre ?? "Piloto", v: null, cabecera: true },
-                  { k: "Setup inicial", v: op1.setup_inicial },
-                  { k: "Mensualidad / variable", v: op1.mensualidad_o_variable },
-                  { k: "Justificación ROI", v: op1.justificacion_roi },
+                  { k: op1.nombre ?? t.piloto, v: null, cabecera: true },
+                  { k: t.setup, v: op1.setup_inicial },
+                  { k: t.mensualidad, v: op1.mensualidad_o_variable },
+                  { k: t.roi, v: op1.justificacion_roi },
                 ].map((f, i) =>
                   f.cabecera ? (
                     <tr key={i}>
@@ -88,7 +90,7 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
               </tbody>
             </table>
           ) : (
-            <Vacio>Sin precios</Vacio>
+            <Vacio>{t.sinPrecios}</Vacio>
           )}
           {inv?.opcion_2_escala && (
             <div className="mt-4 rounded-xl border border-borde bg-black/30 p-4">
@@ -107,7 +109,7 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Objeciones */}
-        <Panel titulo="Manejo de objeciones" icono={<ShieldCheck className="size-4" />}>
+        <Panel titulo={t.objeciones} icono={<ShieldCheck className="size-4" />}>
           <div className="space-y-2">
             {(datos.manejo_objeciones ?? []).map((o, i) => (
               <div key={i} className="overflow-hidden rounded-xl border border-borde">
@@ -130,7 +132,7 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
         </Panel>
 
         <div className="space-y-5">
-          <Panel titulo="Próximos pasos" icono={<Footprints className="size-4" />}>
+          <Panel titulo={t.proximos} icono={<Footprints className="size-4" />}>
             <ol className="space-y-2.5">
               {(datos.proximos_pasos ?? []).map((p, i) => (
                 <li key={i} className="flex gap-3 text-sm text-slate-300">
@@ -141,7 +143,7 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
             </ol>
           </Panel>
           {sol?.lo_que_no_incluye?.length ? (
-            <Panel titulo="Lo que no incluye" icono={<Ban className="size-4" />}>
+            <Panel titulo={t.noIncluye} icono={<Ban className="size-4" />}>
               <Lista items={sol.lo_que_no_incluye} marcador="—" />
             </Panel>
           ) : null}
@@ -151,9 +153,9 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
       {datos.notas_internas?.length ? (
         <section className="rounded-2xl border border-amber-500/40 bg-amber-500/5 p-5">
           <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold tracking-wide text-amber-300 uppercase">
-            <Lock className="size-4" /> Notas internas · solo equipo de ventas
+            <Lock className="size-4" /> {t.notasInternas}
           </h3>
-          <p className="mb-4 text-xs text-amber-200/70">No se envían al cliente: supuestos, cifras estimadas y datos a confirmar antes de presentar la propuesta.</p>
+          <p className="mb-4 text-xs text-amber-200/70">{t.notasInternasAyuda}</p>
           <Lista items={datos.notas_internas} marcador="!" />
         </section>
       ) : null}

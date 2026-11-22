@@ -2,6 +2,7 @@
 
 import { Check, Copy as CopyIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { useT } from "@/lib/i18n/idioma";
 
 export function cx(...clases: (string | false | null | undefined)[]) {
   return clases.filter(Boolean).join(" ");
@@ -30,7 +31,8 @@ export function Panel({ titulo, icono, children, className, accion }: {
   );
 }
 
-export function BotonCopiar({ texto, etiqueta = "Copiar", className }: { texto: string; etiqueta?: string; className?: string }) {
+export function BotonCopiar({ texto, etiqueta, className }: { texto: string; etiqueta?: string; className?: string }) {
+  const t = useT().comun;
   const [copiado, setCopiado] = useState(false);
   return (
     <button
@@ -44,10 +46,10 @@ export function BotonCopiar({ texto, etiqueta = "Copiar", className }: { texto: 
         "inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-purple-500/30 px-2.5 py-1 text-xs text-purple-200 transition hover:border-fuchsia-400 hover:bg-fuchsia-500/10",
         className,
       )}
-      title="Copiar al portapapeles"
+      title={t.copiarPortapapeles}
     >
       {copiado ? <Check className="size-3.5 text-emerald-400" /> : <CopyIcon className="size-3.5" />}
-      {copiado ? "Copiado" : etiqueta}
+      {copiado ? t.copiado : (etiqueta ?? t.copiar)}
     </button>
   );
 }
@@ -101,7 +103,8 @@ export function Parrafo({ children, className }: { children?: string; className?
 }
 
 export function Lista({ items, marcador = "•" }: { items?: string[]; marcador?: ReactNode }) {
-  if (!items?.length) return <Vacio>Sin datos</Vacio>;
+  const t = useT().comun;
+  if (!items?.length) return <Vacio>{t.sinDatos}</Vacio>;
   return (
     <ul className="space-y-2">
       {items.map((t, i) => (

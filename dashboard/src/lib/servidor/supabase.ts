@@ -5,6 +5,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 // que nunca debe llegar al navegador: por eso las variables NO llevan el prefijo NEXT_PUBLIC_.
 
 export const TABLA = process.env.SUPABASE_TABLE_PROYECTOS || "Proyectos";
+export const TABLA_DIAGNOSTICOS = "diagnosticos_clientes";
 
 let cliente: SupabaseClient | null = null;
 
@@ -21,4 +22,4 @@ export function supabase(): SupabaseClient {
 
 export const COLUMNAS_RESUMEN = "id,created_at,nicho_objetivo,estado";
 export const COLUMNAS_COMPLETAS =
-  "id,created_at,nicho_objetivo,estado,output_research,output_copy,output_leads,output_propuesta,output_construccion";
+  "id,created_at,nicho_objetivo,estado,output_research,output_copy,output_leads,output_propuesta,output_construccion,config_diagnostico";

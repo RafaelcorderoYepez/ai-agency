@@ -1,8 +1,10 @@
 "use client";
 
-import { Briefcase, CheckCircle2, Circle, Hammer, Loader2, Lock, PenLine, Play, RotateCcw, Search, Users } from "lucide-react";
+import { Briefcase, CheckCircle2, Circle, ClipboardList, ExternalLink, Hammer, Loader2, Lock, PenLine, Play, RotateCcw, Search, Users } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
-import { faltantes, tieneDatos, type Agente, type NumeroAgente } from "@/lib/agentes";
+import { faltantes, tieneDatos, type Agente, type NumeroAgente, type SubAgente } from "@/lib/agentes";
+import { useT } from "@/lib/i18n/idioma";
+import type { Textos } from "@/lib/i18n/es";
 import type { Proyecto } from "@/lib/tipos";
 import { cx } from "./ui";
 
@@ -15,28 +17,27 @@ export const ICONOS: Record<NumeroAgente, ComponentType<{ className?: string }>>
 };
 
 /** Una línea con la cifra clave de cada entregable. */
-function resumen(agente: Agente, p: Proyecto): string | null {
+function resumen(agente: Agente, p: Proyecto, t: Textos["tarjeta"]): string | null {
   switch (agente.numero) {
     case 1: {
       const r = p.output_research;
-      return `${r?.dolores_principales?.length ?? 0} dolores · ${r?.competidores_analizados?.length ?? 0} competidores`;
+      return t.resumen1(r?.dolores_principales?.length ?? 0, r?.competidores_analizados?.length ?? 0);
     }
     case 2: {
       const c = p.output_copy;
-      return `${c?.secuencia_cold_email?.length ?? 0} emails · ${c?.anuncios_meta_google?.length ?? 0} anuncios`;
+      return t.resumen2(c?.secuencia_cold_email?.length ?? 0, c?.anuncios_meta_google?.length ?? 0);
     }
     case 3: {
       const l = p.output_leads;
-      return `${l?.leads_calificados?.length ?? 0} leads calificados de ${l?.total_analizados ?? "?"}`;
+      return t.resumen3(l?.leads_calificados?.length ?? 0, l?.total_analizados ?? "?");
     }
     case 4: {
       const pr = p.output_propuesta;
-      return `${pr?.solucion_propuesta?.entregables_clave?.length ?? 0} entregables · ${pr?.inversion_y_precios?.moneda ?? "—"}`;
+      return t.resumen4(pr?.solucion_propuesta?.entregables_clave?.length ?? 0, pr?.inversion_y_precios?.moneda ?? "—");
     }
     case 5: {
       const qc = p.output_construccion?.control_calidad;
-      const avisos = qc?.avisos?.length ?? 0;
-      return `Landing + flujo de ${qc?.nodos_flujo ?? "?"} nodos${avisos ? ` · ${avisos} aviso(s)` : ""}`;
+      return t.resumen5(qc?.nodos_flujo ?? "?", qc?.avisos?.length ?? 0);
     }
   }
 }
@@ -51,7 +52,64 @@ function Cronometro({ inicio }: { inicio: number }) {
   return <span className="font-mono tabular-nums">{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</span>;
 }
 
-export default function TarjetaAgente({ agente, proyecto, ejecutando, ocupado, seleccionada, onSeleccionar, onEjecutar }: {
+/** Acción secundaria dentro de la tarjeta del agente padre (ej. 5.2 Configurador Diagnóstico en el Agente 5). */
+function BloqueSubagente({ sub, proyecto, ejecutando, ocupado, onEjecutar }: {
+  sub: SubAgente;
+  proyecto: Proyecto | null;
+  ejecutando: number | null;
+  ocupado: boolean;
+  onEjecutar: () => void;
+}) {
+  const t = useT();
+  const completado = !!proyecto && tieneDatos(proyecto[sub.columna]);
+  const pendientes = faltantes(sub, proyecto);
+  const bloqueado = !completado && pendientes.length > 0;
+  return (
+    <div className="mt-4 rounded-xl border border-borde bg-black/20 p-3" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-2 text-xs">
+        <ClipboardList className="size-3.5 text-fuchsia-300" />
+        <span className="font-medium text-slate-200">
+          {sub.numero} {t.agentes[sub.numero].nombre}
+        </span>
+        <span className={cx("ml-auto flex items-center gap-1", ejecutando ? "text-fuchsia-300" : completado ? "text-emerald-300" : "text-slate-500")}>
+          {ejecutando ? (
+            <>
+              <Loader2 className="size-3 animate-spin" /> <Cronometro inicio={ejecutando} />
+            </>
+          ) : completado ? (
+            <CheckCircle2 className="size-3" />
+          ) : bloqueado ? (
+            <Lock className="size-3" />
+          ) : null}
+        </span>
+      </div>
+      {bloqueado && <p className="mt-1 text-[11px] text-slate-500">{t.tarjeta.requiere}: {pendientes.map((a) => `${a.numero}. ${t.agentes[a.numero].nombre}`).join(", ")}</p>}
+      <div className="mt-2.5 flex flex-col gap-2">
+        {completado && proyecto && (
+          <a
+            href={`/diagnostico/${proyecto.id}`}
+            target="_blank"
+            rel="noopener"
+            className="flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3 py-1.5 text-xs font-medium text-white shadow-lg shadow-fuchsia-950/50 hover:brightness-110"
+          >
+            <ExternalLink className="size-3.5" /> {t.tarjeta.abrirDiagnostico}
+          </a>
+        )}
+        <button
+          type="button"
+          onClick={onEjecutar}
+          disabled={!proyecto || ocupado || bloqueado}
+          className="flex items-center justify-center gap-2 rounded-lg border border-purple-500/40 px-3 py-1.5 text-xs text-purple-200 transition hover:bg-purple-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {ejecutando ? <Loader2 className="size-3.5 animate-spin" /> : completado ? <RotateCcw className="size-3.5" /> : <Play className="size-3.5" />}
+          {ejecutando ? t.tarjeta.generandoConfig : completado ? t.tarjeta.regenerarConfig : t.tarjeta.generarConfig}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function TarjetaAgente({ agente, proyecto, ejecutando, ocupado, seleccionada, onSeleccionar, onEjecutar, subagente }: {
   agente: Agente;
   proyecto: Proyecto | null;
   /** Timestamp de inicio si ESTE agente se está ejecutando. */
@@ -61,19 +119,22 @@ export default function TarjetaAgente({ agente, proyecto, ejecutando, ocupado, s
   seleccionada: boolean;
   onSeleccionar: () => void;
   onEjecutar: () => void;
+  subagente?: { agente: SubAgente; ejecutando: number | null; onEjecutar: () => void };
 }) {
+  const t = useT();
+  const tt = t.tarjeta;
   const Icono = ICONOS[agente.numero];
   const completado = !!proyecto && tieneDatos(proyecto[agente.columna]);
   const pendientes = faltantes(agente, proyecto);
   const bloqueado = !completado && pendientes.length > 0;
 
   const estado = ejecutando
-    ? { texto: "Ejecutando", clase: "text-fuchsia-300", icono: <Loader2 className="size-3.5 animate-spin" /> }
+    ? { texto: tt.ejecutando, clase: "text-fuchsia-300", icono: <Loader2 className="size-3.5 animate-spin" /> }
     : completado
-      ? { texto: "Completado", clase: "text-emerald-300", icono: <CheckCircle2 className="size-3.5" /> }
+      ? { texto: tt.completado, clase: "text-emerald-300", icono: <CheckCircle2 className="size-3.5" /> }
       : bloqueado
-        ? { texto: "Bloqueado", clase: "text-slate-500", icono: <Lock className="size-3.5" /> }
-        : { texto: "Listo para ejecutar", clase: "text-purple-300", icono: <Circle className="size-3.5" /> };
+        ? { texto: tt.bloqueado, clase: "text-slate-500", icono: <Lock className="size-3.5" /> }
+        : { texto: tt.listo, clase: "text-purple-300", icono: <Circle className="size-3.5" /> };
 
   return (
     <article
@@ -103,9 +164,9 @@ export default function TarjetaAgente({ agente, proyecto, ejecutando, ocupado, s
       </div>
 
       <h3 className="font-semibold text-white">
-        {agente.numero}. {agente.nombre}
+        {agente.numero}. {t.agentes[agente.numero].nombre}
       </h3>
-      <p className="mt-1 text-sm text-slate-400">{agente.frase}</p>
+      <p className="mt-1 text-sm text-slate-400">{t.agentes[agente.numero].frase}</p>
 
       <div className={cx("mt-3 flex items-center gap-1.5 text-xs font-medium", estado.clase)}>
         {estado.icono}
@@ -116,9 +177,13 @@ export default function TarjetaAgente({ agente, proyecto, ejecutando, ocupado, s
           </span>
         )}
       </div>
-      {completado && proyecto && !ejecutando && <p className="mt-1 text-xs text-slate-500">{resumen(agente, proyecto)}</p>}
+      {completado && proyecto && !ejecutando && <p className="mt-1 text-xs text-slate-500">{resumen(agente, proyecto, tt)}</p>}
       {bloqueado && (
-        <p className="mt-1 text-xs text-slate-500">Requiere: {pendientes.map((a) => `${a.numero}. ${a.nombre}`).join(", ")}</p>
+        <p className="mt-1 text-xs text-slate-500">{tt.requiere}: {pendientes.map((a) => `${a.numero}. ${t.agentes[a.numero].nombre}`).join(", ")}</p>
+      )}
+
+      {subagente && (
+        <BloqueSubagente sub={subagente.agente} proyecto={proyecto} ejecutando={subagente.ejecutando} ocupado={ocupado} onEjecutar={subagente.onEjecutar} />
       )}
 
       <div className="mt-auto pt-4">
@@ -143,7 +208,7 @@ export default function TarjetaAgente({ agente, proyecto, ejecutando, ocupado, s
           ) : (
             <Play className="size-4" />
           )}
-          {ejecutando ? "Ejecutando…" : completado ? "Re-ejecutar" : "Ejecutar"}
+          {ejecutando ? tt.ejecutandoBoton : completado ? tt.reejecutar : tt.ejecutar}
         </button>
       </div>
     </article>

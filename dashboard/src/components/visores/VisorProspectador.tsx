@@ -2,6 +2,7 @@
 
 import { ArrowDownWideNarrow, ChevronDown, ExternalLink, Globe, MessageCircle, Phone, Search, Star, Users } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
+import { useT } from "@/lib/i18n/idioma";
 import type { Lead, Leads } from "@/lib/tipos";
 import { BotonCopiar, cx, Etiqueta, Panel, Vacio } from "../ui";
 
@@ -23,6 +24,7 @@ function colorScore(s: number) {
 const dominio = (url: string) => url.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
 
 export default function VisorProspectador({ datos }: { datos: Leads }) {
+  const t = useT().prospectador;
   const [filtro, setFiltro] = useState("");
   const [minimo, setMinimo] = useState(0);
   const [abierto, setAbierto] = useState<number | null>(null);
@@ -42,10 +44,10 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
     <div className="space-y-5">
       <div className="grid gap-4 md:grid-cols-4">
         {[
-          { k: "Calificados", v: total },
-          { k: "Analizados", v: datos.total_analizados ?? "—" },
-          { k: "Prioridad alta (≥80)", v: (datos.leads_calificados ?? []).filter((l) => (l.score_calificacion ?? 0) >= 80).length },
-          { k: "Encontrados en Maps", v: pb?.total_encontrados ?? pb?.total_crudos ?? "—" },
+          { k: t.calificados, v: total },
+          { k: t.analizados, v: datos.total_analizados ?? "—" },
+          { k: t.prioridad, v: (datos.leads_calificados ?? []).filter((l) => (l.score_calificacion ?? 0) >= 80).length },
+          { k: t.encontrados, v: pb?.total_encontrados ?? pb?.total_crudos ?? "—" },
         ].map((m) => (
           <div key={m.k} className="rounded-2xl border border-borde bg-panel/80 p-4">
             <p className="text-xs text-purple-300">{m.k}</p>
@@ -56,14 +58,14 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
 
       {pb && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-          <Search className="size-3.5 text-purple-400" /> Búsquedas ({pb.fuente}):
+          <Search className="size-3.5 text-purple-400" /> {t.busquedas} ({pb.fuente}):
           {pb.busquedas?.map((b) => <Etiqueta key={b}>{b}</Etiqueta>)}
           {pb.avisos?.map((a) => <Etiqueta key={a} tono="ambar">{a}</Etiqueta>)}
         </div>
       )}
 
       <Panel
-        titulo="Leads calificados"
+        titulo={t.leads}
         icono={<Users className="size-4" />}
         accion={
           <div className="flex items-center gap-2">
@@ -72,7 +74,7 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
               <input
                 value={filtro}
                 onChange={(e) => setFiltro(e.target.value)}
-                placeholder="Buscar negocio o zona…"
+                placeholder={t.buscar}
                 className="h-8 w-56 rounded-lg border border-borde bg-black/30 pr-3 pl-8 text-xs text-slate-200 outline-none focus:border-fuchsia-400"
               />
             </div>
@@ -92,17 +94,17 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
         }
       >
         {!leads.length ? (
-          <Vacio>{total ? "Ningún lead coincide con el filtro." : "Sin leads calificados."}</Vacio>
+          <Vacio>{total ? t.ningunoFiltro : t.sinLeads}</Vacio>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-purple-300 uppercase">
                 <tr className="border-b border-borde">
                   <th className="py-2 pr-3 font-medium">Score</th>
-                  <th className="py-2 pr-3 font-medium">Negocio</th>
-                  <th className="py-2 pr-3 font-medium">Contacto</th>
+                  <th className="py-2 pr-3 font-medium">{t.negocio}</th>
+                  <th className="py-2 pr-3 font-medium">{t.contacto}</th>
                   <th className="py-2 pr-3 font-medium">Google</th>
-                  <th className="py-2 pr-3 font-medium">Gancho personalizado</th>
+                  <th className="py-2 pr-3 font-medium">{t.gancho}</th>
                   <th className="py-2 font-medium" />
                 </tr>
               </thead>
@@ -166,12 +168,12 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
                                 rel="noopener noreferrer"
                                 onClick={(e) => e.stopPropagation()}
                                 className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-white transition hover:bg-emerald-500"
-                                title="Abre WhatsApp con el gancho como primer mensaje"
+                                title={t.whatsappTitulo}
                               >
-                                <MessageCircle className="size-3.5" /> Abrir WhatsApp
+                                <MessageCircle className="size-3.5" /> {t.abrirWhatsapp}
                               </a>
                             ) : (
-                              <span className="text-xs text-slate-600">Sin teléfono</span>
+                              <span className="text-xs text-slate-600">{t.sinTelefono}</span>
                             )}
                             <ChevronDown className={cx("size-4 text-slate-500 transition", expandido && "rotate-180")} />
                           </div>
@@ -183,11 +185,11 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
                           <td colSpan={5} className="pr-3 pb-4">
                             <div className="flex flex-wrap items-start gap-4 rounded-xl border border-borde bg-black/30 p-4">
                               <div className="min-w-64 flex-1">
-                                <p className="mb-1 text-xs text-purple-300">Motivo de la calificación</p>
+                                <p className="mb-1 text-xs text-purple-300">{t.motivo}</p>
                                 <p className="text-sm text-slate-300">{l.motivo_calificacion}</p>
                               </div>
                               <div className="flex gap-2">
-                                {l.gancho_personalizado && <BotonCopiar texto={l.gancho_personalizado} etiqueta="Copiar gancho" />}
+                                {l.gancho_personalizado && <BotonCopiar texto={l.gancho_personalizado} etiqueta={t.copiarGancho} />}
                                 {l.sitio_web && (
                                   <a
                                     href={l.sitio_web}

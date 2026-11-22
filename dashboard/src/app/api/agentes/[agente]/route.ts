@@ -1,13 +1,15 @@
+import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
 import type { NextRequest } from "next/server";
-import { agentePorNumero, type NumeroAgente } from "@/lib/agentes";
+import { ejecutablePorId } from "@/lib/agentes";
 import { postJson, webhookDe } from "@/lib/servidor/n8n";
 
-// POST /api/agentes/:numero { proyecto_id, forzar? } → ejecuta el agente vía su webhook de n8n.
+// POST /api/agentes/:numero { proyecto_id, forzar? } (numero: 1-5 o un sub-agente como 5.2) → ejecuta el agente vía su webhook de n8n.
 // El navegador nunca llama a n8n directamente: así no hay problemas de CORS ni URLs expuestas.
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/agentes/[agente]">) {
+  if (!(await esAdmin())) return NO_AUTORIZADO();
   const { agente } = await ctx.params;
-  const info = agentePorNumero(Number(agente));
-  if (!info) return Response.json({ ok: false, error: `Agente "${agente}" no existe (usa 1 a 5).` }, { status: 404 });
+  const info = ejecutablePorId(agente);
+  if (!info) return Response.json({ ok: false, error: `Agente "${agente}" no existe (usa 1 a 5 o 5.2).` }, { status: 404 });
 
   let body: { proyecto_id?: unknown; forzar?: unknown };
   try {
@@ -24,7 +26,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/agentes
   if (body.forzar === true) payload.forzar = true;
   if (info.numero === 3) payload.fuente = "places"; // Apify queda para la fase 2
 
-  const url = webhookDe(info.numero as NumeroAgente);
+  const url = webhookDe(info.numero);
   try {
     const { status, texto } = await postJson(url, payload);
     let datos: Record<string, unknown>;

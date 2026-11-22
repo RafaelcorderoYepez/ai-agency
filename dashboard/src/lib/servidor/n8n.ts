@@ -1,20 +1,22 @@
 import "server-only";
 import http from "node:http";
 import https from "node:https";
-import type { NumeroAgente } from "../agentes";
+import type { IdAgente } from "../agentes";
 
 // Webhooks de producción de n8n (uno por agente). Configurables en .env.local;
 // por defecto apuntan al n8n local de docker-compose.
-const POR_DEFECTO: Record<NumeroAgente, string> = {
+const POR_DEFECTO: Record<IdAgente, string> = {
   1: "http://localhost:5678/webhook/agente-investigador",
   2: "http://localhost:5678/webhook/agente-marketing",
   3: "http://localhost:5678/webhook/agente-prospectador",
   4: "http://localhost:5678/webhook/agente-comercial",
   5: "http://localhost:5678/webhook/agente-constructor",
+  "5.2": "http://localhost:5678/webhook/agente-diagnostico",
 };
 
-export function webhookDe(n: NumeroAgente): string {
-  return process.env[`N8N_WEBHOOK_AGENTE_${n}`] || POR_DEFECTO[n];
+export function webhookDe(n: IdAgente): string {
+  // "5.2" → N8N_WEBHOOK_AGENTE_5_2
+  return process.env[`N8N_WEBHOOK_AGENTE_${String(n).replace(".", "_")}`] || POR_DEFECTO[n];
 }
 
 // El Agente 5 tarda ~3 min. fetch() de Node corta a los 300 s esperando cabeceras,

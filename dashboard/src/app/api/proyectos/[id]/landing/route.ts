@@ -1,3 +1,4 @@
+import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
 import type { NextRequest } from "next/server";
 import { supabase, TABLA } from "@/lib/servidor/supabase";
 
@@ -6,6 +7,7 @@ import { supabase, TABLA } from "@/lib/servidor/supabase";
 // dentro de un srcdoc. La cabecera CSP "sandbox" aísla la landing del dashboard: aunque
 // comparte dominio, corre con origen opaco y no puede leer cookies ni llamar a /api/*.
 export async function GET(_req: NextRequest, ctx: RouteContext<"/api/proyectos/[id]/landing">) {
+  if (!(await esAdmin())) return NO_AUTORIZADO();
   const { id } = await ctx.params;
   const numero = Number(id);
   if (!Number.isInteger(numero) || numero <= 0) return new Response("id inválido", { status: 400 });

@@ -1,4 +1,6 @@
 // Tipos de la tabla Proyectos y de la salida de cada agente.
+import type { ConfigDiagnostico } from "./diagnostico/tipos";
+
 // Todo es opcional: la salida la genera un LLM y los proyectos antiguos tienen esquemas previos.
 
 export type Estado =
@@ -29,6 +31,8 @@ export interface Proyecto extends ProyectoResumen {
   output_leads: Leads | null;
   output_propuesta: Propuesta | null;
   output_construccion: Construccion | null;
+  /** Agente 5.2: parametriza la app /diagnostico/[id] (salida de LLM: puede venir incompleta). */
+  config_diagnostico: Partial<ConfigDiagnostico> | null;
 }
 
 // ---------- Agente 1: Investigador ----------

@@ -1,7 +1,9 @@
+import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
 import { COLUMNAS_RESUMEN, supabase, TABLA } from "@/lib/servidor/supabase";
 
 // GET /api/proyectos → lista de proyectos (sin los outputs, para que sea liviana).
 export async function GET() {
+  if (!(await esAdmin())) return NO_AUTORIZADO();
   try {
     const { data, error } = await supabase()
       .from(TABLA)
@@ -16,6 +18,7 @@ export async function GET() {
 
 // POST /api/proyectos { nicho_objetivo } → crea un proyecto en estado "pendiente".
 export async function POST(request: Request) {
+  if (!(await esAdmin())) return NO_AUTORIZADO();
   let nicho: unknown;
   try {
     ({ nicho_objetivo: nicho } = await request.json());

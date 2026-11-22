@@ -1,8 +1,10 @@
-// Configuración de los 5 agentes del pipeline. Compartida por cliente y servidor:
+// Configuración de los 5 agentes del pipeline (y sus sub-agentes). Compartida por cliente y servidor:
 // aquí NO van URLs ni claves (los webhooks se resuelven en src/lib/servidor/n8n.ts).
 import type { ColumnaOutput, Proyecto } from "./tipos";
 
 export type NumeroAgente = 1 | 2 | 3 | 4 | 5;
+/** Agentes principales (1-5) + sub-agentes como "5.2", que se muestran dentro de la tarjeta de su padre. */
+export type IdAgente = NumeroAgente | "5.2";
 
 export interface Agente {
   numero: NumeroAgente;
@@ -64,13 +66,40 @@ export const AGENTES: Agente[] = [
   },
 ];
 
+/** Sub-agente: comparte la interfaz de un agente, pero escribe en una columna propia y vive en la tarjeta de su padre. */
+export interface SubAgente extends Omit<Agente, "numero" | "columna"> {
+  numero: "5.2";
+  padre: NumeroAgente;
+  columna: "config_diagnostico";
+}
+
+export type Ejecutable = Agente | SubAgente;
+
+export const SUBAGENTE_DIAGNOSTICO: SubAgente = {
+  numero: "5.2",
+  padre: 5,
+  nombre: "Configurador Diagnóstico",
+  comando: "/diagnostico",
+  frase: "Configura la app de diagnóstico y preventa del nicho",
+  columna: "config_diagnostico",
+  requiere: ["output_research", "output_propuesta"],
+  duracion: "~35 s",
+};
+
+export const EJECUTABLES: Ejecutable[] = [...AGENTES, SUBAGENTE_DIAGNOSTICO];
+
 export function agentePorNumero(n: number): Agente | undefined {
   return AGENTES.find((a) => a.numero === n);
 }
 
-export function agentePorComando(comando: string): Agente | undefined {
+/** Acepta "1".."5" y "5.2" (segmento de /api/agentes/:agente). */
+export function ejecutablePorId(id: string): Ejecutable | undefined {
+  return EJECUTABLES.find((a) => String(a.numero) === id.trim());
+}
+
+export function agentePorComando(comando: string): Ejecutable | undefined {
   const c = comando.trim().toLowerCase();
-  return AGENTES.find((a) => a.comando === c);
+  return EJECUTABLES.find((a) => a.comando === c);
 }
 
 /** Una columna jsonb "tiene datos" si es un objeto no vacío. */
@@ -78,7 +107,7 @@ export function tieneDatos(valor: unknown): boolean {
   return !!valor && typeof valor === "object" && Object.keys(valor as object).length > 0;
 }
 
-export function faltantes(agente: Agente, proyecto: Proyecto | null): Agente[] {
+export function faltantes(agente: Ejecutable, proyecto: Proyecto | null): Agente[] {
   if (!proyecto) return [];
   return agente.requiere
     .filter((col) => !tieneDatos(proyecto[col]))

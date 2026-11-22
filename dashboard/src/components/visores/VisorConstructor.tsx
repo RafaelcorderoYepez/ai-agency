@@ -2,13 +2,14 @@
 
 import { AlertTriangle, CheckCircle2, Download, ExternalLink, FileCode2, Monitor, Smartphone, Tablet, Workflow } from "lucide-react";
 import { useState } from "react";
+import { useT } from "@/lib/i18n/idioma";
 import type { Construccion } from "@/lib/tipos";
 import { cx, Panel, Parrafo } from "../ui";
 
 const ANCHOS = {
-  escritorio: { ancho: "100%", icono: Monitor, etiqueta: "Escritorio" },
-  tablet: { ancho: "820px", icono: Tablet, etiqueta: "Tablet" },
-  movil: { ancho: "390px", icono: Smartphone, etiqueta: "Móvil" },
+  escritorio: { ancho: "100%", icono: Monitor },
+  tablet: { ancho: "820px", icono: Tablet },
+  movil: { ancho: "390px", icono: Smartphone },
 } as const;
 type Dispositivo = keyof typeof ANCHOS;
 
@@ -28,6 +29,7 @@ function descargar(nombre: string, contenido: string, tipo: string) {
 }
 
 export default function VisorConstructor({ datos, proyectoId }: { datos: Construccion; proyectoId: number }) {
+  const t = useT().constructor;
   const [dispositivo, setDispositivo] = useState<Dispositivo>("escritorio");
   const html = datos.landing_html ?? "";
   const flujo = datos.n8n_workflow_json;
@@ -48,7 +50,7 @@ export default function VisorConstructor({ datos, proyectoId }: { datos: Constru
           onClick={() => descargar(`flujo_operativo_n8n_proyecto_${proyectoId}.json`, JSON.stringify(flujoExportable, null, 2), "application/json")}
           className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg shadow-fuchsia-950/50 hover:brightness-110 disabled:opacity-40"
         >
-          <Download className="size-4" /> Descargar flujo n8n (.json)
+          <Download className="size-4" /> {t.descargarFlujo}
         </button>
         <button
           type="button"
@@ -56,7 +58,7 @@ export default function VisorConstructor({ datos, proyectoId }: { datos: Constru
           onClick={() => descargar(`landing_proyecto_${proyectoId}.html`, html, "text/html")}
           className="flex items-center gap-2 rounded-xl border border-purple-500/40 px-4 py-2.5 text-sm text-purple-200 hover:bg-purple-500/10 disabled:opacity-40"
         >
-          <FileCode2 className="size-4" /> Descargar landing (.html)
+          <FileCode2 className="size-4" /> {t.descargarLanding}
         </button>
         <button
           type="button"
@@ -64,13 +66,13 @@ export default function VisorConstructor({ datos, proyectoId }: { datos: Constru
           onClick={() => window.open(urlLanding, "_blank", "noopener")}
           className="flex items-center gap-2 rounded-xl border border-purple-500/40 px-4 py-2.5 text-sm text-purple-200 hover:bg-purple-500/10 disabled:opacity-40"
         >
-          <ExternalLink className="size-4" /> Abrir en pestaña
+          <ExternalLink className="size-4" /> {t.abrirPestana}
         </button>
         <span className="ml-auto flex items-center gap-1.5 text-xs">
           {avisos.length ? (
-            <span className="flex items-center gap-1.5 text-amber-300"><AlertTriangle className="size-4" /> {avisos.length} aviso(s) de calidad</span>
+            <span className="flex items-center gap-1.5 text-amber-300"><AlertTriangle className="size-4" /> {t.avisos(avisos.length)}</span>
           ) : (
-            <span className="flex items-center gap-1.5 text-emerald-300"><CheckCircle2 className="size-4" /> Control de calidad sin avisos</span>
+            <span className="flex items-center gap-1.5 text-emerald-300"><CheckCircle2 className="size-4" /> {t.sinAvisos}</span>
           )}
         </span>
       </div>
@@ -82,7 +84,7 @@ export default function VisorConstructor({ datos, proyectoId }: { datos: Constru
       )}
 
       <Panel
-        titulo="Vista previa de la landing"
+        titulo={t.vistaPrevia}
         icono={<Monitor className="size-4" />}
         accion={
           <div className="flex gap-1 rounded-lg border border-borde bg-black/30 p-0.5">
@@ -93,7 +95,7 @@ export default function VisorConstructor({ datos, proyectoId }: { datos: Constru
                   key={d}
                   type="button"
                   onClick={() => setDispositivo(d)}
-                  title={ANCHOS[d].etiqueta}
+                  title={t[d]}
                   className={cx("rounded-md p-1.5 transition", dispositivo === d ? "bg-purple-600 text-white" : "text-slate-400 hover:text-white")}
                 >
                   <Icono className="size-4" />
@@ -106,7 +108,7 @@ export default function VisorConstructor({ datos, proyectoId }: { datos: Constru
         <div className="flex justify-center rounded-xl bg-black/40 p-3">
           {/* sandbox sin allow-same-origin: la landing (Tailwind CDN + su script de formulario) corre aislada del dashboard */}
           <iframe
-            title={`Landing proyecto ${proyectoId}`}
+            title={t.tituloIframe(proyectoId)}
             src={urlLanding}
             sandbox="allow-scripts allow-forms allow-popups"
             className="h-[720px] rounded-lg border border-borde bg-white transition-all"
@@ -116,12 +118,12 @@ export default function VisorConstructor({ datos, proyectoId }: { datos: Constru
       </Panel>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Panel titulo="Instrucciones de despliegue" icono={<FileCode2 className="size-4" />}>
+        <Panel titulo={t.despliegue} icono={<FileCode2 className="size-4" />}>
           <Parrafo>{datos.resumen_construccion?.instrucciones_despliegue?.replace(/\s(\d+\))/g, "\n$1")}</Parrafo>
         </Panel>
-        <Panel titulo={flujo?.name ?? "Flujo n8n"} icono={<Workflow className="size-4" />}>
+        <Panel titulo={flujo?.name ?? t.flujo} icono={<Workflow className="size-4" />}>
           <div className="mb-3 flex flex-wrap gap-2 text-xs text-slate-400">
-            <span>{nodos.length} nodos</span>
+            <span>{t.nodos(nodos.length)}</span>
             {typeof flujo?.settings?.timezone === "string" && <span>· {flujo.settings.timezone}</span>}
           </div>
           <ol className="space-y-1.5">

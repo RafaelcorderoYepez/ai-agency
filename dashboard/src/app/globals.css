@@ -1,11 +1,25 @@
 @import "tailwindcss";
 
+/* Modo oscuro de la app de diagnóstico: se activa con la clase .oscuro en su contenedor
+   (el dashboard principal es siempre oscuro y no usa esta variante). Solo en pantalla:
+   al imprimir el PDF siempre se usan los colores claros. */
+@custom-variant oscuro {
+  @media screen {
+    &:where(.oscuro, .oscuro *) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --color-fondo: #090514;
   --color-panel: #110a24;
   --color-borde: #2a1a4a;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  /* App de diagnóstico (fuentes cargadas en src/app/diagnostico/layout.tsx) */
+  --font-manrope: var(--fuente-manrope);
+  --font-display: var(--fuente-fraunces);
 }
 
 html {
@@ -33,4 +47,57 @@ body {
 }
 .pulso-neon {
   animation: pulso-neon 2s ease-in-out infinite;
+}
+
+/* ── Menú de accesibilidad del survey (components/diagnostico/Accesibilidad.tsx) ──
+   Las clases van en el contenedor del survey; el menú queda fuera para no verse afectado. */
+.a11y-subrayar a {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+.a11y-legible,
+.a11y-legible * {
+  font-family: var(--fuente-legible), system-ui, sans-serif !important;
+  letter-spacing: 0.01em;
+}
+.a11y-alto,
+.a11y-alto * {
+  background-color: #000 !important;
+  background-image: none !important;
+  color: #fff !important;
+  border-color: #fff !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+.a11y-alto a,
+.a11y-alto button:not(:disabled) {
+  color: #ffe600 !important;
+  border-color: #ffe600 !important;
+}
+.a11y-alto label:has(input:checked),
+.a11y-alto label:has(input:checked) *,
+.a11y-alto [aria-checked="true"],
+.a11y-alto [aria-checked="true"] *,
+.a11y-alto .a11y-relleno {
+  background-color: #ffe600 !important;
+  color: #000 !important;
+}
+.a11y-alto :focus-visible {
+  outline: 3px solid #ffe600 !important;
+  outline-offset: 2px;
+}
+
+/* PDF de la app de diagnóstico: window.print() imprime solo el documento activo. */
+@media print {
+  html, body {
+    background: #fff !important;
+    color: #0f172a !important;
+    color-scheme: light;
+  }
+  .oscuro {
+    color-scheme: light;
+  }
+  @page {
+    margin: 18mm 16mm;
+  }
 }
