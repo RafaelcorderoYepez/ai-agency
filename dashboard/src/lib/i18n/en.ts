@@ -287,6 +287,8 @@ export const en: Textos = {
     enlaceLocal: (origen) =>
       `Heads up: the link points to ${origen}, which only works on this computer. To send it to real leads, deploy the dashboard and set NEXT_PUBLIC_URL_PUBLICA.`,
     seguimientoAuto: "Follow up if no reply",
+    convertirAhora: (n) =>
+      `"${n}" moved to Won. Convert it to a client now? (Creates its record with onboarding and payments; you can also do it later from the lead card.)`,
     modalTitulo: "New lead",
     proyecto: "Project",
     nombreNegocio: "Business name",

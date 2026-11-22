@@ -133,6 +133,13 @@ export default function Crm() {
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? `Error ${res.status}`);
       actualizar(j);
+      // Ganado: se ofrece convertirlo en cliente en el mismo gesto (si no, queda el botón en su ficha).
+      if (etapa === "ganado" && confirm(c.convertirAhora(lead.nombre_negocio))) {
+        const rc = await fetch("/api/clientes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead_id: id }) });
+        const jc = await rc.json();
+        if (rc.ok) router.push(`/clientes?cliente=${jc.id}`);
+        else setAviso({ ok: false, texto: jc.error ?? `Error ${rc.status}` });
+      }
     } catch (e) {
       setAviso({ ok: false, texto: (e as Error).message });
       cargar();

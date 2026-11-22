@@ -288,6 +288,8 @@ export const es = {
     enlaceLocal: (origen: string) =>
       `Ojo: el enlace apunta a ${origen}, que solo funciona en este equipo. Para enviarlo a leads reales hay que publicar el dashboard y definir NEXT_PUBLIC_URL_PUBLICA.`,
     seguimientoAuto: "Seguimiento si no responde",
+    convertirAhora: (n: string) =>
+      `"${n}" pasó a Ganado. ¿Convertirlo ahora en cliente? (Crea su ficha con onboarding y pagos; también puedes hacerlo después desde la ficha del lead.)`,
     modalTitulo: "Nuevo lead",
     proyecto: "Proyecto",
     nombreNegocio: "Nombre del negocio",
