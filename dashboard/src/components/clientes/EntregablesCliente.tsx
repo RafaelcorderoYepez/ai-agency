@@ -147,6 +147,8 @@ export default function EntregablesCliente({ cliente, api, onCambio, onError }: 
         {datos.control_calidad?.nodos_flujo ? <span className="rounded-full border border-borde px-2 py-0.5">{c.nodos(datos.control_calidad.nodos_flujo)}</span> : null}
       </div>
 
+      <div className="rounded-xl border border-borde bg-panel/40 p-3">{controles}</div>
+
       <div className="flex flex-wrap gap-2">
         {conLanding ? (
           <>
@@ -224,7 +226,6 @@ export default function EntregablesCliente({ cliente, api, onCambio, onError }: 
         </Lista>
       )}
 
-      <div className="border-t border-borde pt-3">{controles}</div>
     </div>
   );
 }
