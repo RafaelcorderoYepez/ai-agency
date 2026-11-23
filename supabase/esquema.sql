@@ -249,7 +249,8 @@ create table if not exists public.agencia (
   direccion text null,
   -- Logo como data URL (PNG, JPG, WebP o SVG; máx. ~300 KB): evita configurar un bucket de Storage.
   logo text null,
-  color_marca text null,                -- color de acento de los documentos, ej. #1d4ed8
+  color_marca text null,                -- color primario de los documentos, ej. #0f2942
+  color_acento text null,               -- acento (barras de sección, destacados); null = el primario
   firmante_nombre text null,
   firmante_cargo text null,
   validez_dias integer not null default 30,
@@ -257,6 +258,7 @@ create table if not exists public.agencia (
   constraint agencia_pkey primary key (id),
   constraint agencia_una_fila check (id = 1),
   constraint agencia_color_check check (color_marca is null or color_marca ~ '^#[0-9a-fA-F]{6}$'),
+  constraint agencia_color_acento_check check (color_acento is null or color_acento ~ '^#[0-9a-fA-F]{6}$'),
   constraint agencia_validez_check check (validez_dias between 1 and 365)
 ) tablespace pg_default;
 

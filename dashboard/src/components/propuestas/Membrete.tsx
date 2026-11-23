@@ -1,6 +1,7 @@
-// Membrete, firma y pie de las propuestas (plantilla y personalizada). Siempre sobre papel blanco
+// Membrete, firma y pie de las propuestas (plantilla y personalizada), con el estilo de la marca
+// Eje Operativo (marca/DESIGN-eje-operativo-light.md). Siempre sobre papel blanco
 // (igual en pantalla y en el PDF); los textos van en el idioma del documento, no en el de la interfaz.
-import { COLOR_MARCA_DEFECTO, type Agencia } from "@/lib/propuestas/comun";
+import { coloresDocumento, type Agencia } from "@/lib/propuestas/comun";
 
 export interface Destinatario {
   empresa: string;
@@ -18,8 +19,12 @@ const T = {
 const fechaLarga = (d: Date, idioma: "es" | "en") => d.toLocaleDateString(idioma === "en" ? "en-US" : "es", { day: "numeric", month: "long", year: "numeric" });
 const iniciales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "·";
 
-/** Color de acento de los documentos (CSS var --marca, que usan los títulos de sección del Markdown). */
-export const estiloMarca = (a: Agencia) => ({ ["--marca" as string]: a.color_marca || COLOR_MARCA_DEFECTO });
+/** Colores del documento como CSS vars: --marca (títulos, barra del membrete, total) y --acento
+ *  (barras de sección, destacados, etiquetas). Los usan el membrete, la firma y el Markdown. */
+export const estiloMarca = (a: Agencia) => {
+  const { marca, acento } = coloresDocumento(a);
+  return { ["--marca" as string]: marca, ["--acento" as string]: acento };
+};
 
 /** Texto seguro dentro de un string CSS (content: "..."). */
 const cssTexto = (t: string) => t.replace(/[\\"]/g, "\\$&").replace(/[\r\n]+/g, " ");
@@ -52,7 +57,6 @@ function PiePagina({ agencia, numero, idioma }: { agencia: Agencia; numero?: str
 
 export function Membrete({ agencia, para, fecha, numero, idioma }: { agencia: Agencia; para: Destinatario; fecha: Date; numero?: string; idioma: "es" | "en" }) {
   const t = T[idioma];
-  const marca = agencia.color_marca || COLOR_MARCA_DEFECTO;
   const validez = new Date(fecha.getTime() + (agencia.validez_dias || 30) * 86_400_000);
   const datosAgencia = [
     agencia.razon_social && agencia.razon_social !== agencia.nombre_comercial ? agencia.razon_social : null,
@@ -63,9 +67,9 @@ export function Membrete({ agencia, para, fecha, numero, idioma }: { agencia: Ag
   ].filter(Boolean) as string[];
 
   return (
-    <header className="mb-8 break-inside-avoid">
+    <header className="mb-8 font-doc break-inside-avoid">
       <PiePagina agencia={agencia} numero={numero} idioma={idioma} />
-      <div className="flex items-start justify-between gap-6 border-b-4 pb-5" style={{ borderColor: marca }}>
+      <div className="flex items-start justify-between gap-6 border-b-4 border-(--marca) pb-5">
         {/* Agencia */}
         <div className="flex min-w-0 items-start gap-4">
           {agencia.logo ? (
@@ -73,33 +77,30 @@ export function Membrete({ agencia, para, fecha, numero, idioma }: { agencia: Ag
             <img src={agencia.logo} alt={agencia.nombre_comercial ?? "Logo"} className="max-h-16 max-w-40 object-contain" />
           ) : (
             <div
-              className={`grid size-14 shrink-0 place-items-center rounded-lg border-2 border-dashed text-xs font-semibold text-slate-400 ${agencia.nombre_comercial ? "" : "print:hidden"}`}
-              style={{ borderColor: `${marca}66` }}
+              className={`grid size-14 shrink-0 place-items-center rounded-lg border-2 border-dashed border-eje-borde text-xs font-semibold text-eje-tenue ${agencia.nombre_comercial ? "" : "print:hidden"}`}
               title={idioma === "en" ? "Add your logo in Settings" : "Añade tu logo en Configuración"}
             >
               {agencia.nombre_comercial ? iniciales(agencia.nombre_comercial) : t.sinLogo}
             </div>
           )}
-          <div className="min-w-0 text-xs leading-relaxed text-slate-600">
+          <div className="min-w-0 text-xs leading-relaxed text-eje-gris">
             {agencia.nombre_comercial ? (
-              <p className="font-display text-lg font-semibold text-slate-900">{agencia.nombre_comercial}</p>
+              <p className="font-doc-titulo text-xl font-bold tracking-tight text-(--marca)">{agencia.nombre_comercial}</p>
             ) : (
-              <p className="text-slate-400 italic print:hidden">{idioma === "en" ? "Agency details: fill them in Settings" : "Datos de la agencia: complétalos en Configuración"}</p>
+              <p className="text-eje-tenue italic print:hidden">{idioma === "en" ? "Agency details: fill them in Settings" : "Datos de la agencia: complétalos en Configuración"}</p>
             )}
-            {agencia.lema && <p className="mb-1 italic">{agencia.lema}</p>}
+            {agencia.lema && <p className="mb-1 text-[11px] font-medium tracking-wider text-eje-tenue uppercase">{agencia.lema}</p>}
             {datosAgencia.map((d) => (
               <p key={d}>{d}</p>
             ))}
           </div>
         </div>
         {/* Documento */}
-        <div className="shrink-0 text-right text-xs leading-relaxed text-slate-600">
-          <p className="mb-1 text-[11px] font-semibold tracking-wider uppercase" style={{ color: marca }}>
-            {t.propuesta}
-          </p>
+        <div className="shrink-0 text-right text-xs leading-relaxed text-eje-gris tabular-nums">
+          <p className="mb-1 text-[11px] font-semibold tracking-wider text-(--acento) uppercase">{t.propuesta}</p>
           {numero && (
             <p>
-              {t.numero} <span className="font-semibold text-slate-800">{numero}</span>
+              {t.numero} <span className="font-semibold text-eje-tinta">{numero}</span>
             </p>
           )}
           <p>
@@ -111,13 +112,13 @@ export function Membrete({ agencia, para, fecha, numero, idioma }: { agencia: Ag
         </div>
       </div>
       {/* Destinatario */}
-      <div className="mt-4 rounded-lg bg-slate-50 px-4 py-3 text-sm">
-        <p className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">{t.para}</p>
-        <p className="font-semibold text-slate-900">
+      <div className="mt-4 rounded-lg border border-eje-borde bg-eje-hielo px-4 py-3 text-sm">
+        <p className="text-[11px] font-semibold tracking-wider text-eje-gris uppercase">{t.para}</p>
+        <p className="font-doc-titulo font-bold text-(--marca)">
           {para.empresa}
-          {para.razon_social && para.razon_social !== para.empresa ? <span className="font-normal text-slate-600"> · {para.razon_social}</span> : null}
+          {para.razon_social && para.razon_social !== para.empresa ? <span className="font-doc font-normal text-eje-gris"> · {para.razon_social}</span> : null}
         </p>
-        <p className="text-slate-600">{[para.contacto, para.email, para.telefono].filter(Boolean).join(" · ")}</p>
+        <p className="text-eje-gris">{[para.contacto, para.email, para.telefono].filter(Boolean).join(" · ")}</p>
       </div>
     </header>
   );
@@ -125,14 +126,11 @@ export function Membrete({ agencia, para, fecha, numero, idioma }: { agencia: Ag
 
 export function FirmaYPie({ agencia, para, idioma }: { agencia: Agencia; para: Destinatario; idioma: "es" | "en" }) {
   const t = T[idioma];
-  const marca = agencia.color_marca || COLOR_MARCA_DEFECTO;
-  const linea = <span className="inline-block w-40 border-b border-slate-400" />;
+  const linea = <span className="inline-block w-40 border-b border-eje-tenue" />;
   const col = (titulo: string, nombre: string | null | undefined, cargo: string | null | undefined, empresa: string | null | undefined) => (
-    <div className="flex-1 rounded-lg border border-slate-200 p-4 text-sm text-slate-700">
-      <p className="mb-3 text-[11px] font-semibold tracking-wider uppercase" style={{ color: marca }}>
-        {titulo}
-      </p>
-      {empresa && <p className="mb-2 font-semibold text-slate-900">{empresa}</p>}
+    <div className="flex-1 rounded-lg border border-eje-borde p-4 text-sm text-eje-tinta">
+      <p className="mb-3 text-[11px] font-semibold tracking-wider text-(--acento) uppercase">{titulo}</p>
+      {empresa && <p className="mb-2 font-doc-titulo font-bold text-(--marca)">{empresa}</p>}
       <p className="mb-2">
         {t.nombre}: {nombre || linea}
       </p>
@@ -148,12 +146,12 @@ export function FirmaYPie({ agencia, para, idioma }: { agencia: Agencia; para: D
     </div>
   );
   return (
-    <footer className="mt-10 break-inside-avoid">
+    <footer className="mt-10 font-doc break-inside-avoid">
       <div className="flex flex-col gap-4 sm:flex-row print:flex-row">
         {col(t.porCliente, para.contacto, null, para.razon_social || para.empresa)}
         {col(t.porAgencia, agencia.firmante_nombre, agencia.firmante_cargo, agencia.razon_social || agencia.nombre_comercial)}
       </div>
-      <p className="mt-6 border-t border-slate-200 pt-3 text-center text-[11px] text-slate-500 italic">{agencia.nota_confidencialidad || t.confidencial}</p>
+      <p className="mt-6 border-t border-eje-borde pt-3 text-center text-[11px] text-eje-tenue">{agencia.nota_confidencialidad || t.confidencial}</p>
     </footer>
   );
 }

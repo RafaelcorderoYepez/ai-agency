@@ -2,6 +2,8 @@
 // Produce elementos React (nunca HTML crudo): los documentos contienen texto escrito por
 // visitantes del survey público, así que no hay forma de inyectar HTML o scripts.
 // Se pinta siempre sobre hoja blanca (igual que el PDF): por eso no usa variantes de modo oscuro.
+// Estilo de la marca Eje Operativo (marca/DESIGN-eje-operativo-light.md): Plus Jakarta Sans en títulos,
+// Inter en el cuerpo y los colores del documento en las CSS vars --marca y --acento (ver estiloMarca).
 import { Fragment, type ReactNode } from "react";
 
 function inline(texto: string, clave: string): ReactNode[] {
@@ -14,7 +16,7 @@ function inline(texto: string, clave: string): ReactNode[] {
     if (m.index > ultimo) nodos.push(texto.slice(ultimo, m.index));
     const k = `${clave}-${i++}`;
     if (m[1]) nodos.push(m[1]);
-    else if (m[2]) nodos.push(<code key={k} className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.85em]">{m[2]}</code>);
+    else if (m[2]) nodos.push(<code key={k} className="rounded bg-eje-linea px-1 py-0.5 font-mono text-[0.85em]">{m[2]}</code>);
     else if (m[3]) nodos.push(<strong key={k} className="font-semibold">{inline(m[3], k)}</strong>);
     else if (m[4]) nodos.push(<em key={k}>{inline(m[4], k)}</em>);
     ultimo = re.lastIndex;
@@ -40,7 +42,7 @@ export default function Markdown({ texto }: { texto: string }) {
       i++;
     } else if (linea.trim() === "\\pagebreak") {
       // Salto de página al imprimir (en pantalla, una separación discreta).
-      bloques.push(<div key={key} className="my-6 border-t border-dashed border-slate-200 break-before-page print:my-0 print:border-0" />);
+      bloques.push(<div key={key} className="my-6 border-t border-dashed border-eje-borde break-before-page print:my-0 print:border-0" />);
       i++;
     } else if (linea.startsWith("```")) {
       const codigo: string[] = [];
@@ -48,7 +50,7 @@ export default function Markdown({ texto }: { texto: string }) {
       while (i < lineas.length && !lineas[i].startsWith("```")) codigo.push(lineas[i++]);
       i++;
       bloques.push(
-        <pre key={key} className="my-4 overflow-x-auto rounded-lg bg-slate-100 p-4 font-mono text-xs leading-relaxed">
+        <pre key={key} className="my-4 overflow-x-auto rounded-lg border border-eje-borde bg-eje-hielo p-4 font-mono text-xs leading-relaxed">
           {codigo.join("\n")}
         </pre>,
       );
@@ -57,57 +59,75 @@ export default function Markdown({ texto }: { texto: string }) {
       const contenido = inline(linea.replace(/^#+ /, ""), key);
       bloques.push(
         nivel === 1 ? (
-          <h1 key={key} className="mt-2 mb-4 font-display text-3xl font-semibold tracking-tight">{contenido}</h1>
+          <h1 key={key} className="mt-2 mb-4 font-doc-titulo text-3xl font-extrabold tracking-tight text-(--marca)">{contenido}</h1>
         ) : nivel === 2 ? (
-          // Barra con el color de la marca (CSS var --marca del documento) para separar bien las secciones.
+          // Barra del color de acento y línea fina debajo: separa bien las secciones.
           <h2
             key={key}
-            className="mt-10 mb-4 border-l-4 bg-slate-50 py-1.5 pl-3 font-display text-xl font-semibold break-after-avoid"
-            style={{ borderColor: "var(--marca, #1d4ed8)" }}
+            className="mt-10 mb-4 border-b border-l-4 border-b-eje-borde border-l-(--acento) py-1.5 pl-3 font-doc-titulo text-xl font-bold tracking-tight text-(--marca) break-after-avoid"
           >
             {contenido}
           </h2>
         ) : (
-          <h3 key={key} className="mt-5 mb-2 text-base font-semibold break-after-avoid">{contenido}</h3>
+          <h3 key={key} className="mt-5 mb-2 font-doc-titulo text-base font-bold text-eje-tinta break-after-avoid">{contenido}</h3>
         ),
       );
       i++;
     } else if (/^---+\s*$/.test(linea)) {
-      bloques.push(<hr key={key} className="my-6 border-slate-200" />);
+      bloques.push(<hr key={key} className="my-6 border-eje-borde" />);
       i++;
     } else if (linea.startsWith("|")) {
       const filas: string[] = [];
       while (i < lineas.length && lineas[i].startsWith("|")) filas.push(lineas[i++]);
       const [cabecera, separador, ...cuerpo] = filas;
-      const alinear = celdas(separador ?? "").map((s) => (s.endsWith(":") ? "text-right" : "text-left"));
+      const alinear = celdas(separador ?? "").map((s) => (s.endsWith(":") ? "text-right tabular-nums" : "text-left"));
       // Columnas de textos cortos (fases, fechas, montos): sin saltos de línea, para que
       // "Semanas 3 a 4" o "1.500.000" no se partan. Las de textos largos siguen ajustándose.
       const filasCeldas = [cabecera, ...cuerpo].map(celdas);
       const sinSalto = celdas(cabecera).map((_, j) => Math.max(...filasCeldas.map((f) => (f[j] ?? "").replace(/[*_\\]/g, "").length)) <= 22);
+      // Tabla sin cabecera ("| | |"): el resumen de la inversión. Va a la derecha, sin encabezado,
+      // y su última fila (el total) en un recuadro del color principal.
+      const esResumen = celdas(cabecera).every((c) => !c);
+      // Fila de bloque del desglose: "| **Bloque** | | |" (primera celda en negrita y el resto vacías).
+      const esBloque = (f: string[]) => f.length > 1 && /^\*\*.+\*\*$/.test(f[0]) && f.slice(1).every((c) => !c);
+      // Subtotal de bloque: "| _Subtotal …_ | | _monto_ |" (primera celda en cursiva).
+      const esSubtotal = (f: string[]) => /^_.+_$/.test(f[0] ?? "");
       bloques.push(
         // Tablas pequeñas (totales, SLA, plan) nunca se parten entre páginas; las largas (desglose)
         // pueden continuar en la siguiente, pero sin cortar ninguna fila.
-        <div key={key} className={`my-4 overflow-x-auto print:overflow-visible ${cuerpo.length <= 8 ? "break-inside-avoid" : ""}`}>
+        <div key={key} className={`my-4 overflow-x-auto print:overflow-visible ${cuerpo.length <= 8 ? "break-inside-avoid" : ""} ${esResumen ? "ml-auto max-w-md" : ""}`}>
           <table className="w-full border-collapse text-sm">
-            <thead className="bg-slate-100">
-              <tr>
-                {celdas(cabecera).map((c, j) => (
-                  <th key={j} className={`border-b-2 border-slate-300 px-3 py-2 font-semibold ${alinear[j] ?? ""} ${sinSalto[j] ? "whitespace-nowrap" : ""}`}>
-                    {inline(c, `${key}h${j}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {cuerpo.map((f, n) => (
-                <tr key={n} className="border-b border-slate-200 break-inside-avoid">
-                  {celdas(f).map((c, j) => (
-                    <td key={j} className={`px-3 py-2 align-top ${alinear[j] ?? ""} ${c ? "" : "h-10"} ${sinSalto[j] ? "whitespace-nowrap" : ""}`}>
-                      {inline(c, `${key}r${n}c${j}`)}
-                    </td>
+            {!esResumen && (
+              <thead className="bg-eje-hielo">
+                <tr>
+                  {celdas(cabecera).map((c, j) => (
+                    <th
+                      key={j}
+                      className={`border-b border-eje-borde px-3 py-2 text-xs font-semibold tracking-wide text-eje-gris uppercase ${alinear[j] ?? ""} ${sinSalto[j] ? "whitespace-nowrap" : ""}`}
+                    >
+                      {inline(c, `${key}h${j}`)}
+                    </th>
                   ))}
                 </tr>
-              ))}
+              </thead>
+            )}
+            <tbody>
+              {cuerpo.map((f, n) => {
+                const fila = celdas(f);
+                const total = esResumen && n === cuerpo.length - 1;
+                return (
+                  <tr
+                    key={n}
+                    className={`break-inside-avoid ${total ? "bg-(--marca) text-base font-semibold text-white" : "border-b border-eje-linea"} ${esBloque(fila) ? "bg-eje-hielo text-(--marca)" : ""} ${esSubtotal(fila) ? "text-eje-gris" : ""}`}
+                  >
+                    {fila.map((c, j) => (
+                      <td key={j} className={`px-3 py-2 align-top ${total ? "py-3" : ""} ${alinear[j] ?? ""} ${c ? "" : "h-10"} ${sinSalto[j] ? "whitespace-nowrap" : ""}`}>
+                        {inline(c, `${key}r${n}c${j}`)}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>,
@@ -119,8 +139,8 @@ export default function Markdown({ texto }: { texto: string }) {
         // Recuadro destacado (total, garantía, notas): fondo tintado con el color de la marca.
         <blockquote
           key={key}
-          className="my-4 rounded-r-lg border-l-4 px-4 py-3 text-slate-700 break-inside-avoid"
-          style={{ borderColor: "var(--marca, #1d4ed8)", backgroundColor: "color-mix(in srgb, var(--marca, #1d4ed8) 7%, white)" }}
+          className="my-4 rounded-r-lg border-l-4 border-(--acento) px-4 py-3 text-eje-tinta break-inside-avoid"
+          style={{ backgroundColor: "color-mix(in srgb, var(--acento) 7%, white)" }}
         >
           {citas.map((c, j) => (
             <Fragment key={j}>
@@ -138,7 +158,7 @@ export default function Markdown({ texto }: { texto: string }) {
       }
       const Lista = ordenada ? "ol" : "ul";
       bloques.push(
-        <Lista key={key} className={`my-3 space-y-1 pl-6 ${ordenada ? "list-decimal" : "list-disc"}`}>
+        <Lista key={key} className={`my-3 space-y-1 pl-6 marker:text-(--acento) ${ordenada ? "list-decimal" : "list-disc"}`}>
           {items.map((it, j) => {
             const tarea = it.match(/^\[( |x)\] (.*)$/);
             return tarea ? (
@@ -170,5 +190,5 @@ export default function Markdown({ texto }: { texto: string }) {
       );
     }
   }
-  return <div className="text-[15px] text-slate-800">{bloques}</div>;
+  return <div className="font-doc text-[15px] text-eje-tinta">{bloques}</div>;
 }

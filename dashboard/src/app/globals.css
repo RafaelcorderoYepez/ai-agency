@@ -20,6 +20,21 @@
   /* App de diagnóstico (fuentes cargadas en src/app/diagnostico/layout.tsx) */
   --font-manrope: var(--fuente-manrope);
   --font-display: var(--fuente-fraunces);
+  /* Documentos para el cliente con la marca Eje Operativo (marca/DESIGN-eje-operativo-light.md) */
+  --font-doc: var(--fuente-inter);
+  --font-doc-titulo: var(--fuente-jakarta);
+  --color-eje-tinta: #1e293b;
+  --color-eje-gris: #475569;
+  --color-eje-tenue: #64748b;
+  --color-eje-borde: #e2e8f0;
+  --color-eje-linea: #f1f5f9;
+  --color-eje-hielo: #f8fafc;
+}
+
+/* Colores de los documentos: los redefine estiloMarca() con los de la agencia (Configuración). */
+:root {
+  --marca: #0f2942;
+  --acento: #1d63dc;
 }
 
 html {

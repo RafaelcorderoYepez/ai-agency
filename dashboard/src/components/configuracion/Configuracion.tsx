@@ -3,10 +3,11 @@
 import { ImageUp, Loader2, LogOut, Save, Settings, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AGENCIA_VACIA, COLOR_MARCA_DEFECTO, type Agencia } from "@/lib/propuestas/comun";
+import { AGENCIA_VACIA, coloresDocumento, type Agencia } from "@/lib/propuestas/comun";
 import { SelectorIdioma, useT } from "@/lib/i18n/idioma";
 import { NavPrincipal } from "../crm/Crm";
 import { BOTON_NEON, BOTON_PRIMARIO, INPUT_NEON } from "../diagnostico/estilosConsultor";
+import Markdown from "../diagnostico/Markdown";
 import { estiloMarca, FirmaYPie, Membrete } from "../propuestas/Membrete";
 import { invalidarAgencia } from "../propuestas/useAgencia";
 import { cx } from "../ui";
@@ -97,7 +98,7 @@ export default function Configuracion() {
       setA(datos);
       setOriginal(datos);
       invalidarAgencia();
-      setAviso({ ok: true, texto: c.guardado });
+      setAviso(j.aviso ? { ok: false, texto: j.aviso } : { ok: true, texto: c.guardado });
     } catch (e) {
       setAviso({ ok: false, texto: (e as Error).message });
     } finally {
@@ -171,18 +172,25 @@ export default function Configuracion() {
               </div>
               <span className="mt-1 block text-[11px] text-slate-500">{c.logoAyuda}</span>
             </Campo>
-            <Campo etiqueta={c.color}>
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={a.color_marca || COLOR_MARCA_DEFECTO}
-                  onChange={(e) => set("color_marca", e.target.value)}
-                  className="h-10 w-14 cursor-pointer rounded-lg border border-borde bg-transparent"
-                  aria-label={c.color}
-                />
-                <input value={a.color_marca ?? ""} placeholder={COLOR_MARCA_DEFECTO} onChange={(e) => set("color_marca", e.target.value || null)} className={cx(INPUT_NEON, "w-32 font-mono")} />
-              </div>
-            </Campo>
+            {(["color_marca", "color_acento"] as const).map((campo) => {
+              const efectivo = coloresDocumento(a)[campo === "color_marca" ? "marca" : "acento"];
+              const etiqueta = campo === "color_marca" ? c.color : c.colorAcento;
+              return (
+                <Campo key={campo} etiqueta={etiqueta}>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={efectivo}
+                      onChange={(e) => set(campo, e.target.value)}
+                      className="h-10 w-14 cursor-pointer rounded-lg border border-borde bg-transparent"
+                      aria-label={etiqueta}
+                    />
+                    <input value={a[campo] ?? ""} placeholder={efectivo} onChange={(e) => set(campo, e.target.value || null)} className={cx(INPUT_NEON, "w-32 font-mono")} />
+                  </div>
+                  <span className="mt-1 block text-[11px] text-slate-500">{campo === "color_marca" ? c.colorAyuda : c.colorAcentoAyuda}</span>
+                </Campo>
+              );
+            })}
           </Grupo>
 
           <Grupo titulo={c.legal}>
@@ -220,10 +228,7 @@ export default function Configuracion() {
           <p className="mb-2 text-xs font-semibold tracking-wide text-purple-300 uppercase">{c.vistaPrevia}</p>
           <div className="rounded-xl bg-white px-6 py-6 shadow-2xl shadow-black/40" style={estiloMarca(a)}>
             <Membrete agencia={a} para={ejemplo} fecha={new Date()} numero="P-EJEMPLO" idioma={t.locale === "en" ? "en" : "es"} />
-            <h2 className="mb-4 border-l-4 bg-slate-50 py-1.5 pl-3 font-display text-xl font-semibold text-slate-800" style={{ borderColor: "var(--marca)" }}>
-              1. {c.seccionEjemplo}
-            </h2>
-            <p className="text-sm text-slate-600">{c.textoEjemplo}</p>
+            <Markdown texto={`## 1. ${c.seccionEjemplo}\n\n${c.textoEjemplo}`} />
             <FirmaYPie agencia={a} para={ejemplo} idioma={t.locale === "en" ? "en" : "es"} />
           </div>
         </div>

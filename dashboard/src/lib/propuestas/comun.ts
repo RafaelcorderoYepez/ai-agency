@@ -15,8 +15,10 @@ export interface Agencia {
   direccion: string | null;
   /** data URL de la imagen (PNG, JPG, WebP o SVG). */
   logo: string | null;
-  /** #rrggbb: color de acento del documento. */
+  /** #rrggbb: color primario del documento (títulos, barra del membrete, total). */
   color_marca: string | null;
+  /** #rrggbb: acento (barras de sección, destacados, etiquetas). null = el primario. */
+  color_acento: string | null;
   firmante_nombre: string | null;
   firmante_cargo: string | null;
   validez_dias: number;
@@ -25,16 +27,27 @@ export interface Agencia {
 
 export const CAMPOS_AGENCIA = [
   "nombre_comercial", "lema", "razon_social", "identificador_fiscal", "email", "telefonos", "web", "direccion",
-  "logo", "color_marca", "firmante_nombre", "firmante_cargo", "validez_dias", "nota_confidencialidad",
+  "logo", "color_marca", "color_acento", "firmante_nombre", "firmante_cargo", "validez_dias", "nota_confidencialidad",
 ] as const;
 
 export const AGENCIA_VACIA: Agencia = {
   nombre_comercial: null, lema: null, razon_social: null, identificador_fiscal: null, email: null, telefonos: null,
-  web: null, direccion: null, logo: null, color_marca: null, firmante_nombre: null, firmante_cargo: null,
+  web: null, direccion: null, logo: null, color_marca: null, color_acento: null, firmante_nombre: null, firmante_cargo: null,
   validez_dias: 30, nota_confidencialidad: null,
 };
 
-export const COLOR_MARCA_DEFECTO = "#1d4ed8";
+// Marca Eje Operativo (marca/DESIGN-eje-operativo-light.md): azul marino y cobalto.
+export const COLOR_MARCA_DEFECTO = "#0f2942";
+export const COLOR_ACENTO_DEFECTO = "#1d63dc";
+
+/** Colores efectivos del documento. Sin acento propio: el primario si la agencia lo eligió (así un
+ *  color de marca único sigue viéndose igual), o el cobalto por defecto. */
+export function coloresDocumento(a: Pick<Agencia, "color_marca" | "color_acento">) {
+  return {
+    marca: a.color_marca || COLOR_MARCA_DEFECTO,
+    acento: a.color_acento || a.color_marca || COLOR_ACENTO_DEFECTO,
+  };
+}
 
 // ── País e impuesto, a partir de la moneda ───────────────────────────────────
 type Pais = "CL" | "PE" | "CO" | "MX" | "AR" | "ES" | null;

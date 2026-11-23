@@ -4,13 +4,20 @@ import { supabase } from "./supabase";
 
 /** Datos de la agencia; si la tabla aún no existe (migración pendiente), devuelve los campos vacíos. */
 export async function cargarAgencia(): Promise<{ agencia: Agencia; error?: string }> {
-  const { data, error } = await supabase().from("agencia").select(CAMPOS_AGENCIA.join(",")).eq("id", 1).maybeSingle<Agencia>();
+  let { data, error } = await supabase().from("agencia").select(CAMPOS_AGENCIA.join(",")).eq("id", 1).maybeSingle<Agencia>();
+  if (error && /color_acento/.test(error.message)) {
+    // Migración 2026-11-23 pendiente: se sigue funcionando sin el acento.
+    ({ data, error } = await supabase().from("agencia").select(CAMPOS_AGENCIA.filter((c) => c !== "color_acento").join(",")).eq("id", 1).maybeSingle<Agencia>());
+    if (!error) return { agencia: { ...AGENCIA_VACIA, ...(data ?? {}) }, error: ERROR_ACENTO };
+  }
   if (error) {
     const falta = /does not exist|could not find the table|schema cache/i.test(error.message);
     return { agencia: AGENCIA_VACIA, error: falta ? "Falta aplicar supabase/migraciones/2026-11-22_agencia_branding.sql en el SQL Editor de Supabase." : error.message };
   }
   return { agencia: { ...AGENCIA_VACIA, ...(data ?? {}) } };
 }
+
+export const ERROR_ACENTO = "Falta aplicar supabase/migraciones/2026-11-23_agencia_color_acento.sql en el SQL Editor de Supabase (color de acento).";
 
 const LOGO = /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
 const MAX_LOGO = 420_000; // ~300 KB de imagen en base64
@@ -38,7 +45,7 @@ export function sanearAgencia(b: Record<string, unknown>): { cambios: Partial<Ag
       cambios[campo] = v;
       continue;
     }
-    if (campo === "color_marca") {
+    if (campo === "color_marca" || campo === "color_acento") {
       if (!/^#[0-9a-fA-F]{6}$/.test(v)) return { error: "El color debe tener el formato #rrggbb." };
       cambios[campo] = v.toLowerCase();
       continue;
