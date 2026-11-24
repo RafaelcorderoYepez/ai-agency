@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
-import { cargarAgencia, ERROR_ACENTO, sanearAgencia } from "@/lib/servidor/agencia";
+import { avisoMigracion, cargarAgencia, esColumnaOpcional, sanearAgencia, sinOpcionales } from "@/lib/servidor/agencia";
 import { supabase } from "@/lib/servidor/supabase";
 
 // GET /api/agencia → datos y branding de la agencia (para el membrete y la firma de las propuestas).
@@ -23,12 +23,10 @@ export async function PUT(request: NextRequest) {
   if ("error" in r) return Response.json({ ok: false, error: r.error }, { status: 400 });
   let { error } = await supabase().from("agencia").upsert({ id: 1, ...r.cambios });
   let aviso: string | null = null;
-  if (error && /color_acento/.test(error.message)) {
-    // Migración 2026-11-23 pendiente: se guarda el resto y se avisa.
-    const { color_acento: _omitido, ...resto } = r.cambios;
-    void _omitido;
-    ({ error } = await supabase().from("agencia").upsert({ id: 1, ...resto }));
-    aviso = ERROR_ACENTO;
+  if (error && esColumnaOpcional(error.message)) {
+    // Migración de una columna opcional pendiente: se guarda el resto y se avisa.
+    aviso = avisoMigracion(error.message);
+    ({ error } = await supabase().from("agencia").upsert({ id: 1, ...sinOpcionales(r.cambios) }));
   }
   if (error) {
     const falta = /does not exist|could not find the table|schema cache/i.test(error.message);

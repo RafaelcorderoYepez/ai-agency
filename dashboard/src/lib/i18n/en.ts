@@ -448,6 +448,8 @@ export const en: Textos = {
     lema: "Tagline or short description",
     logo: "Logo",
     sinLogo: "No logo",
+    logoOscuro: "Logo for dark backgrounds",
+    logoOscuroAyuda: "Optional. Used in the survey's dark mode; if empty, the main logo is used.",
     subirLogo: "Upload logo",
     quitarLogo: "Remove",
     logoAyuda: "PNG, JPG, WebP or SVG up to 300 KB. Horizontal with a transparent background works best.",

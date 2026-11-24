@@ -12,7 +12,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/diagnostico
     const datos = await cargarConfig(id);
     if (!datos) return Response.json({ ok: false, error: `No existe el proyecto ${id}` }, { status: 404 });
     const { agencia: a } = await cargarAgencia();
-    const agencia = { nombre_comercial: a.nombre_comercial, lema: a.lema, logo: a.logo, web: a.web };
+    const agencia = { nombre_comercial: a.nombre_comercial, lema: a.lema, logo: a.logo, logo_oscuro: a.logo_oscuro, web: a.web };
     return Response.json({ ...datos, agencia }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return Response.json({ ok: false, error: (e as Error).message }, { status: 502 });

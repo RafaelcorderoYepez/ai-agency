@@ -451,6 +451,8 @@ export const es = {
     lema: "Lema o descripción breve",
     logo: "Logo",
     sinLogo: "Sin logo",
+    logoOscuro: "Logo para fondo oscuro",
+    logoOscuroAyuda: "Opcional. Se usa en el modo oscuro del survey; si falta, se usa el logo principal.",
     subirLogo: "Subir logo",
     quitarLogo: "Quitar",
     logoAyuda: "PNG, JPG, WebP o SVG de hasta 300 KB. Mejor horizontal y con fondo transparente.",

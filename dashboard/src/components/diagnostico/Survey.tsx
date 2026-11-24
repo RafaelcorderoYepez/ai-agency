@@ -148,10 +148,17 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
         <header className="border-b border-eje-borde bg-white oscuro:border-eje-celeste/15 oscuro:bg-eje-marino print:hidden">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-5 py-4">
             <div className="flex min-w-0 items-center gap-3">
+              {/* eslint-disable @next/next/no-img-element -- data URLs de Configuración */}
               {agencia?.logo && (
-                // eslint-disable-next-line @next/next/no-img-element -- data URL de Configuración
-                <img src={agencia.logo} alt="" className="size-10 shrink-0 rounded-lg object-contain oscuro:ring-1 oscuro:ring-eje-celeste/30" />
+                <img
+                  src={agencia.logo}
+                  alt=""
+                  className={cx("size-10 shrink-0 rounded-lg object-contain", agencia.logo_oscuro ? "oscuro:hidden" : "oscuro:ring-1 oscuro:ring-eje-celeste/30")}
+                />
               )}
+              {/* Versión para fondo oscuro (Configuración → Logo para fondo oscuro), solo en modo oscuro. */}
+              {agencia?.logo_oscuro && <img src={agencia.logo_oscuro} alt="" className="hidden size-10 shrink-0 rounded-lg object-contain oscuro:block" />}
+              {/* eslint-enable @next/next/no-img-element */}
               <div className="min-w-0">
                 <p className="truncate font-doc-titulo text-lg font-bold tracking-tight text-eje-marino oscuro:text-eje-nieve">
                   {agencia?.nombre_comercial || cfg.branding.titulo_header}

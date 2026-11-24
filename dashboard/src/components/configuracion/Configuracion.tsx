@@ -77,13 +77,43 @@ export default function Configuracion() {
   );
   const sinGuardar = JSON.stringify(a) !== JSON.stringify(original);
 
-  const subirLogo = (archivo: File | undefined) => {
+  const subirLogo = (campo: "logo" | "logo_oscuro", archivo: File | undefined) => {
     if (!archivo) return;
     if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(archivo.type)) return setAviso({ ok: false, texto: c.logoFormato });
     if (archivo.size > MAX_LOGO_BYTES) return setAviso({ ok: false, texto: c.logoGrande });
     const lector = new FileReader();
-    lector.onload = () => set("logo", String(lector.result));
+    lector.onload = () => set(campo, String(lector.result));
     lector.readAsDataURL(archivo);
+  };
+
+  // Logo principal (documentos y survey en claro) o versión para fondo oscuro (survey en modo oscuro).
+  const campoLogo = (campo: "logo" | "logo_oscuro") => {
+    const oscuro = campo === "logo_oscuro";
+    const valor = a[campo];
+    return (
+      <Campo etiqueta={oscuro ? c.logoOscuro : c.logo} ancho>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className={cx("grid h-16 w-40 place-items-center rounded-lg border border-borde p-1", oscuro ? "bg-[#091929]" : "bg-white")}>
+            {valor ? (
+              // eslint-disable-next-line @next/next/no-img-element -- data URL
+              <img src={valor} alt="" className="max-h-full max-w-full object-contain" />
+            ) : (
+              <span className="text-xs text-slate-400">{c.sinLogo}</span>
+            )}
+          </div>
+          <label className={cx(BOTON_NEON, "cursor-pointer")}>
+            <ImageUp className="size-4" /> {c.subirLogo}
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only" onChange={(e) => subirLogo(campo, e.target.files?.[0])} />
+          </label>
+          {valor && (
+            <button type="button" onClick={() => set(campo, null)} className="inline-flex items-center gap-1 text-xs text-rose-300/80 hover:text-rose-300">
+              <Trash2 className="size-3.5" /> {c.quitarLogo}
+            </button>
+          )}
+        </div>
+        <span className="mt-1 block text-[11px] text-slate-500">{oscuro ? c.logoOscuroAyuda : c.logoAyuda}</span>
+      </Campo>
+    );
   };
 
   const guardar = async () => {
@@ -150,28 +180,8 @@ export default function Configuracion() {
           <Grupo titulo={c.identidad} ayuda={c.identidadAyuda}>
             {texto("nombre_comercial", c.nombreComercial)}
             {texto("lema", c.lema)}
-            <Campo etiqueta={c.logo} ancho>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="grid h-16 w-40 place-items-center rounded-lg border border-borde bg-white p-1">
-                  {a.logo ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- data URL
-                    <img src={a.logo} alt="" className="max-h-full max-w-full object-contain" />
-                  ) : (
-                    <span className="text-xs text-slate-400">{c.sinLogo}</span>
-                  )}
-                </div>
-                <label className={cx(BOTON_NEON, "cursor-pointer")}>
-                  <ImageUp className="size-4" /> {c.subirLogo}
-                  <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only" onChange={(e) => subirLogo(e.target.files?.[0])} />
-                </label>
-                {a.logo && (
-                  <button type="button" onClick={() => set("logo", null)} className="inline-flex items-center gap-1 text-xs text-rose-300/80 hover:text-rose-300">
-                    <Trash2 className="size-3.5" /> {c.quitarLogo}
-                  </button>
-                )}
-              </div>
-              <span className="mt-1 block text-[11px] text-slate-500">{c.logoAyuda}</span>
-            </Campo>
+            {campoLogo("logo")}
+            {campoLogo("logo_oscuro")}
             {(["color_marca", "color_acento"] as const).map((campo) => {
               const efectivo = coloresDocumento(a)[campo === "color_marca" ? "marca" : "acento"];
               const etiqueta = campo === "color_marca" ? c.color : c.colorAcento;

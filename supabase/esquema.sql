@@ -249,6 +249,7 @@ create table if not exists public.agencia (
   direccion text null,
   -- Logo como data URL (PNG, JPG, WebP o SVG; máx. ~300 KB): evita configurar un bucket de Storage.
   logo text null,
+  logo_oscuro text null,                -- versión para fondos oscuros (survey en modo oscuro); null = logo
   color_marca text null,                -- color primario de los documentos, ej. #0f2942
   color_acento text null,               -- acento (barras de sección, destacados); null = el primario
   firmante_nombre text null,
