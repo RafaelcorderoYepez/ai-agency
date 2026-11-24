@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, LockKeyhole, Sparkles } from "lucide-react";
+import { Loader2, LockKeyhole } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { SelectorIdioma, useT } from "@/lib/i18n/idioma";
@@ -41,18 +41,17 @@ export default function FormLogin() {
             setCargando(false);
           }
         }}
-        className="w-full max-w-sm rounded-2xl border border-borde bg-panel/80 p-8 shadow-2xl shadow-fuchsia-950/40 backdrop-blur"
+        className="w-full max-w-sm rounded-2xl border border-borde bg-panel/80 p-8 shadow-2xl shadow-cyan-950/40 backdrop-blur"
       >
         <div className="mb-6 flex items-center gap-3">
-          <div className="grid size-11 place-items-center rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 shadow-lg shadow-fuchsia-900/50">
-            <Sparkles className="size-5 text-white" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- SVG estático de marca */}
+            <img src="/isotipo-malla-ai-oscuro.svg" alt="Malla AI" className="size-11 shrink-0 rounded-xl shadow-[0_0_16px_-2px_rgba(16,185,129,0.35)]" />
           <div>
             <h1 className="font-bold text-white">{t.titulo}</h1>
-            <p className="text-xs text-purple-300/70">{t.subtitulo}</p>
+            <p className="text-xs text-slate-400">{t.subtitulo}</p>
           </div>
         </div>
-        <label htmlFor="pw" className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-purple-200">
+        <label htmlFor="pw" className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-slate-200">
           <LockKeyhole className="size-3.5" /> {t.contrasena}
         </label>
         <input
@@ -62,13 +61,13 @@ export default function FormLogin() {
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="w-full rounded-xl border border-borde bg-black/40 px-3.5 py-2.5 text-white outline-none focus:border-fuchsia-400"
+          className="w-full rounded-xl border border-borde bg-black/40 px-3.5 py-2.5 text-white outline-none focus:border-cyan-400"
         />
         {error && <p role="alert" className="mt-3 text-sm text-rose-300">{error}</p>}
         <button
           type="submit"
           disabled={cargando || !password}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2.5 font-medium text-white shadow-lg shadow-fuchsia-950/50 transition hover:brightness-110 disabled:opacity-50"
+          className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 font-medium text-malla-tinta shadow-lg shadow-emerald-950/40 transition  disabled:opacity-50"
         >
           {cargando && <Loader2 className="size-4 animate-spin" />} {t.entrar}
         </button>

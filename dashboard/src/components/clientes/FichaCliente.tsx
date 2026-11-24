@@ -36,7 +36,7 @@ function Bloque({ titulo, icono, children, accion }: { titulo: string; icono?: R
   return (
     <section className="rounded-2xl border border-borde bg-black/20 p-4">
       <header className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-purple-300 uppercase">
+        <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-emerald-300 uppercase">
           {icono}
           {titulo}
         </h3>
@@ -285,7 +285,7 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
         aria-modal="true"
         aria-label={cliente.nombre_negocio}
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-3xl flex-col border-l border-purple-500/40 bg-fondo shadow-2xl shadow-fuchsia-950/60"
+        className="flex h-full w-full max-w-3xl flex-col border-l border-emerald-500/40 bg-fondo shadow-2xl shadow-cyan-950/60"
       >
         <header className="flex items-start gap-3 border-b border-borde p-5">
           <div className="min-w-0 flex-1">
@@ -337,7 +337,7 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
               <p className="text-sm text-slate-400">
                 {t.crm.sinPropuestaCliente}{" "}
                 {cliente.lead_id && (
-                  <Link href={`/crm?lead=${cliente.lead_id}`} className="text-fuchsia-300 hover:underline">
+                  <Link href={`/crm?lead=${cliente.lead_id}`} className="text-cyan-300 hover:underline">
                     {c.verLead} →
                   </Link>
                 )}
@@ -353,7 +353,7 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
           {/* Onboarding */}
           <Bloque titulo={c.onboarding} icono={<ClipboardCheck className="size-4" />} accion={<span className="text-xs text-slate-400">{c.progreso(hechas, tareas.length)}</span>}>
             <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-black/40">
-              <div className="h-full rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 transition-all" style={{ width: `${tareas.length ? (hechas / tareas.length) * 100 : 0}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 transition-all" style={{ width: `${tareas.length ? (hechas / tareas.length) * 100 : 0}%` }} />
             </div>
             <ul className="space-y-1">
               {tareas.map((x) => (
@@ -362,7 +362,7 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
                     type="checkbox"
                     checked={x.hecho}
                     onChange={(e) => guardarOnboarding(tareas.map((y) => (y.id === x.id ? { ...y, hecho: e.target.checked, fecha: e.target.checked ? hoyISO() : null } : y)))}
-                    className="size-4 accent-fuchsia-500"
+                    className="size-4 accent-cyan-500"
                     aria-label={textoTarea(x)}
                   />
                   <span className={cx("flex-1 text-sm", x.hecho ? "text-slate-500 line-through" : "text-slate-200")}>{textoTarea(x)}</span>
@@ -399,7 +399,7 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
             titulo={c.pagos}
             icono={<CircleDollarSign className="size-4" />}
             accion={
-              <a href={`/api/pagos/csv?cliente=${cliente.id}`} className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-fuchsia-300">
+              <a href={`/api/pagos/csv?cliente=${cliente.id}`} className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-cyan-300">
                 <Download className="size-3.5" /> CSV
               </a>
             }

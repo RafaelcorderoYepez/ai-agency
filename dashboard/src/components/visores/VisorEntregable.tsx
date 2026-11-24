@@ -27,13 +27,13 @@ export default function VisorEntregable({ proyecto, numero }: { proyecto: Proyec
   return (
     <div>
       <div className="mb-5 flex items-center gap-3">
-        <div className="grid size-9 place-items-center rounded-lg bg-gradient-to-br from-purple-500 to-fuchsia-600 text-white">
+        <div className="grid size-9 place-items-center rounded-lg bg-malla-insignia ring-1 ring-emerald-500/40 text-white">
           <Icono className="size-4" />
         </div>
         <h2 className="text-xl font-semibold text-white">
           {t.dashboard.entregable} · {agente.numero}. {t.agentes[agente.numero].nombre}
         </h2>
-        <code className="text-xs text-fuchsia-300">{agente.columna}</code>
+        <code className="text-xs text-cyan-300">{agente.columna}</code>
       </div>
       {agente.numero === 1 && <VisorInvestigador datos={proyecto.output_research!} />}
       {agente.numero === 2 && <VisorMarketing datos={proyecto.output_copy!} />}

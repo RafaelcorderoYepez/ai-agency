@@ -38,7 +38,7 @@ const aFormulario = (l: Lead): Formulario => ({
 function Bloque({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl border border-borde bg-black/20 p-4">
-      <h3 className="mb-3 text-xs font-semibold tracking-wide text-purple-300 uppercase">{titulo}</h3>
+      <h3 className="mb-3 text-xs font-semibold tracking-wide text-emerald-300 uppercase">{titulo}</h3>
       {children}
     </section>
   );
@@ -227,7 +227,7 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
         aria-modal="true"
         aria-label={lead.nombre_negocio}
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-2xl flex-col border-l border-purple-500/40 bg-fondo shadow-2xl shadow-fuchsia-950/60"
+        className="flex h-full w-full max-w-2xl flex-col border-l border-emerald-500/40 bg-fondo shadow-2xl shadow-cyan-950/60"
       >
         {/* Cabecera */}
         <header className="flex items-start gap-3 border-b border-borde p-5">
@@ -439,19 +439,19 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
               </div>
               {p.nombre_maps && (
                 <>
-                  <p className="text-xs text-purple-300">{c.nombreMaps}</p>
+                  <p className="text-xs text-emerald-300">{c.nombreMaps}</p>
                   <p className="mb-3 text-sm text-slate-400">{p.nombre_maps}</p>
                 </>
               )}
               {p.motivo_calificacion && (
                 <>
-                  <p className="text-xs text-purple-300">{c.motivo}</p>
+                  <p className="text-xs text-emerald-300">{c.motivo}</p>
                   <p className="mb-3 text-sm text-slate-300">{p.motivo_calificacion}</p>
                 </>
               )}
               {lead.gancho && (
                 <>
-                  <p className="text-xs text-purple-300">{c.gancho}</p>
+                  <p className="text-xs text-emerald-300">{c.gancho}</p>
                   <p className="text-sm text-slate-300">{lead.gancho}</p>
                 </>
               )}
@@ -489,17 +489,17 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
               </div>
             </form>
             {!actividades ? (
-              <Loader2 className="size-5 animate-spin text-purple-300" />
+              <Loader2 className="size-5 animate-spin text-emerald-300" />
             ) : !actividades.length ? (
               <p className="text-sm text-slate-500 italic">{c.sinHistorial}</p>
             ) : (
-              <ol className="relative space-y-3 border-l border-purple-500/30 pl-4">
+              <ol className="relative space-y-3 border-l border-emerald-500/30 pl-4">
                 {actividades.map((a) => (
                   <li key={a.id}>
-                    <span className="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-fuchsia-500" />
+                    <span className="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-cyan-500" />
                     <p className="text-xs text-slate-500">
                       {new Date(a.created_at).toLocaleString(t.locale, { dateStyle: "medium", timeStyle: "short" })} ·{" "}
-                      <span className="font-medium text-purple-200">{describir(a)}</span>
+                      <span className="font-medium text-slate-200">{describir(a)}</span>
                     </p>
                     {a.descripcion && <p className="mt-0.5 text-sm whitespace-pre-line text-slate-300">{a.descripcion}</p>}
                     {a.datos.mensaje && <p className="mt-1 rounded-lg bg-emerald-950/30 px-2.5 py-1.5 text-xs whitespace-pre-line text-emerald-100/80">{a.datos.mensaje}</p>}

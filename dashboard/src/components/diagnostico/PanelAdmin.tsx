@@ -84,12 +84,12 @@ function Consola({ proyectoId }: { proyectoId: number }) {
       <header className="sticky top-0 z-30 border-b border-borde bg-fondo/85 backdrop-blur-xl print:hidden">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 shadow-lg shadow-fuchsia-900/50">
+            <div className="grid size-10 place-items-center rounded-xl bg-malla-insignia ring-1 ring-emerald-500/40 shadow-[0_0_16px_-2px_rgba(16,185,129,0.35)]">
               <ClipboardList className="size-5 text-white" />
             </div>
             <div>
               <h1 className="text-lg leading-tight font-bold text-white">{a.titulo}</h1>
-              <p className="text-xs text-purple-300/70">{cfg ? `${cfg.branding.subtitulo_header} · ${a.proyecto(proyectoId)}` : a.proyecto(proyectoId)}</p>
+              <p className="text-xs text-slate-400">{cfg ? `${cfg.branding.subtitulo_header} · ${a.proyecto(proyectoId)}` : a.proyecto(proyectoId)}</p>
             </div>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -100,7 +100,7 @@ function Consola({ proyectoId }: { proyectoId: number }) {
             <Link href={`/diagnostico/${proyectoId}`} target="_blank" className={BOTON_NEON}>
               {a.verSurvey} <ArrowUpRight className="size-3.5" />
             </Link>
-            <button type="button" onClick={salir} className="grid size-10 place-items-center rounded-xl border border-borde text-purple-200 transition hover:border-purple-400" title={t.comun.cerrarSesion}>
+            <button type="button" onClick={salir} className="grid size-10 place-items-center rounded-xl border border-borde text-slate-200 transition hover:border-emerald-400" title={t.comun.cerrarSesion}>
               <LogOut className="size-4" />
             </button>
           </div>
@@ -155,7 +155,7 @@ function Consola({ proyectoId }: { proyectoId: number }) {
                     </option>
                   ))}
                 </select>
-                <button type="button" onClick={cargar} className="grid size-10 place-items-center rounded-xl border border-borde text-purple-200 transition hover:border-purple-400" title={t.comun.recargar}>
+                <button type="button" onClick={cargar} className="grid size-10 place-items-center rounded-xl border border-borde text-slate-200 transition hover:border-emerald-400" title={t.comun.recargar}>
                   <RefreshCw className="size-4" />
                 </button>
               </div>
@@ -164,9 +164,9 @@ function Consola({ proyectoId }: { proyectoId: number }) {
             <div className="mb-6 grid gap-4 sm:grid-cols-3">
               {kpis.map(({ titulo, valor, icono: Icono }) => (
                 <div key={titulo} className="rounded-2xl border border-borde bg-panel/80 p-5">
-                  <div className="flex items-center justify-between text-xs text-purple-300">
+                  <div className="flex items-center justify-between text-xs text-emerald-300">
                     {titulo}
-                    <Icono className="size-4 text-fuchsia-400" />
+                    <Icono className="size-4 text-cyan-400" />
                   </div>
                   <p className="mt-2 text-3xl font-bold text-white tabular-nums">{lista ? valor : "–"}</p>
                 </div>
@@ -175,18 +175,18 @@ function Consola({ proyectoId }: { proyectoId: number }) {
 
             <section className="overflow-hidden rounded-2xl border border-borde bg-panel/80">
               {!lista ? (
-                <div className="flex justify-center py-16 text-purple-300">
+                <div className="flex justify-center py-16 text-emerald-300">
                   <Loader2 className="size-6 animate-spin" />
                 </div>
               ) : !filtrados.length ? (
                 <div className="py-16 text-center text-sm text-slate-500">
-                  <FileText className="mx-auto mb-3 size-8 text-purple-500/50" />
+                  <FileText className="mx-auto mb-3 size-8 text-emerald-500/50" />
                   {lista.length ? a.ningunoEstado : a.sinDiagnosticos}
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-borde text-xs text-purple-300 uppercase">
+                    <thead className="border-b border-borde text-xs text-emerald-300 uppercase">
                       <tr>
                         <th className="px-4 py-3 font-medium">{a.fecha}</th>
                         <th className="px-4 py-3 font-medium">{a.cliente}</th>

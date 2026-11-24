@@ -33,7 +33,7 @@ export function NavPrincipal({ activa }: { activa: "agentes" | "crm" | "clientes
           aria-current={activa === id ? "page" : undefined}
           className={cx(
             "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition",
-            activa === id ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-900/40" : "text-slate-400 hover:bg-white/5 hover:text-slate-200",
+            activa === id ? "bg-emerald-500 hover:bg-emerald-400 text-malla-tinta shadow-lg shadow-emerald-950/40" : "text-slate-400 hover:bg-white/5 hover:text-slate-200",
           )}
         >
           <Icono className="size-4" /> {etiqueta}
@@ -177,12 +177,12 @@ export default function Crm() {
       <header className="sticky top-0 z-30 border-b border-borde bg-fondo/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 shadow-lg shadow-fuchsia-900/50">
+            <div className="grid size-10 place-items-center rounded-xl bg-malla-insignia ring-1 ring-emerald-500/40 shadow-[0_0_16px_-2px_rgba(16,185,129,0.35)]">
               <Kanban className="size-5 text-white" />
             </div>
             <div>
               <h1 className="text-lg leading-tight font-bold text-white">{c.titulo}</h1>
-              <p className="text-xs text-purple-300/70">{c.subtitulo}</p>
+              <p className="text-xs text-slate-400">{c.subtitulo}</p>
             </div>
           </div>
           <NavPrincipal activa="crm" />
@@ -206,10 +206,10 @@ export default function Crm() {
                 </option>
               ))}
             </select>
-            <button type="button" onClick={cargar} className="grid size-10 place-items-center rounded-xl border border-borde text-purple-200 transition hover:border-purple-400" title={t.comun.recargar}>
+            <button type="button" onClick={cargar} className="grid size-10 place-items-center rounded-xl border border-borde text-slate-200 transition hover:border-emerald-400" title={t.comun.recargar}>
               <RefreshCw className="size-4" />
             </button>
-            <button type="button" onClick={salir} className="grid size-10 place-items-center rounded-xl border border-borde text-purple-200 transition hover:border-purple-400" title={t.comun.cerrarSesion}>
+            <button type="button" onClick={salir} className="grid size-10 place-items-center rounded-xl border border-borde text-slate-200 transition hover:border-emerald-400" title={t.comun.cerrarSesion}>
               <LogOut className="size-4" />
             </button>
           </div>
@@ -235,13 +235,13 @@ export default function Crm() {
               onClick={() => alerta && setSoloHoy((v) => !v)}
               className={cx(
                 "rounded-2xl border bg-panel/80 p-4 text-left",
-                alerta ? "cursor-pointer hover:border-fuchsia-400" : "cursor-default",
-                alerta && soloHoy ? "border-fuchsia-400" : "border-borde",
+                alerta ? "cursor-pointer hover:border-cyan-400" : "cursor-default",
+                alerta && soloHoy ? "border-cyan-400" : "border-borde",
               )}
             >
-              <div className="flex items-center justify-between text-xs text-purple-300">
+              <div className="flex items-center justify-between text-xs text-emerald-300">
                 {titulo}
-                <Icono className={cx("size-4", alerta && valor ? "text-rose-400" : "text-fuchsia-400")} />
+                <Icono className={cx("size-4", alerta && valor ? "text-rose-400" : "text-cyan-400")} />
               </div>
               <p className="mt-1.5 text-3xl font-bold text-white tabular-nums">{leads ? valor : "–"}</p>
             </button>
@@ -260,7 +260,7 @@ export default function Crm() {
                   setVista(v);
                   localStorage.setItem(CLAVE_VISTA, v);
                 }}
-                className={cx("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm", vista === v ? "bg-purple-600 text-white" : "text-slate-400 hover:text-white")}
+                className={cx("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm", vista === v ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white")}
               >
                 {v === "tablero" ? <Columns3 className="size-4" /> : <List className="size-4" />} {v === "tablero" ? c.tablero : c.lista}
               </button>
@@ -278,8 +278,8 @@ export default function Crm() {
               </option>
             ))}
           </select>
-          <label className={cx(BOTON_NEON, "h-10 cursor-pointer", soloHoy && "border-fuchsia-400 text-fuchsia-200")}>
-            <input type="checkbox" checked={soloHoy} onChange={(e) => setSoloHoy(e.target.checked)} className="accent-fuchsia-500" />
+          <label className={cx(BOTON_NEON, "h-10 cursor-pointer", soloHoy && "border-cyan-400 text-cyan-200")}>
+            <input type="checkbox" checked={soloHoy} onChange={(e) => setSoloHoy(e.target.checked)} className="accent-cyan-500" />
             {c.soloHoy}
           </label>
           <div className="ml-auto flex flex-wrap gap-2">
@@ -293,12 +293,12 @@ export default function Crm() {
         </div>
 
         {!leads ? (
-          <div className="flex justify-center py-20 text-purple-300">
+          <div className="flex justify-center py-20 text-emerald-300">
             <Loader2 className="size-6 animate-spin" />
           </div>
         ) : !leads.length ? (
-          <div className="rounded-2xl border border-dashed border-purple-500/40 p-12 text-center text-slate-400">
-            <Users className="mx-auto mb-3 size-8 text-fuchsia-400" />
+          <div className="rounded-2xl border border-dashed border-emerald-500/40 p-12 text-center text-slate-400">
+            <Users className="mx-auto mb-3 size-8 text-cyan-400" />
             {c.vacio}
           </div>
         ) : vista === "tablero" ? (
@@ -350,14 +350,14 @@ function Tarjeta({ lead, proyecto, onAbrir }: { lead: Lead; proyecto?: string; o
         e.dataTransfer.effectAllowed = "move";
       }}
       onClick={onAbrir}
-      className="w-full cursor-grab rounded-xl border border-borde bg-panel p-3 text-left transition hover:border-purple-400 active:cursor-grabbing"
+      className="w-full cursor-grab rounded-xl border border-borde bg-panel p-3 text-left transition hover:border-emerald-400 active:cursor-grabbing"
     >
       <div className="flex items-start gap-2.5">
         <Score valor={lead.score} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-white">{lead.nombre_negocio}</p>
           {lead.direccion && <p className="truncate text-xs text-slate-500">{lead.direccion}</p>}
-          {proyecto && <p className="truncate text-[11px] text-purple-300/60">{proyecto}</p>}
+          {proyecto && <p className="truncate text-[11px] text-slate-400">{proyecto}</p>}
         </div>
         <TipoTelefono lead={lead} />
       </div>
@@ -398,7 +398,7 @@ function Tablero({ leads, todos, nombreProyecto, onAbrir, onMover }: {
             }}
             className={cx(
               "flex w-72 shrink-0 flex-col rounded-2xl border bg-black/20 transition",
-              sobre === etapa ? "border-fuchsia-400 bg-fuchsia-500/5" : "border-borde",
+              sobre === etapa ? "border-cyan-400 bg-cyan-500/5" : "border-borde",
             )}
           >
             <header className="flex items-center justify-between gap-2 border-b border-borde px-3 py-2.5">
@@ -426,7 +426,7 @@ function TablaLeads({ leads, todos, nombreProyecto, onAbrir }: { leads: Lead[]; 
     <section className="overflow-hidden rounded-2xl border border-borde bg-panel/80">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-borde text-xs text-purple-300 uppercase">
+          <thead className="border-b border-borde text-xs text-emerald-300 uppercase">
             <tr>
               <th className="px-4 py-3 font-medium">{c.colScore}</th>
               <th className="px-4 py-3 font-medium">{c.colNegocio}</th>
@@ -507,10 +507,10 @@ function ModalNuevoLead({ proyectos, proyectoInicial, onCerrar, onCreado, onSesi
             setEnviando(false);
           }
         }}
-        className="w-full max-w-lg space-y-3 rounded-2xl border border-purple-500/40 bg-panel p-6 shadow-2xl shadow-fuchsia-950/60"
+        className="w-full max-w-lg space-y-3 rounded-2xl border border-emerald-500/40 bg-panel p-6 shadow-2xl shadow-cyan-950/60"
       >
         <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
-          <Plus className="size-5 text-fuchsia-400" /> {c.modalTitulo}
+          <Plus className="size-5 text-cyan-400" /> {c.modalTitulo}
         </h2>
         <label className="block">
           <span className="mb-1 block text-xs text-slate-400">{c.proyecto}</span>

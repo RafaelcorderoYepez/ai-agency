@@ -110,7 +110,7 @@ export default function EntregablesCliente({ cliente, api, onCambio, onError }: 
   const controles = (
     <div className="space-y-2">
       <label className="flex items-start gap-2 text-sm text-slate-200">
-        <input type="checkbox" checked={incluirLanding} onChange={(e) => setIncluirLanding(e.target.checked)} disabled={generando} className="mt-0.5 size-4 accent-fuchsia-500" />
+        <input type="checkbox" checked={incluirLanding} onChange={(e) => setIncluirLanding(e.target.checked)} disabled={generando} className="mt-0.5 size-4 accent-cyan-500" />
         <span>
           {c.incluirLanding}
           <span className="block text-xs text-slate-500">{c.incluirLandingAyuda}</span>
@@ -121,14 +121,14 @@ export default function EntregablesCliente({ cliente, api, onCambio, onError }: 
           {generando ? <Loader2 className="size-4 animate-spin" /> : fecha ? <RefreshCw className="size-4" /> : <Hammer className="size-4" />}
           {fecha ? c.regenerarEntregables : c.generarEntregables}
         </button>
-        {generando && <span className="text-xs text-fuchsia-200">{c.generando(segundos)}</span>}
+        {generando && <span className="text-xs text-cyan-200">{c.generando(segundos)}</span>}
         {!generando && cliente.estado === "onboarding" && permitido && <span className="text-xs text-slate-500">{c.pasaAConstruccion}</span>}
       </div>
       {!permitido && <p className="text-xs text-amber-300/90">{c.noDisponible(c.estados[cliente.estado])}</p>}
     </div>
   );
 
-  if (cargando) return <Loader2 className="size-5 animate-spin text-purple-300" />;
+  if (cargando) return <Loader2 className="size-5 animate-spin text-emerald-300" />;
   if (!datos) {
     return (
       <div className="space-y-3">
@@ -198,7 +198,7 @@ export default function EntregablesCliente({ cliente, api, onCambio, onError }: 
           <ul className="space-y-1.5 text-sm">
             {r.modulos_implementados.map((m, i) => (
               <li key={`${m.modulo}-${i}`} className="flex gap-2">
-                <Boxes className="mt-0.5 size-4 shrink-0 text-fuchsia-300" />
+                <Boxes className="mt-0.5 size-4 shrink-0 text-cyan-300" />
                 <span>
                   <span className="font-medium text-slate-100">{m.modulo}</span>
                   {m.disparador && <span className="ml-1.5 rounded border border-borde px-1.5 text-[11px] text-slate-400">{m.disparador}</span>}

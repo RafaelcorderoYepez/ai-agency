@@ -22,7 +22,7 @@ export const en: Textos = {
     consejoPdf: "When printing, choose “Save as PDF”. In Chrome and Edge the document already hides the date and “about:blank” and keeps its colors; in other browsers, untick “Headers and footers”.",
   },
   login: {
-    titulo: "Your Agency inside AI",
+    titulo: "Malla AI",
     subtitulo: "Consultant access",
     contrasena: "Password",
     entrar: "Sign in",
@@ -36,7 +36,7 @@ export const en: Textos = {
     "5.2": { nombre: "Diagnostic Configurator", frase: "Configures the niche's diagnostic & presales app" },
   },
   dashboard: {
-    titulo: "Your Agency inside AI",
+    titulo: "Malla AI",
     subtitulo: "5-agent pipeline · n8n + Claude + Supabase",
     refrescar: "Refresh from Supabase",
     cargando: "Loading projects…",

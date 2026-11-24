@@ -17,8 +17,8 @@ function enlaceWhatsApp(lead: Lead): string | null {
 }
 
 function colorScore(s: number) {
-  if (s >= 80) return "from-emerald-500 to-teal-500 text-white";
-  if (s >= 65) return "from-purple-500 to-fuchsia-500 text-white";
+  if (s >= 80) return "from-emerald-400 to-teal-400 text-malla-tinta";
+  if (s >= 65) return "from-emerald-500 to-cyan-500 text-malla-tinta";
   return "from-slate-600 to-slate-500 text-slate-100";
 }
 
@@ -51,7 +51,7 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
           { k: t.encontrados, v: pb?.total_encontrados ?? pb?.total_crudos ?? "—" },
         ].map((m) => (
           <div key={m.k} className="rounded-2xl border border-borde bg-panel/80 p-4">
-            <p className="text-xs text-purple-300">{m.k}</p>
+            <p className="text-xs text-emerald-300">{m.k}</p>
             <p className="mt-1 text-2xl font-bold text-white">{m.v}</p>
           </div>
         ))}
@@ -59,7 +59,7 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
 
       {pb && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-          <Search className="size-3.5 text-purple-400" /> {t.busquedas} ({pb.fuente}):
+          <Search className="size-3.5 text-emerald-400" /> {t.busquedas} ({pb.fuente}):
           {pb.busquedas?.map((b) => <Etiqueta key={b}>{b}</Etiqueta>)}
           {pb.avisos?.map((a) => <Etiqueta key={a} tono="ambar">{a}</Etiqueta>)}
         </div>
@@ -76,7 +76,7 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
                 value={filtro}
                 onChange={(e) => setFiltro(e.target.value)}
                 placeholder={t.buscar}
-                className="h-8 w-56 rounded-lg border border-borde bg-black/30 pr-3 pl-8 text-xs text-slate-200 outline-none focus:border-fuchsia-400"
+                className="h-8 w-56 rounded-lg border border-borde bg-black/30 pr-3 pl-8 text-xs text-slate-200 outline-none focus:border-cyan-400"
               />
             </div>
             <label className="flex h-8 items-center gap-1.5 rounded-lg border border-borde bg-black/30 px-2.5 text-xs text-slate-400">
@@ -99,7 +99,7 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-xs text-purple-300 uppercase">
+              <thead className="text-xs text-emerald-300 uppercase">
                 <tr className="border-b border-borde">
                   <th className="py-2 pr-3 font-medium">Score</th>
                   <th className="py-2 pr-3 font-medium">{t.negocio}</th>
@@ -134,7 +134,7 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
                         <td className="py-3 pr-3 text-xs whitespace-nowrap">
                           {l.telefono && (
                             <a href={`tel:${l.telefono.replace(/\s/g, "")}`} onClick={(e) => e.stopPropagation()} className="flex items-center gap-1.5 text-slate-300 hover:text-white">
-                              <Phone className="size-3.5 text-purple-400" /> {l.telefono}
+                              <Phone className="size-3.5 text-emerald-400" /> {l.telefono}
                             </a>
                           )}
                           {l.sitio_web && (
@@ -145,7 +145,7 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
                               onClick={(e) => e.stopPropagation()}
                               className="mt-1 flex max-w-48 items-center gap-1.5 truncate text-blue-300 hover:underline"
                             >
-                              <Globe className="size-3.5 shrink-0 text-purple-400" /> {dominio(l.sitio_web)}
+                              <Globe className="size-3.5 shrink-0 text-emerald-400" /> {dominio(l.sitio_web)}
                             </a>
                           )}
                           {l.email && <p className="mt-1 text-slate-400">{l.email}</p>}
@@ -189,7 +189,7 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
                           <td colSpan={5} className="pr-3 pb-4">
                             <div className="flex flex-wrap items-start gap-4 rounded-xl border border-borde bg-black/30 p-4">
                               <div className="min-w-64 flex-1">
-                                <p className="mb-1 text-xs text-purple-300">{t.motivo}</p>
+                                <p className="mb-1 text-xs text-emerald-300">{t.motivo}</p>
                                 <p className="text-sm text-slate-300">{l.motivo_calificacion}</p>
                               </div>
                               <div className="flex gap-2">
@@ -199,7 +199,7 @@ export default function VisorProspectador({ datos }: { datos: Leads }) {
                                     href={l.sitio_web}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/30 px-2.5 py-1 text-xs text-purple-200 hover:border-fuchsia-400"
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 px-2.5 py-1 text-xs text-slate-200 hover:border-cyan-400"
                                   >
                                     <ExternalLink className="size-3.5" /> Web
                                   </a>

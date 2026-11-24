@@ -12,11 +12,16 @@
 }
 
 @theme inline {
-  --color-fondo: #090514;
-  --color-panel: #110a24;
-  --color-borde: #2a1a4a;
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Dashboard interno: marca Malla AI oscura (marca/DESIGN-malla-ai-dark.md) */
+  --color-fondo: #090d16;
+  --color-panel: #111827;
+  --color-borde: #1f2937;
+  --color-malla-tinta: #090d16;
+  --color-malla-insignia: #1e293b;
+  --color-malla-estructura: #334155;
+  --font-sans: var(--fuente-inter);
+  --font-mono: var(--fuente-jetbrains);
+  --font-titulo: var(--fuente-grotesk);
   /* App de diagnóstico (fuentes cargadas en src/app/diagnostico/layout.tsx) */
   --font-manrope: var(--fuente-manrope);
   --font-display: var(--fuente-fraunces);
@@ -58,8 +63,8 @@ html {
 body {
   background-color: var(--color-fondo);
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgb(168 85 247 / 0.18), transparent),
-    radial-gradient(ellipse 50% 40% at 100% 100%, rgb(217 70 239 / 0.08), transparent);
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgb(16 185 129 / 0.07), transparent),
+    radial-gradient(ellipse 50% 40% at 100% 100%, rgb(6 182 212 / 0.05), transparent);
   background-attachment: fixed;
   color: rgb(226 232 240);
 }
@@ -67,15 +72,28 @@ body {
 /* Scrollbars discretas en el tema oscuro */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(88 28 135 / 0.6) transparent;
+  scrollbar-color: rgb(51 65 85 / 0.8) transparent;
+}
+
+/* Títulos del dashboard en Space Grotesk (Malla AI). Las clases font-* explícitas (documentos y
+   survey con la marca Eje Operativo) tienen prioridad sobre esta regla base. */
+@layer base {
+  h1, h2, h3 {
+    font-family: var(--fuente-grotesk), system-ui, sans-serif;
+  }
 }
 
 @keyframes pulso-neon {
-  0%, 100% { box-shadow: 0 0 0 0 rgb(217 70 239 / 0.45); }
-  50% { box-shadow: 0 0 22px 2px rgb(217 70 239 / 0.35); }
+  /* Cian = "en proceso" en la semántica de estados de Malla AI */
+  0%, 100% { box-shadow: 0 0 0 0 rgb(6 182 212 / 0.45); }
+  50% { box-shadow: 0 0 22px 2px rgb(6 182 212 / 0.35); }
 }
 .pulso-neon {
   animation: pulso-neon 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulso-neon { animation: none; }
 }
 
 /* ── Menú de accesibilidad del survey (components/diagnostico/Accesibilidad.tsx) ──

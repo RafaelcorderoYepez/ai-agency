@@ -160,18 +160,18 @@ export default function Clientes() {
       <header className="sticky top-0 z-30 border-b border-borde bg-fondo/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 shadow-lg shadow-fuchsia-900/50">
+            <div className="grid size-10 place-items-center rounded-xl bg-malla-insignia ring-1 ring-emerald-500/40 shadow-[0_0_16px_-2px_rgba(16,185,129,0.35)]">
               <Briefcase className="size-5 text-white" />
             </div>
             <div>
               <h1 className="text-lg leading-tight font-bold text-white">{c.titulo}</h1>
-              <p className="text-xs text-purple-300/70">{c.subtitulo}</p>
+              <p className="text-xs text-slate-400">{c.subtitulo}</p>
             </div>
           </div>
           <NavPrincipal activa="clientes" />
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <SelectorIdioma variante="neon" />
-            <button type="button" onClick={cargar} className="grid size-10 place-items-center rounded-xl border border-borde text-purple-200 transition hover:border-purple-400" title={t.comun.recargar}>
+            <button type="button" onClick={cargar} className="grid size-10 place-items-center rounded-xl border border-borde text-slate-200 transition hover:border-emerald-400" title={t.comun.recargar}>
               <RefreshCw className="size-4" />
             </button>
             <button
@@ -180,7 +180,7 @@ export default function Clientes() {
                 await fetch("/api/diagnostico/sesion", { method: "DELETE" });
                 router.replace("/login");
               }}
-              className="grid size-10 place-items-center rounded-xl border border-borde text-purple-200 transition hover:border-purple-400"
+              className="grid size-10 place-items-center rounded-xl border border-borde text-slate-200 transition hover:border-emerald-400"
               title={t.comun.cerrarSesion}
             >
               <LogOut className="size-4" />
@@ -204,10 +204,10 @@ export default function Clientes() {
             const abierto = !!d && detalle === d;
             const contenido = (
               <>
-                <div className="flex items-center justify-between text-xs text-purple-300">
+                <div className="flex items-center justify-between text-xs text-emerald-300">
                   {titulo}
                   <span className="flex items-center gap-1">
-                    <Icono className={cx("size-4", alerta ? "text-rose-400" : "text-fuchsia-400")} />
+                    <Icono className={cx("size-4", alerta ? "text-rose-400" : "text-cyan-400")} />
                     {d && <ChevronDown className={cx("size-4 text-slate-500 transition", abierto && "rotate-180")} />}
                   </span>
                 </div>
@@ -224,9 +224,9 @@ export default function Clientes() {
                 {sub && <p className="text-xs text-slate-400 tabular-nums">{sub}</p>}
               </>
             );
-            const clase = cx("rounded-2xl border bg-panel/80 p-4 text-left", alerta ? "border-rose-500/50" : "border-borde", abierto && "border-fuchsia-400 ring-1 ring-fuchsia-400/50");
+            const clase = cx("rounded-2xl border bg-panel/80 p-4 text-left", alerta ? "border-rose-500/50" : "border-borde", abierto && "border-cyan-400 ring-1 ring-cyan-400/50");
             return d ? (
-              <button key={titulo} type="button" aria-expanded={abierto} onClick={() => setDetalle(abierto ? null : d)} className={cx(clase, "transition hover:border-purple-400")}>
+              <button key={titulo} type="button" aria-expanded={abierto} onClick={() => setDetalle(abierto ? null : d)} className={cx(clase, "transition hover:border-emerald-400")}>
                 {contenido}
               </button>
             ) : (
@@ -239,9 +239,9 @@ export default function Clientes() {
 
         {/* Detalle desplegable de "Por cobrar" o "Pagos vencidos": qué cliente debe cuánto, en su moneda. */}
         {detalle && (
-          <section className="mb-5 flex max-h-[28rem] flex-col overflow-hidden rounded-2xl border border-fuchsia-400/40 bg-panel/80">
+          <section className="mb-5 flex max-h-[28rem] flex-col overflow-hidden rounded-2xl border border-cyan-400/40 bg-panel/80">
             <header className="flex items-center justify-between gap-2 border-b border-borde px-4 py-3">
-              <h2 className="text-sm font-semibold tracking-wide text-purple-200 uppercase">{detalle === "porCobrar" ? c.detallePorCobrar : c.detalleVencidos}</h2>
+              <h2 className="text-sm font-semibold tracking-wide text-slate-200 uppercase">{detalle === "porCobrar" ? c.detallePorCobrar : c.detalleVencidos}</h2>
               <button type="button" onClick={() => setDetalle(null)} className="text-slate-400 hover:text-white" aria-label={t.comun.cerrar}>
                 <X className="size-4" />
               </button>
@@ -249,7 +249,7 @@ export default function Clientes() {
             {/* Altura máxima con scroll propio: 15 o 50 filas no empujan el resto de la página. */}
             <div className="min-h-0 flex-1 overflow-auto">
               <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 border-b border-borde bg-panel text-xs text-purple-300 uppercase">
+                <thead className="sticky top-0 border-b border-borde bg-panel text-xs text-emerald-300 uppercase">
                   {detalle === "porCobrar" ? (
                     <tr>
                       <th className="px-4 py-2.5 font-medium">{c.colCliente}</th>
@@ -337,8 +337,8 @@ export default function Clientes() {
                 aria-pressed={activo}
                 onClick={() => setFiltroEstado(activo ? null : estado)}
                 className={cx(
-                  "rounded-2xl border bg-panel/80 p-3 text-left transition hover:border-purple-400",
-                  activo ? "border-fuchsia-400 ring-1 ring-fuchsia-400/50" : "border-borde",
+                  "rounded-2xl border bg-panel/80 p-3 text-left transition hover:border-emerald-400",
+                  activo ? "border-cyan-400 ring-1 ring-cyan-400/50" : "border-borde",
                   !enEstado.length && "opacity-60",
                 )}
               >
@@ -355,7 +355,7 @@ export default function Clientes() {
 
         <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
           {filtroEstado && (
-            <button type="button" onClick={() => setFiltroEstado(null)} className="mr-auto inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/60 bg-fuchsia-500/10 px-3 py-1 text-xs text-fuchsia-200">
+            <button type="button" onClick={() => setFiltroEstado(null)} className="mr-auto inline-flex items-center gap-1.5 rounded-full border border-cyan-400/60 bg-cyan-500/10 px-3 py-1 text-xs text-cyan-200">
               {c.filtrando(c.estados[filtroEstado])} <X className="size-3.5" />
             </button>
           )}
@@ -376,26 +376,26 @@ export default function Clientes() {
           </label>
           <a
             href={`/api/pagos/csv?sep=${encodeURIComponent(sep)}`}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-borde px-3 text-sm text-purple-200 transition hover:border-purple-400 hover:bg-purple-500/10"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-borde px-3 text-sm text-slate-200 transition hover:border-emerald-400 hover:bg-emerald-500/10"
           >
             <Download className="size-4" /> {c.exportarCsv}
           </a>
         </div>
 
         {!clientes ? (
-          <div className="flex justify-center py-20 text-purple-300">
+          <div className="flex justify-center py-20 text-emerald-300">
             <Loader2 className="size-6 animate-spin" />
           </div>
         ) : !todos.length ? (
-          <div className="rounded-2xl border border-dashed border-purple-500/40 p-12 text-center text-slate-400">
-            <Briefcase className="mx-auto mb-3 size-8 text-fuchsia-400" />
+          <div className="rounded-2xl border border-dashed border-emerald-500/40 p-12 text-center text-slate-400">
+            <Briefcase className="mx-auto mb-3 size-8 text-cyan-400" />
             {c.vacio}
           </div>
         ) : (
           <section className="overflow-hidden rounded-2xl border border-borde bg-panel/80">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-borde text-xs text-purple-300 uppercase">
+                <thead className="border-b border-borde text-xs text-emerald-300 uppercase">
                   <tr>
                     <th className="px-4 py-3 font-medium">{c.colCliente}</th>
                     <th className="px-4 py-3 font-medium">{c.colEstado}</th>
@@ -438,7 +438,7 @@ export default function Clientes() {
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
                             <div className="h-1.5 w-20 overflow-hidden rounded-full bg-black/40">
-                              <div className="h-full rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500" style={{ width: `${tareas.length ? (hechas / tareas.length) * 100 : 0}%` }} />
+                              <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500" style={{ width: `${tareas.length ? (hechas / tareas.length) * 100 : 0}%` }} />
                             </div>
                             <span className="text-xs text-slate-400 tabular-nums">
                               {hechas}/{tareas.length}

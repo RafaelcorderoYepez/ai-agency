@@ -175,7 +175,7 @@ export default function PropuestaIA({ propuesta, negocio, fecha, para, numero, l
           </section>
 
           <section>
-            <h4 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-purple-300 uppercase"><Lock className="size-3.5" /> {t.comercial.notasInternas}</h4>
+            <h4 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-300 uppercase"><Lock className="size-3.5" /> {t.comercial.notasInternas}</h4>
             <Lista items={propuesta.notas_internas} vacio={c.ninguno} />
           </section>
         </aside>

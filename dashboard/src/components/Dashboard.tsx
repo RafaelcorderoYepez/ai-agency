@@ -210,12 +210,11 @@ export default function Dashboard() {
       <header className="sticky top-0 z-30 border-b border-borde bg-fondo/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 shadow-lg shadow-fuchsia-900/50">
-              <Sparkles className="size-5 text-white" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element -- SVG estático de marca */}
+            <img src="/isotipo-malla-ai-oscuro.svg" alt="Malla AI" className="size-10 shrink-0 rounded-xl shadow-[0_0_16px_-2px_rgba(16,185,129,0.35)]" />
             <div>
               <h1 className="text-lg leading-tight font-bold text-white">{td.titulo}</h1>
-              <p className="text-xs text-purple-300/70">{td.subtitulo}</p>
+              <p className="text-xs text-slate-400">{td.subtitulo}</p>
             </div>
           </div>
 
@@ -237,7 +236,7 @@ export default function Dashboard() {
               type="button"
               onClick={refrescar}
               disabled={!activoId || !!ejecutando}
-              className="grid size-10 place-items-center rounded-xl border border-borde text-purple-200 transition hover:border-purple-400 disabled:opacity-40"
+              className="grid size-10 place-items-center rounded-xl border border-borde text-slate-200 transition hover:border-emerald-400 disabled:opacity-40"
               title={td.refrescar}
             >
               <RefreshCw className="size-4" />
@@ -248,7 +247,7 @@ export default function Dashboard() {
                 await fetch("/api/diagnostico/sesion", { method: "DELETE" });
                 router.replace("/login");
               }}
-              className="grid size-10 place-items-center rounded-xl border border-borde text-purple-200 transition hover:border-purple-400"
+              className="grid size-10 place-items-center rounded-xl border border-borde text-slate-200 transition hover:border-emerald-400"
               title={t.comun.cerrarSesion}
             >
               <LogOut className="size-4" />
@@ -265,17 +264,17 @@ export default function Dashboard() {
         )}
 
         {cargando ? (
-          <div className="flex items-center gap-3 text-purple-300">
+          <div className="flex items-center gap-3 text-emerald-300">
             <Loader2 className="size-5 animate-spin" /> {td.cargando}
           </div>
         ) : !proyectos.length ? (
-          <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-purple-500/40 p-10 text-center">
-            <Sparkles className="mx-auto mb-4 size-8 text-fuchsia-400" />
+          <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-emerald-500/40 p-10 text-center">
+            <Sparkles className="mx-auto mb-4 size-8 text-cyan-400" />
             <p className="mb-5 text-slate-300">{td.sinProyectos}</p>
             <button
               type="button"
               onClick={() => setModalAbierto(true)}
-              className="rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-2.5 font-medium text-white"
+              className="rounded-xl bg-emerald-500 hover:bg-emerald-400 px-5 py-2.5 font-medium text-malla-tinta"
             >
               {td.nuevoProyecto}
             </button>
@@ -284,9 +283,9 @@ export default function Dashboard() {
           <>
             {proyecto && (
               <div className="mb-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="font-mono text-sm text-purple-400">#{proyecto.id}</span>
+                <span className="font-mono text-sm text-emerald-400">#{proyecto.id}</span>
                 <h2 className="text-2xl font-semibold text-white">{proyecto.nicho_objetivo}</h2>
-                <span className="rounded-full border border-fuchsia-500/40 bg-fuchsia-500/10 px-3 py-0.5 font-mono text-xs text-fuchsia-200">
+                <span className="rounded-full border border-cyan-500/40 bg-cyan-500/10 px-3 py-0.5 font-mono text-xs text-cyan-200">
                   {proyecto.estado ?? td.sinEstado}
                 </span>
               </div>
@@ -314,7 +313,7 @@ export default function Dashboard() {
                     }
                   />
                   {i < AGENTES.length - 1 && (
-                    <ChevronRight className="absolute top-1/2 -right-4 z-10 hidden size-4 -translate-y-1/2 text-purple-500/60 xl:block" />
+                    <ChevronRight className="absolute top-1/2 -right-4 z-10 hidden size-4 -translate-y-1/2 text-emerald-500/60 xl:block" />
                   )}
                 </div>
               ))}

@@ -17,7 +17,7 @@ const MAX_LOGO_BYTES = 300 * 1024;
 function Grupo({ titulo, ayuda, children }: { titulo: string; ayuda?: string; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl border border-borde bg-panel/80 p-5">
-      <h2 className="text-sm font-semibold tracking-wide text-purple-200 uppercase">{titulo}</h2>
+      <h2 className="text-sm font-semibold tracking-wide text-slate-200 uppercase">{titulo}</h2>
       {ayuda && <p className="mt-1 text-xs text-slate-500">{ayuda}</p>}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">{children}</div>
     </section>
@@ -57,7 +57,7 @@ export default function Configuracion() {
 
   if (!a) {
     return (
-      <div className="grid min-h-screen place-items-center text-purple-300">
+      <div className="grid min-h-screen place-items-center text-emerald-300">
         <Loader2 className="size-6 animate-spin" />
       </div>
     );
@@ -143,12 +143,12 @@ export default function Configuracion() {
       <header className="sticky top-0 z-30 border-b border-borde bg-fondo/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 shadow-lg shadow-fuchsia-900/50">
+            <div className="grid size-10 place-items-center rounded-xl bg-malla-insignia ring-1 ring-emerald-500/40 shadow-[0_0_16px_-2px_rgba(16,185,129,0.35)]">
               <Settings className="size-5 text-white" />
             </div>
             <div>
               <h1 className="text-lg leading-tight font-bold text-white">{c.titulo}</h1>
-              <p className="text-xs text-purple-300/70">{c.subtitulo}</p>
+              <p className="text-xs text-slate-400">{c.subtitulo}</p>
             </div>
           </div>
           <NavPrincipal activa="configuracion" />
@@ -160,7 +160,7 @@ export default function Configuracion() {
                 await fetch("/api/diagnostico/sesion", { method: "DELETE" });
                 router.replace("/login");
               }}
-              className="grid size-10 place-items-center rounded-xl border border-borde text-purple-200 transition hover:border-purple-400"
+              className="grid size-10 place-items-center rounded-xl border border-borde text-slate-200 transition hover:border-emerald-400"
               title={t.comun.cerrarSesion}
             >
               <LogOut className="size-4" />
@@ -235,7 +235,7 @@ export default function Configuracion() {
 
         {/* Vista previa en vivo del membrete y la firma */}
         <div className="xl:sticky xl:top-24">
-          <p className="mb-2 text-xs font-semibold tracking-wide text-purple-300 uppercase">{c.vistaPrevia}</p>
+          <p className="mb-2 text-xs font-semibold tracking-wide text-emerald-300 uppercase">{c.vistaPrevia}</p>
           <div className="rounded-xl bg-white px-6 py-6 shadow-2xl shadow-black/40" style={estiloMarca(a)}>
             <Membrete agencia={a} para={ejemplo} fecha={new Date()} numero="P-EJEMPLO" idioma={t.locale === "en" ? "en" : "es"} />
             <Markdown texto={`## 1. ${c.seccionEjemplo}\n\n${c.textoEjemplo}`} />

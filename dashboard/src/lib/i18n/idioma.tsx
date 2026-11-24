@@ -51,9 +51,9 @@ export function SelectorIdioma({ variante }: { variante: "neon" | "claro" }) {
   const t = TEXTOS[idioma];
   const caja =
     variante === "neon"
-      ? "border-borde bg-panel text-purple-200"
+      ? "border-borde bg-panel text-slate-200"
       : "border-eje-contorno bg-white text-eje-marino oscuro:border-eje-celeste/25 oscuro:bg-eje-marino oscuro:text-eje-contorno";
-  const activo = variante === "neon" ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white" : "bg-eje-marino text-white oscuro:bg-eje-celeste-claro oscuro:text-eje-noche";
+  const activo = variante === "neon" ? "bg-emerald-500 hover:bg-emerald-400 text-malla-tinta" : "bg-eje-marino text-white oscuro:bg-eje-celeste-claro oscuro:text-eje-noche";
   return (
     <div role="group" aria-label={t.comun.idioma} className={`flex h-9 items-center gap-0.5 rounded-lg border p-0.5 print:hidden ${caja}`}>
       <Languages className="mx-1 size-3.5 opacity-70" aria-hidden />

@@ -17,7 +17,7 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
   return (
     <div className="space-y-5">
       {/* Portada ejecutiva */}
-      <div className="rounded-2xl border border-purple-500/40 bg-gradient-to-br from-purple-950/80 via-panel to-fuchsia-950/40 p-7">
+      <div className="rounded-2xl border border-emerald-500/40 bg-gradient-to-br from-emerald-950/40 via-panel to-cyan-950/30 p-7">
         <div className="mb-3 flex flex-wrap gap-2">
           {sol?.nombre_sistema && <Etiqueta>{sol.nombre_sistema}</Etiqueta>}
           {piloto?.duracion && <Etiqueta tono="verde">{t.piloto}: {piloto.duracion.split(/[(.]/)[0].trim()}</Etiqueta>}
@@ -25,7 +25,7 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
         </div>
         <h3 className="text-2xl leading-snug font-bold text-white">{datos.titulo_propuesta}</h3>
         <div className="mt-5 flex gap-3 rounded-xl bg-black/30 p-4">
-          <Stethoscope className="mt-0.5 size-5 shrink-0 text-fuchsia-400" />
+          <Stethoscope className="mt-0.5 size-5 shrink-0 text-cyan-400" />
           <Parrafo>{datos.diagnostico_situacion_actual}</Parrafo>
         </div>
       </div>
@@ -46,18 +46,18 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
         {/* Fases del piloto */}
         <Panel titulo={t.fases} icono={<CalendarRange className="size-4" />}>
           {piloto?.duracion && <Parrafo className="mb-4 text-slate-400">{piloto.duracion}</Parrafo>}
-          <ol className="relative space-y-4 border-l border-purple-500/40 pl-5">
+          <ol className="relative space-y-4 border-l border-emerald-500/40 pl-5">
             {(piloto?.fases_implementacion ?? []).map((f, i) => (
               <li key={i}>
-                <span className="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-fuchsia-500 shadow shadow-fuchsia-500" />
-                <p className="text-xs font-semibold text-fuchsia-300">{f.semana}</p>
+                <span className="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-cyan-500 shadow shadow-cyan-500" />
+                <p className="text-xs font-semibold text-cyan-300">{f.semana}</p>
                 <p className="text-sm text-slate-300">{f.hito}</p>
               </li>
             ))}
           </ol>
           {piloto?.kpis_exito?.length ? (
             <div className="mt-5">
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-purple-300 uppercase">
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-emerald-300 uppercase">
                 <Gauge className="size-3.5" /> {t.kpis}
               </p>
               <Lista items={piloto.kpis_exito} marcador="◆" />
@@ -82,7 +82,7 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
                     </tr>
                   ) : f.v ? (
                     <tr key={i} className="border-t border-borde/60 align-top">
-                      <td className="w-40 py-3 pr-4 text-xs font-medium text-purple-300">{f.k}</td>
+                      <td className="w-40 py-3 pr-4 text-xs font-medium text-emerald-300">{f.k}</td>
                       <td className="py-3 whitespace-pre-line text-slate-300">{f.v}</td>
                     </tr>
                   ) : null,
@@ -119,7 +119,7 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
                   className="flex w-full items-center justify-between gap-3 bg-black/30 px-4 py-3 text-left text-sm text-white hover:bg-white/5"
                 >
                   <span>“{o.objecion}”</span>
-                  <ChevronDown className={cx("size-4 shrink-0 text-purple-400 transition", objecionAbierta === i && "rotate-180")} />
+                  <ChevronDown className={cx("size-4 shrink-0 text-emerald-400 transition", objecionAbierta === i && "rotate-180")} />
                 </button>
                 {objecionAbierta === i && (
                   <div className="border-t border-borde px-4 py-3">
@@ -136,7 +136,7 @@ export default function VisorComercial({ datos }: { datos: Propuesta }) {
             <ol className="space-y-2.5">
               {(datos.proximos_pasos ?? []).map((p, i) => (
                 <li key={i} className="flex gap-3 text-sm text-slate-300">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-purple-600 text-xs font-bold text-white">{i + 1}</span>
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white">{i + 1}</span>
                   <span className="pt-0.5">{p.replace(/^Paso \d+:\s*/i, "")}</span>
                 </li>
               ))}

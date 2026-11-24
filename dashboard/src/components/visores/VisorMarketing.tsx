@@ -40,7 +40,7 @@ export default function VisorMarketing({ datos }: { datos: Copy }) {
         (lp ? (
           <Panel>
             <div className="mx-auto max-w-3xl py-6 text-center">
-              <h3 className="bg-gradient-to-r from-white via-purple-100 to-fuchsia-200 bg-clip-text text-3xl leading-tight font-bold text-transparent">
+              <h3 className="bg-gradient-to-r from-white via-emerald-100 to-cyan-200 bg-clip-text text-3xl leading-tight font-bold text-transparent">
                 {lp.titular_principal}
               </h3>
               <Parrafo className="mx-auto mt-4 max-w-2xl text-base">{lp.subtitular}</Parrafo>
@@ -48,7 +48,7 @@ export default function VisorMarketing({ datos }: { datos: Copy }) {
                 <Lista items={lp.bullets_beneficios} marcador="✦" />
               </div>
               {lp.llamado_a_la_accion && (
-                <span className="mt-7 inline-block rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-6 py-3 font-semibold text-white shadow-lg shadow-fuchsia-900/50">
+                <span className="mt-7 inline-block rounded-xl bg-emerald-500 hover:bg-emerald-400 px-6 py-3 font-semibold text-malla-tinta shadow-lg shadow-emerald-950/40">
                   {lp.llamado_a_la_accion}
                 </span>
               )}
@@ -76,7 +76,7 @@ export default function VisorMarketing({ datos }: { datos: Copy }) {
               accion={<BotonCopiar texto={`${t.asunto}: ${e.asunto ?? ""}\n\n${e.cuerpo ?? ""}`} />}
             >
               <p className="mb-3 text-sm">
-                <span className="text-purple-300">{t.asunto}: </span>
+                <span className="text-emerald-300">{t.asunto}: </span>
                 <span className="font-medium text-white">{e.asunto}</span>
               </p>
               <Parrafo>{e.cuerpo}</Parrafo>
@@ -111,15 +111,15 @@ export default function VisorMarketing({ datos }: { datos: Copy }) {
           {(datos.anuncios_meta_google ?? []).map((a, i) => (
             <Panel key={i} titulo={a.plataforma ?? t.anuncio(i + 1)} icono={<Megaphone className="size-4" />}>
               {a.gancho_visual && (
-                <div className="mb-4 rounded-xl border border-dashed border-purple-500/40 bg-purple-500/5 p-3">
-                  <p className="mb-1 text-xs text-purple-300">{t.gancho}</p>
+                <div className="mb-4 rounded-xl border border-dashed border-emerald-500/40 bg-emerald-500/5 p-3">
+                  <p className="mb-1 text-xs text-emerald-300">{t.gancho}</p>
                   <Parrafo>{a.gancho_visual}</Parrafo>
                 </div>
               )}
               {a.copy_principal && (
                 <div className="mb-3">
                   <div className="mb-1 flex items-center justify-between">
-                    <p className="text-xs text-purple-300">{t.copyPrincipal}</p>
+                    <p className="text-xs text-emerald-300">{t.copyPrincipal}</p>
                     <BotonCopiar texto={a.copy_principal} />
                   </div>
                   <Parrafo>{a.copy_principal}</Parrafo>
@@ -127,13 +127,13 @@ export default function VisorMarketing({ datos }: { datos: Copy }) {
               )}
               {a.titulo_anuncio && (
                 <p className="text-sm">
-                  <span className="text-purple-300">{t.tituloAnuncio}: </span>
+                  <span className="text-emerald-300">{t.tituloAnuncio}: </span>
                   <span className="font-semibold text-white">{a.titulo_anuncio}</span>
                 </p>
               )}
               {a.titulares?.length ? (
                 <div className="mb-4">
-                  <p className="mb-2 text-xs text-purple-300">{t.titulares}</p>
+                  <p className="mb-2 text-xs text-emerald-300">{t.titulares}</p>
                   <ul className="space-y-1.5">
                     {a.titulares.map((t) => (
                       <li key={t} className="flex items-center justify-between gap-3 rounded-lg bg-black/30 px-3 py-2 text-sm text-blue-300">
@@ -145,7 +145,7 @@ export default function VisorMarketing({ datos }: { datos: Copy }) {
               ) : null}
               {a.descripciones?.length ? (
                 <div>
-                  <p className="mb-2 text-xs text-purple-300">{t.descripciones}</p>
+                  <p className="mb-2 text-xs text-emerald-300">{t.descripciones}</p>
                   <ul className="space-y-1.5">
                     {a.descripciones.map((t) => (
                       <li key={t} className="flex items-center justify-between gap-3 rounded-lg bg-black/30 px-3 py-2 text-sm text-slate-300">

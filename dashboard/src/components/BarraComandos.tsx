@@ -15,7 +15,7 @@ export interface LineaLog {
 
 
 const COLOR: Record<LineaLog["tipo"], string> = {
-  cmd: "text-fuchsia-300",
+  cmd: "text-cyan-300",
   info: "text-slate-400",
   ok: "text-emerald-300",
   error: "text-rose-300",
@@ -65,15 +65,15 @@ export default function BarraComandos({ log, ocupado, onComando }: {
   }
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-purple-500/30 bg-[#06030e]/95 font-mono backdrop-blur-xl">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-emerald-500/30 bg-[#06030e]/95 font-mono backdrop-blur-xl">
       <div className="mx-auto max-w-[1500px] px-6">
         <button
           type="button"
           onClick={() => setAbierta((a) => !a)}
-          className="flex w-full items-center gap-2 py-2 text-xs text-purple-300/80 hover:text-purple-200"
+          className="flex w-full items-center gap-2 py-2 text-xs text-slate-400 hover:text-slate-200"
         >
           <Terminal className="size-3.5" /> {t.consola.titulo}
-          {ocupado && <Loader2 className="size-3.5 animate-spin text-fuchsia-400" />}
+          {ocupado && <Loader2 className="size-3.5 animate-spin text-cyan-400" />}
           <ChevronUp className={cx("ml-auto size-4 transition", !abierta && "rotate-180")} />
         </button>
 
@@ -102,15 +102,15 @@ export default function BarraComandos({ log, ocupado, onComando }: {
           }}
         >
           {sugerencias.length > 0 && (
-            <div className="absolute bottom-full left-0 mb-2 min-w-72 rounded-xl border border-purple-500/40 bg-panel p-1 shadow-xl">
+            <div className="absolute bottom-full left-0 mb-2 min-w-72 rounded-xl border border-emerald-500/40 bg-panel p-1 shadow-xl">
               {sugerencias.map((s) => (
                 <button
                   key={s.comando}
                   type="button"
                   onClick={() => enviar(s.comando)}
-                  className="flex w-full items-center justify-between gap-6 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-purple-500/15"
+                  className="flex w-full items-center justify-between gap-6 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-emerald-500/15"
                 >
-                  <span className="text-fuchsia-300">{s.comando}</span>
+                  <span className="text-cyan-300">{s.comando}</span>
                   <span className="text-xs text-slate-500">{s.ayuda}</span>
                 </button>
               ))}
@@ -144,7 +144,7 @@ export default function BarraComandos({ log, ocupado, onComando }: {
             }}
             placeholder="/research, /copy, /prospectar, /propuesta, /construir…"
             spellCheck={false}
-            className="flex-1 bg-transparent text-sm text-slate-100 caret-fuchsia-400 outline-none placeholder:text-slate-700"
+            className="flex-1 bg-transparent text-sm text-slate-100 caret-cyan-400 outline-none placeholder:text-slate-700"
           />
         </form>
       </div>

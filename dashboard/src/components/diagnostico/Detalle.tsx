@@ -37,7 +37,7 @@ function Tarjeta({ titulo, icono, children, accion }: { titulo: string; icono?: 
   return (
     <section className="rounded-2xl border border-borde bg-panel/80 p-5 backdrop-blur">
       <header className="mb-4 flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-purple-200 uppercase">
+        <h3 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-slate-200 uppercase">
           {icono}
           {titulo}
         </h3>
@@ -205,12 +205,12 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
                 .filter(([, v]) => v)
                 .map(([k, v]) => (
                   <div key={k} className="grid grid-cols-[110px_1fr] gap-2">
-                    <dt className="text-xs text-purple-300">{k}</dt>
+                    <dt className="text-xs text-emerald-300">{k}</dt>
                     <dd className="break-words text-slate-200">{v}</dd>
                   </div>
                 ))}
             </dl>
-            <label className="mt-4 block text-xs text-purple-300">
+            <label className="mt-4 block text-xs text-emerald-300">
               {td.estado}
               <select value={estado} onChange={(e) => setEstado(e.target.value as EstadoDiagnostico)} className={cx(INPUT_NEON, "mt-1 bg-panel")}>
                 {ESTADOS_DIAGNOSTICO.map((e) => (
@@ -229,7 +229,7 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
               <button
                 type="button"
                 onClick={() => setDetalle(detalleInicial(config, r))}
-                className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-fuchsia-300"
+                className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-cyan-300"
                 title={td.restablecerAyuda}
               >
                 <RotateCcw className="size-3.5" /> {td.restablecer}
@@ -244,7 +244,7 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
                       aria-label={td.concepto}
                       value={conceptoVisible(l)}
                       onChange={(e) => setLinea(l.id, { concepto: e.target.value })}
-                      className="w-full truncate rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-sm text-slate-200 hover:border-borde focus:border-fuchsia-400 focus:outline-none"
+                      className="w-full truncate rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-sm text-slate-200 hover:border-borde focus:border-cyan-400 focus:outline-none"
                     />
                     <span className="px-1.5 text-[11px] text-slate-500">{td.categorias[l.categoria]}</span>
                   </div>
@@ -272,7 +272,7 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
                 onClick={() =>
                   setDetalle((x) => ({ ...x, lineas: [...x.lineas, { id: `extra-${Date.now()}`, concepto: td.conceptoNuevo, categoria: "otro", monto: 0 }] }))
                 }
-                className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-sm text-fuchsia-300 hover:bg-fuchsia-500/10"
+                className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-sm text-cyan-300 hover:bg-cyan-500/10"
               >
                 <Plus className="size-4" /> {td.anadirLinea}
               </button>
@@ -296,7 +296,7 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
               </div>
               <div className="flex items-baseline justify-between pt-2">
                 <span className="font-semibold text-white">{td.total}</span>
-                <span className="bg-gradient-to-r from-purple-200 to-fuchsia-300 bg-clip-text text-2xl font-bold text-transparent tabular-nums">{$(total(detalle))}</span>
+                <span className="bg-gradient-to-r from-emerald-200 to-cyan-300 bg-clip-text text-2xl font-bold text-transparent tabular-nums">{$(total(detalle))}</span>
               </div>
             </div>
           </Tarjeta>
@@ -323,7 +323,7 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
                   onClick={() => setPestana(c)}
                   className={cx(
                     "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition",
-                    c === pestana ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-900/40" : "text-slate-400 hover:bg-white/5 hover:text-slate-200",
+                    c === pestana ? "bg-emerald-500 hover:bg-emerald-400 text-malla-tinta shadow-lg shadow-emerald-950/40" : "text-slate-400 hover:bg-white/5 hover:text-slate-200",
                   )}
                 >
                   {c === "propuesta_md" && <FileText className="size-3.5" />}
@@ -339,7 +339,7 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
                     type="button"
                     aria-pressed={idiomaDoc === i}
                     onClick={() => setIdiomaDoc(i)}
-                    className={cx("rounded-md px-2 py-1 text-xs font-semibold uppercase", idiomaDoc === i ? "bg-purple-600 text-white" : "text-slate-400 hover:text-white")}
+                    className={cx("rounded-md px-2 py-1 text-xs font-semibold uppercase", idiomaDoc === i ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white")}
                   >
                     {i}
                   </button>

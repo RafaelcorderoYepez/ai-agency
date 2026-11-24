@@ -5,8 +5,8 @@ import { useT } from "@/lib/i18n/idioma";
 import { cx } from "../ui";
 
 export const COLOR_ESTADO_CLIENTE: Record<EstadoCliente, string> = {
-  onboarding: "border-sky-500/40 bg-sky-500/10 text-sky-300",
-  construccion: "border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-200",
+  onboarding: "border-indigo-400/50 bg-indigo-500/15 text-indigo-200",
+  construccion: "border-cyan-500/40 bg-cyan-500/10 text-cyan-200",
   piloto: "border-amber-500/40 bg-amber-500/10 text-amber-300",
   activo: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
   pausado: "border-slate-500/50 bg-slate-500/10 text-slate-300",

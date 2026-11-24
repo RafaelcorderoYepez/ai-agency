@@ -67,11 +67,11 @@ function BloqueSubagente({ sub, proyecto, ejecutando, ocupado, onEjecutar }: {
   return (
     <div className="mt-4 rounded-xl border border-borde bg-black/20 p-3" onClick={(e) => e.stopPropagation()}>
       <div className="flex items-center gap-2 text-xs">
-        <ClipboardList className="size-3.5 text-fuchsia-300" />
+        <ClipboardList className="size-3.5 text-cyan-300" />
         <span className="font-medium text-slate-200">
           {sub.numero} {t.agentes[sub.numero].nombre}
         </span>
-        <span className={cx("ml-auto flex items-center gap-1", ejecutando ? "text-fuchsia-300" : completado ? "text-emerald-300" : "text-slate-500")}>
+        <span className={cx("ml-auto flex items-center gap-1", ejecutando ? "text-cyan-300" : completado ? "text-emerald-300" : "text-slate-500")}>
           {ejecutando ? (
             <>
               <Loader2 className="size-3 animate-spin" /> <Cronometro inicio={ejecutando} />
@@ -90,7 +90,7 @@ function BloqueSubagente({ sub, proyecto, ejecutando, ocupado, onEjecutar }: {
             href={`/diagnostico/${proyecto.id}`}
             target="_blank"
             rel="noopener"
-            className="flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3 py-1.5 text-xs font-medium text-white shadow-lg shadow-fuchsia-950/50 hover:brightness-110"
+            className="flex items-center justify-center gap-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3 py-1.5 text-xs font-medium text-malla-tinta shadow-lg shadow-emerald-950/40 "
           >
             <ExternalLink className="size-3.5" /> {t.tarjeta.abrirDiagnostico}
           </a>
@@ -99,7 +99,7 @@ function BloqueSubagente({ sub, proyecto, ejecutando, ocupado, onEjecutar }: {
           type="button"
           onClick={onEjecutar}
           disabled={!proyecto || ocupado || bloqueado}
-          className="flex items-center justify-center gap-2 rounded-lg border border-purple-500/40 px-3 py-1.5 text-xs text-purple-200 transition hover:bg-purple-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex items-center justify-center gap-2 rounded-lg border border-emerald-500/40 px-3 py-1.5 text-xs text-slate-200 transition hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {ejecutando ? <Loader2 className="size-3.5 animate-spin" /> : completado ? <RotateCcw className="size-3.5" /> : <Play className="size-3.5" />}
           {ejecutando ? t.tarjeta.generandoConfig : completado ? t.tarjeta.regenerarConfig : t.tarjeta.generarConfig}
@@ -129,12 +129,12 @@ export default function TarjetaAgente({ agente, proyecto, ejecutando, ocupado, s
   const bloqueado = !completado && pendientes.length > 0;
 
   const estado = ejecutando
-    ? { texto: tt.ejecutando, clase: "text-fuchsia-300", icono: <Loader2 className="size-3.5 animate-spin" /> }
+    ? { texto: tt.ejecutando, clase: "text-cyan-300", icono: <Loader2 className="size-3.5 animate-spin" /> }
     : completado
       ? { texto: tt.completado, clase: "text-emerald-300", icono: <CheckCircle2 className="size-3.5" /> }
       : bloqueado
         ? { texto: tt.bloqueado, clase: "text-slate-500", icono: <Lock className="size-3.5" /> }
-        : { texto: tt.listo, clase: "text-purple-300", icono: <Circle className="size-3.5" /> };
+        : { texto: tt.listo, clase: "text-emerald-300", icono: <Circle className="size-3.5" /> };
 
   return (
     <article
@@ -143,11 +143,11 @@ export default function TarjetaAgente({ agente, proyecto, ejecutando, ocupado, s
         "group flex h-full flex-col rounded-2xl border p-4 transition",
         completado && "cursor-pointer",
         ejecutando
-          ? "pulso-neon border-fuchsia-400 bg-fuchsia-950/30"
+          ? "pulso-neon border-cyan-400 bg-cyan-950/30"
           : seleccionada
-            ? "border-fuchsia-400 bg-gradient-to-b from-purple-900/40 to-panel shadow-lg shadow-fuchsia-950/50"
+            ? "border-cyan-400 bg-gradient-to-b from-emerald-900/30 to-panel shadow-lg shadow-emerald-950/50"
             : completado
-              ? "border-purple-500/40 bg-panel hover:border-purple-400"
+              ? "border-emerald-500/40 bg-panel hover:border-emerald-400"
               : "border-borde bg-panel/60",
       )}
     >
@@ -155,12 +155,12 @@ export default function TarjetaAgente({ agente, proyecto, ejecutando, ocupado, s
         <div
           className={cx(
             "grid size-10 place-items-center rounded-xl",
-            completado || ejecutando ? "bg-gradient-to-br from-purple-500 to-fuchsia-600 text-white" : "bg-white/5 text-purple-300",
+            completado || ejecutando ? "bg-malla-insignia ring-1 ring-emerald-500/40 text-white" : "bg-white/5 text-emerald-300",
           )}
         >
           <Icono className="size-5" />
         </div>
-        <code className="rounded-md border border-borde bg-black/40 px-2 py-0.5 text-xs text-fuchsia-300">{agente.comando}</code>
+        <code className="rounded-md border border-borde bg-black/40 px-2 py-0.5 text-xs text-cyan-300">{agente.comando}</code>
       </div>
 
       <h3 className="font-semibold text-white">
@@ -172,7 +172,7 @@ export default function TarjetaAgente({ agente, proyecto, ejecutando, ocupado, s
         {estado.icono}
         {estado.texto}
         {ejecutando && (
-          <span className="ml-auto text-fuchsia-200">
+          <span className="ml-auto text-cyan-200">
             <Cronometro inicio={ejecutando} /> <span className="text-slate-500">/ {agente.duracion}</span>
           </span>
         )}
@@ -197,8 +197,8 @@ export default function TarjetaAgente({ agente, proyecto, ejecutando, ocupado, s
           className={cx(
             "flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
             completado
-              ? "border border-purple-500/40 text-purple-200 hover:bg-purple-500/10"
-              : "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-950/50 hover:brightness-110",
+              ? "border border-emerald-500/40 text-slate-200 hover:bg-emerald-500/10"
+              : "bg-emerald-500 hover:bg-emerald-400 text-malla-tinta shadow-lg shadow-emerald-950/40 ",
           )}
         >
           {ejecutando ? (

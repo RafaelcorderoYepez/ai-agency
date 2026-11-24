@@ -22,7 +22,7 @@ export const es = {
     consejoPdf: "Al imprimir, elige «Guardar como PDF». En Chrome y Edge el documento ya oculta la fecha y «about:blank» y conserva los colores; en otros navegadores, desmarca «Encabezados y pies de página».",
   },
   login: {
-    titulo: "Tu Agencia dentro de la IA",
+    titulo: "Malla AI",
     subtitulo: "Acceso de consultor",
     contrasena: "Contraseña",
     entrar: "Entrar",
@@ -36,7 +36,7 @@ export const es = {
     "5.2": { nombre: "Configurador Diagnóstico", frase: "Configura la app de diagnóstico y preventa del nicho" },
   },
   dashboard: {
-    titulo: "Tu Agencia dentro de la IA",
+    titulo: "Malla AI",
     subtitulo: "Pipeline de 5 agentes · n8n + Claude + Supabase",
     refrescar: "Refrescar desde Supabase",
     cargando: "Cargando proyectos…",

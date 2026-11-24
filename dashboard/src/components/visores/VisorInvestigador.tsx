@@ -15,8 +15,8 @@ export default function VisorInvestigador({ datos }: { datos: Research }) {
       <Panel titulo={t.resumen} icono={<Radar className="size-4" />} className="lg:col-span-2">
         <Parrafo className="text-base">{datos.resumen_mercado}</Parrafo>
         {datos.oferta_sugerida && (
-          <div className="mt-5 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/5 p-4">
-            <p className="mb-1.5 flex items-center gap-2 text-xs font-semibold tracking-wide text-fuchsia-300 uppercase">
+          <div className="mt-5 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-4">
+            <p className="mb-1.5 flex items-center gap-2 text-xs font-semibold tracking-wide text-cyan-300 uppercase">
               <Lightbulb className="size-3.5" /> {t.oferta}
             </p>
             <Parrafo>{datos.oferta_sugerida}</Parrafo>
@@ -40,7 +40,7 @@ export default function VisorInvestigador({ datos }: { datos: Research }) {
             .filter((x) => x.v)
             .map((x) => (
               <div key={x.k}>
-                <dt className="mb-0.5 flex items-center gap-1.5 text-xs text-purple-300">{x.icono}{x.k}</dt>
+                <dt className="mb-0.5 flex items-center gap-1.5 text-xs text-emerald-300">{x.icono}{x.k}</dt>
                 <dd className="leading-relaxed text-slate-300">{x.v}</dd>
               </div>
             ))}
@@ -63,7 +63,7 @@ export default function VisorInvestigador({ datos }: { datos: Research }) {
         {datos.competidores_analizados?.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-xs text-purple-300 uppercase">
+              <thead className="text-xs text-emerald-300 uppercase">
                 <tr className="border-b border-borde">
                   <th className="py-2 pr-4 font-medium">{t.competidor}</th>
                   <th className="py-2 pr-4 font-medium">{t.fortaleza}</th>
@@ -96,7 +96,7 @@ export default function VisorInvestigador({ datos }: { datos: Research }) {
             ].map((g) =>
               g.v?.length ? (
                 <div key={g.k}>
-                  <p className="mb-1.5 text-xs text-purple-300">{g.k}</p>
+                  <p className="mb-1.5 text-xs text-emerald-300">{g.k}</p>
                   <div className="flex flex-wrap gap-1.5">{g.v.map((t) => <Etiqueta key={t}>{t}</Etiqueta>)}</div>
                 </div>
               ) : null,
@@ -104,7 +104,7 @@ export default function VisorInvestigador({ datos }: { datos: Research }) {
           </div>
         ) : ci.palabras_clave_busqueda?.length ? (
           <div>
-            <p className="mb-1.5 text-xs text-purple-300">{t.palabrasAnterior}</p>
+            <p className="mb-1.5 text-xs text-emerald-300">{t.palabrasAnterior}</p>
             <div className="flex flex-wrap gap-1.5">
               {ci.palabras_clave_busqueda.map((t) => <Etiqueta key={t} tono="gris">{t}</Etiqueta>)}
             </div>
@@ -114,7 +114,7 @@ export default function VisorInvestigador({ datos }: { datos: Research }) {
         )}
         {ci.senales_de_compra?.length ? (
           <div className="mt-4">
-            <p className="mb-2 text-xs text-purple-300">{t.senales}</p>
+            <p className="mb-2 text-xs text-emerald-300">{t.senales}</p>
             <Lista items={ci.senales_de_compra} marcador="✓" />
           </div>
         ) : null}

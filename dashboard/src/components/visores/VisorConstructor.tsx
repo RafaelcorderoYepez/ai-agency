@@ -48,7 +48,7 @@ export default function VisorConstructor({ datos, proyectoId }: { datos: Constru
           type="button"
           disabled={!flujoExportable}
           onClick={() => descargar(`flujo_operativo_n8n_proyecto_${proyectoId}.json`, JSON.stringify(flujoExportable, null, 2), "application/json")}
-          className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg shadow-fuchsia-950/50 hover:brightness-110 disabled:opacity-40"
+          className="flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-sm font-medium text-malla-tinta shadow-lg shadow-emerald-950/40  disabled:opacity-40"
         >
           <Download className="size-4" /> {t.descargarFlujo}
         </button>
@@ -56,7 +56,7 @@ export default function VisorConstructor({ datos, proyectoId }: { datos: Constru
           type="button"
           disabled={!html}
           onClick={() => descargar(`landing_proyecto_${proyectoId}.html`, html, "text/html")}
-          className="flex items-center gap-2 rounded-xl border border-purple-500/40 px-4 py-2.5 text-sm text-purple-200 hover:bg-purple-500/10 disabled:opacity-40"
+          className="flex items-center gap-2 rounded-xl border border-emerald-500/40 px-4 py-2.5 text-sm text-slate-200 hover:bg-emerald-500/10 disabled:opacity-40"
         >
           <FileCode2 className="size-4" /> {t.descargarLanding}
         </button>
@@ -64,7 +64,7 @@ export default function VisorConstructor({ datos, proyectoId }: { datos: Constru
           type="button"
           disabled={!html}
           onClick={() => window.open(urlLanding, "_blank", "noopener")}
-          className="flex items-center gap-2 rounded-xl border border-purple-500/40 px-4 py-2.5 text-sm text-purple-200 hover:bg-purple-500/10 disabled:opacity-40"
+          className="flex items-center gap-2 rounded-xl border border-emerald-500/40 px-4 py-2.5 text-sm text-slate-200 hover:bg-emerald-500/10 disabled:opacity-40"
         >
           <ExternalLink className="size-4" /> {t.abrirPestana}
         </button>
@@ -96,7 +96,7 @@ export default function VisorConstructor({ datos, proyectoId }: { datos: Constru
                   type="button"
                   onClick={() => setDispositivo(d)}
                   title={t[d]}
-                  className={cx("rounded-md p-1.5 transition", dispositivo === d ? "bg-purple-600 text-white" : "text-slate-400 hover:text-white")}
+                  className={cx("rounded-md p-1.5 transition", dispositivo === d ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white")}
                 >
                   <Icono className="size-4" />
                 </button>
@@ -130,7 +130,7 @@ export default function VisorConstructor({ datos, proyectoId }: { datos: Constru
             {nodos.map((n, i) => (
               <li key={i} className="flex items-center justify-between gap-3 rounded-lg bg-black/30 px-3 py-2 text-sm">
                 <span className="text-slate-200">{n.name}</span>
-                <code className="truncate text-xs text-purple-300">{(n.type ?? "").replace(/^.*\./, "")}</code>
+                <code className="truncate text-xs text-emerald-300">{(n.type ?? "").replace(/^.*\./, "")}</code>
               </li>
             ))}
           </ol>
