@@ -4,7 +4,7 @@ Pipeline de agentes de IA para una agencia digital B2B. A partir de un **nicho**
 
 El proyecto incluye además una **Herramienta de Diagnóstico y Preventa**: un formulario público por nicho que recoge las necesidades del cliente potencial y un panel donde el consultor ajusta el precio y genera la propuesta y la documentación técnica.
 
-**Stack:** n8n (orquestación) · Claude de Anthropic (agentes) · Tavily (búsqueda web) · Google Places (prospección) · Supabase/Postgres (datos) · Next.js (dashboard).
+**Stack:** n8n (orquestación) · Claude vía Claude Agent SDK (`motor-claude/`, agentes) · Tavily (búsqueda web) · Google Places (prospección) · Supabase/Postgres (datos) · Next.js (dashboard).
 
 ---
 
@@ -130,7 +130,8 @@ Las dos propuestas (la de plantilla del Panel de Consultor y la personalizada de
 - Docker y Docker Compose
 - Node.js 20 o superior
 - Python 3, para los scripts (solo usa la biblioteca estándar)
-- Un proyecto de Supabase y claves de Anthropic, Tavily y, de forma opcional, Google Places
+- Un proyecto de Supabase, claves de Tavily y, de forma opcional, Google Places
+- Claude Code con sesión iniciada (`claude` → `/login`) para desarrollo; en producción, una clave de API de Anthropic
 
 ### 1. Variables de entorno
 
@@ -143,7 +144,10 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 
 | Variable | Dónde | Para qué |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | `.env` | Modelo Claude de los agentes |
+| `MODO_CLAUDE` | `.env` | `desarrollo` (tu sesión de Claude Code) o `produccion` (clave de API) |
+| `MOTOR_CLAUDE_TOKEN` | `.env` | Secreto entre n8n y el motor de agentes (`openssl rand -hex 24`) |
+| `MOTOR_CLAUDE_URL` | `.env` | Dónde encuentra n8n al motor (`http://host.docker.internal:3200` en desarrollo) |
+| `ANTHROPIC_API_KEY` | `.env.produccion` | **Solo producción.** Nunca en el `.env` de desarrollo (el motor avisa y la ignora) |
 | `TAVILY_API_KEY` | `.env` | Búsqueda web del Investigador |
 | `GOOGLE_PLACES_API_KEY` | `.env` | Prospectador (opcional; sin ella, el flujo 3 no se publica) |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | ambos | Acceso a la base de datos |
@@ -176,11 +180,12 @@ La app usa la clave `service_role` y solo desde el servidor. Si cambias los esta
 ### 3. n8n y los agentes
 
 ```bash
+cd motor-claude && npm install && npm run dev   # motor de agentes en :3200 (déjalo corriendo)
 docker compose up -d --force-recreate   # n8n en http://localhost:5678 (--force-recreate tras editar .env)
 ./scripts/n8n-setup.sh                  # crea las credenciales desde .env, importa y publica los flujos
 ```
 
-El script se puede ejecutar varias veces sin problema. Vuelve a ejecutarlo cada vez que edites un flujo o un prompt. Si están las variables `SMTP_*`, también crea la credencial de correo y activa el recordatorio diario del CRM; tu email se inserta dentro del contenedor y nunca queda escrito en el repositorio.
+El script se puede ejecutar varias veces sin problema. Vuelve a ejecutarlo cada vez que edites un flujo; los prompts los lee el motor en cada llamada, así que basta con guardar el `.md`. **Producción:** `docker compose --profile produccion up -d` levanta el motor en un contenedor con la clave de `.env.produccion`, y `MOTOR_CLAUDE_URL=http://motor-claude:3200` antes del setup. Si están las variables `SMTP_*`, también crea la credencial de correo y activa el recordatorio diario del CRM; tu email se inserta dentro del contenedor y nunca queda escrito en el repositorio.
 
 ### 4. Dashboard
 
@@ -210,7 +215,9 @@ prompts/NN_<rol>.md          Prompts de sistema de cada agente (fuente de verdad
 flujo_agente_N.json          Flujos de n8n importables (uno por agente; 4_2, 5_2, 5_3 = sub-agentes)
 flujo_recordatorio_crm.json  Email diario con cobros pendientes y seguimientos del CRM (opcional)
 scripts/n8n-setup.sh         Credenciales + importación + publicación de flujos
-scripts/sync-prompts.py      Copia cada prompt dentro de su flujo (lo ejecuta el setup)
+motor-claude/                Motor de agentes (Claude Agent SDK): n8n le pide cada generación por HTTP
+scripts/migrar-a-motor.py    Convirtió los nodos AI Agent de n8n en llamadas al motor (idempotente)
+scripts/sync-prompts.py      Obsoleto para los flujos migrados (el motor lee los prompts en vivo)
 exportar_construccion.py     Exporta los entregables del Agente 5 (o 5.3 con --cliente) a entregables/
 docker-compose.yml           n8n local
 supabase/esquema.sql         Esquema completo de la base de datos
@@ -279,7 +286,7 @@ dashboard/                   App Next.js
 - **Idioma:** los prompts, los campos JSON y el código del dominio están en español. La interfaz es bilingüe y cada texto nuevo va en `es.ts` y en `en.ts`; si falta una clave en inglés, `tsc` falla.
 - **Prompts:** cada uno tiene las secciones `# ROL`, `# HERRAMIENTAS DISPONIBLES`, `# INSTRUCCIONES` y `# FORMATO DE SALIDA (STRICT JSON)`.
 - **Salida de los agentes:** devuelven **solo JSON** (sin texto ni bloques de código markdown). El esquema JSON de cada prompt es el contrato con el siguiente agente; si cambias un campo, actualiza también a quien lo lee.
-- **Editar un prompt:** modifica el `.md` y ejecuta `./scripts/n8n-setup.sh`, o al menos `python3 scripts/sync-prompts.py`. No edites el prompt dentro del JSON del flujo.
+- **Editar un prompt:** modifica el `.md` y listo: el motor lo lee en cada llamada.
 - **Agentes genéricos:** ningún agente debe tener un nicho fijo. Leen las particularidades del nicho (país, moneda, ley) desde los datos.
 - **Next.js 16:** antes de usar una API, revisa `dashboard/AGENTS.md`. Antes de compilar, ejecuta:
 

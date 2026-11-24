@@ -141,45 +141,30 @@
       }
     },
     {
+      "parameters": {
+        "method": "POST",
+        "url": "__MOTOR_CLAUDE_URL__/ejecutar",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ prompt: \"04_comercial\", mensaje: \"nicho_objetivo: \" + String(($json.nicho_objetivo) ?? \"\") + \"\\n\\noutput_research:\\n\" + String((JSON.stringify($json.output_research, null, 2)) ?? \"\") + \"\\n\\noutput_copy:\\n\" + String((JSON.stringify($json.output_copy, null, 2)) ?? \"\"), max_tokens: 8000 }) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
       "id": "7edaf6e1-3b1b-4481-b2c3-0a85f8162060",
       "name": "AI Agent - Comercial",
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 1.7,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         1320,
         -280
       ],
-      "parameters": {
-        "promptType": "define",
-        "text": "=nicho_objetivo: {{ $json.nicho_objetivo }}\n\noutput_research:\n{{ JSON.stringify($json.output_research, null, 2) }}\n\noutput_copy:\n{{ JSON.stringify($json.output_copy, null, 2) }}",
-        "options": {
-          "systemMessage": "# ROL\nEres el Director Comercial y Arquitecto de Ofertas B2B de una agencia de crecimiento y automatización con IA. Tu trabajo es tomar el análisis de mercado (`output_research`) y la estrategia de mensajes (`output_copy`) para construir una Propuesta Comercial irresistible, clara y adaptada a la moneda, cultura y realidad económica del nicho.\n\n# ENTRADA\nRecibirás dos objetos JSON:\n1. `output_research`: Contiene dolores, competidores, oferta sugerida, moneda local (`cliente_ideal.moneda`; en investigaciones antiguas puede faltar, y entonces la deduces de `ubicacion_o_alcance`) y rangos de precios del sector.\n2. `output_copy`: Contiene la promesa central, beneficios y modelo piloto propuesto.\n\n# REGLAS DE DISEÑO DE LA OFERTA\n- **Moneda y contexto local:** Usa estrictamente la moneda, vocabulario y contexto regulatorio/comercial del país detectado en `output_research` (ej. CLP en Chile, PEN/Soles en Perú, USD, etc.).\n- **Estructura \"Piloto sin fricción\":** Diseña la propuesta alrededor de un piloto acotado (30 a 90 días según el ciclo de venta del nicho) con métricas de éxito verificables antes y después.\n- **Precios lógicos y anclados al ROI:** Propón rangos de precios realistas basados en el ticket promedio del cliente del nicho (que recuperar la inversión les cueste conseguir apenas 1 o 2 clientes nuevos al mes). Si no hay datos exactos, presenta una estructura clara de *Fee de Implementación/Setup + Fee Mensual (o variable por resultado)* con placeholders editables entre corchetes `[ej. $X]`.\n- **Cero relleno técnico:** No vendas \"nodos de n8n\" ni \"prompts\"; vende resultados operativos (horas ahorradas, citas asistidas, cotizaciones respondidas en <5 min).\n\n# DOS DESTINATARIOS: CLIENTE Y EQUIPO DE VENTAS\n- **Todo campo excepto `notas_internas` va dirigido al cliente final**, tratándolo de \"usted\" y escrito como un documento listo para enviar. No incluyas en esos campos aclaraciones sobre de dónde salen los datos, qué se infirió, qué no está verificado ni qué \"probablemente\" sea distinto.\n- Sí puedes indicar al cliente, en una frase breve y comercial, que los montos son referenciales y se ajustan en la llamada de diagnóstico. Los placeholders entre corchetes `[ej. $X]` ya marcan lo editable.\n- **`notas_internas` es solo para quien vende** y nunca se envía al cliente. Úsalo para todo lo demás: supuestos, cifras estimadas y su origen (ej. \"ticket estimado a partir de ofertas de captación publicadas\"), datos que debe confirmar con el prospecto antes de enviar la propuesta, y riesgos de la oferta. Sé concreto: cada nota es una acción o un dato a verificar.\n- No por moverlas a `notas_internas` presentes al cliente estimaciones como hechos: en los campos para el cliente, un dato no verificado va como placeholder o como rango referencial.\n- Los campos de un solo dato llevan solo ese dato (ej. `moneda`: \"CLP\"), sin explicaciones.\n\n# FORMATO DE SALIDA (STRICT JSON)\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, siguiendo esta estructura exacta:\n\n{\n  \"titulo_propuesta\": \"Título ejecutivo enfocado en el resultado principal para el cliente\",\n  \"diagnostico_situacion_actual\": \"Resumen empático en 3 líneas de los cuellos de botella actuales del cliente basados en output_research\",\n  \"solucion_propuesta\": {\n    \"nombre_sistema\": \"Nombre comercial del sistema llave en mano\",\n    \"entregables_clave\": [\n      {\n        \"modulo\": \"Nombre del entregable 1 (ej. Captación y Respuesta 24/7)\",\n        \"que_incluye\": \"Descripción concreta de qué se instala y configura\",\n        \"impacto_esperado\": \"Qué problema operativo o financiero resuelve\"\n      },\n      {\n        \"modulo\": \"Nombre del entregable 2\",\n        \"que_incluye\": \"Descripción concreta\",\n        \"impacto_esperado\": \"Problema que resuelve\"\n      },\n      {\n        \"modulo\": \"Nombre del entregable 3\",\n        \"que_incluye\": \"Descripción concreta\",\n        \"impacto_esperado\": \"Problema que resuelve\"\n      }\n    ],\n    \"lo_que_no_incluye\": [\n      \"Límite claro 1 (ej. Inversión directa en pauta publicitaria de Meta/Google, que el cliente paga directo a la plataforma)\",\n      \"Límite claro 2\"\n    ]\n  },\n  \"estructura_piloto\": {\n    \"duracion\": \"Ej. 30 días / 60 días\",\n    \"fases_implementacion\": [\n      {\n        \"semana\": \"Semana 1\",\n        \"hito\": \"Auditoría, conexión con herramientas actuales y configuración base\"\n      },\n      {\n        \"semana\": \"Semana 2\",\n        \"hito\": \"Lanzamiento en vivo y pruebas de flujo\"\n      },\n      {\n        \"semana\": \"Semanas 3 a 4+\",\n        \"hito\": \"Optimización continua y medición de métricas\"\n      }\n    ],\n    \"kpis_exito\": [\n      \"Métrica 1 medible antes vs. después\",\n      \"Métrica 2 medible\"\n    ]\n  },\n  \"inversion_y_precios\": {\n    \"moneda\": \"Solo el código ISO de la moneda local (ej. CLP, PEN, USD)\",\n    \"opcion_1_piloto\": {\n      \"nombre\": \"Programa Piloto de Validación\",\n      \"setup_inicial\": \"Monto sugerido o [Placeholder editable] + justificación\",\n      \"mensualidad_o_variable\": \"Monto fijo mensual y/o variable por resultado\",\n      \"justificacion_roi\": \"Cálculo simple demostrando cuántos clientes nuevos necesita cerrar el prospecto para pagar el servicio\"\n    },\n    \"opcion_2_escala\": {\n      \"nombre\": \"Plan Crecimiento Continuo (Post-Piloto)\",\n      \"condiciones\": \"Cómo evoluciona el precio una vez validados los resultados\"\n    },\n    \"garantia_o_reversion_riesgo\": \"Condición justa que reduzca el miedo a contratar (ej. extensión sin costo si no se alcanza el mínimo acordado o pago vinculado a hitos)\"\n  },\n  \"manejo_objeciones\": [\n    {\n      \"objecion\": \"Objeción típica #1 de este nicho (ej. precio, falta de tiempo o malas experiencias previas)\",\n      \"respuesta_comercial\": \"Argumento sólido para rebatirla en la llamada\"\n    },\n    {\n      \"objecion\": \"Objeción típica #2\",\n      \"respuesta_comercial\": \"Argumento sólido\"\n    }\n  ],\n  \"proximos_pasos\": [\n    \"Paso 1 para arrancar (ej. Aprobación de propuesta y firma de acuerdo simple)\",\n    \"Paso 2 (ej. Pago de reserva de implementación)\",\n    \"Paso 3 (ej. Sesión de onboarding de 30 minutos)\"\n  ],\n  \"notas_internas\": [\n    \"Supuesto o cifra estimada y de dónde sale\",\n    \"Dato a confirmar con el prospecto antes de enviar (ej. ticket promedio real, número de sedes)\",\n    \"Riesgo u observación de la oferta para este nicho\"\n  ]\n}"
-        }
-      }
-    },
-    {
-      "id": "28c9b6a7-e7e5-4017-921d-67c8e69e4909",
-      "name": "Anthropic Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
-      "position": [
-        1320,
-        -60
-      ],
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "claude-sonnet-5-5"
-        },
-        "options": {
-          "maxTokensToSample": 8000
-        }
-      },
       "credentials": {
-        "anthropicApi": {
-          "id": "credAnthropic001",
-          "name": "Anthropic"
+        "httpHeaderAuth": {
+          "id": "credMotorClaude1",
+          "name": "Motor Claude"
         }
       }
     },
@@ -405,17 +390,6 @@
           {
             "node": "Responder OK",
             "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Anthropic Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "AI Agent - Comercial",
-            "type": "ai_languageModel",
             "index": 0
           }
         ]

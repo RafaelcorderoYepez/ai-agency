@@ -15,7 +15,7 @@ fi
 
 # 1) Comprobar que el contenedor ve todas las variables necesarias (sin mostrarlas).
 faltan=$(docker compose exec -T "$SERVICE" sh -c '
-  for v in ANTHROPIC_API_KEY TAVILY_API_KEY SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY N8N_ENCRYPTION_KEY; do
+  for v in MOTOR_CLAUDE_TOKEN TAVILY_API_KEY SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY N8N_ENCRYPTION_KEY; do
     eval "val=\${$v:-}"; [ -z "$val" ] && printf "%s " "$v"
   done; true')
 if [ -n "$faltan" ]; then
@@ -24,16 +24,24 @@ if [ -n "$faltan" ]; then
   exit 1
 fi
 
+# Claude se llama a través del motor (motor-claude/, Claude Agent SDK). En desarrollo el motor usa la
+# sesión de Claude Code del desarrollador: ANTHROPIC_API_KEY no debe estar en .env (va en .env.produccion).
+if docker compose exec -T "$SERVICE" sh -c '[ -n "${ANTHROPIC_API_KEY:-}" ] && [ "${MODO_CLAUDE:-desarrollo}" = desarrollo ]'; then
+  echo "⚠ AVISO: ANTHROPIC_API_KEY está en .env con MODO_CLAUDE=desarrollo. En desarrollo se usa tu sesión de Claude Code;"
+  echo "  mueve la clave a .env.produccion (no se usa aquí, pero no debería estar en el .env de desarrollo)."
+fi
+
 # 2) Credenciales: el JSON se genera DENTRO del contenedor desde sus variables de
 #    entorno, así las claves nunca se escriben en archivos del repo.
 #    Los IDs coinciden con los que referencian los flujos.
-echo "→ Creando credenciales (Anthropic, Tavily, Supabase, Google Places, SMTP)..."
+echo "→ Creando credenciales (Motor Claude, Tavily, Supabase, Google Places, SMTP)..."
 docker compose exec -T "$SERVICE" sh -c '
   node -e "
     const e = process.env;
     const creds = [
-      { id: \"credAnthropic001\", name: \"Anthropic\", type: \"anthropicApi\",
-        data: { apiKey: e.ANTHROPIC_API_KEY } },
+      // Motor de agentes: n8n lo llama con este Bearer (debe coincidir con MOTOR_CLAUDE_TOKEN del motor).
+      { id: \"credMotorClaude1\", name: \"Motor Claude\", type: \"httpHeaderAuth\",
+        data: { name: \"Authorization\", value: \"Bearer \" + e.MOTOR_CLAUDE_TOKEN } },
       { id: \"credTavily000001\", name: \"Tavily\", type: \"httpHeaderAuth\",
         data: { name: \"Authorization\", value: \"Bearer \" + e.TAVILY_API_KEY } },
       { id: \"credSupabase0001\", name: \"Supabase\", type: \"supabaseApi\",
@@ -59,11 +67,20 @@ docker compose exec -T "$SERVICE" sh -c '
   " &&
   n8n import:credentials --input=/tmp/creds.json; rc=$?; rm -f /tmp/creds.json; exit $rc'
 
-# 3) Flujos: primero se copian los prompts/*.md a su flujo, luego se importan.
+# 3) Flujos. Los nodos de agente llaman a __MOTOR_CLAUDE_URL__/ejecutar: la URL se sustituye DENTRO del
+#    contenedor (desarrollo: el motor corre en WSL → http://host.docker.internal:3200; producción: el
+#    servicio motor-claude de docker compose → http://motor-claude:3200). Los prompts los lee el motor.
 python3 scripts/sync-prompts.py
 for f in "${FLUJOS[@]}"; do
   echo "→ Importando $f..."
-  docker compose exec -T "$SERVICE" n8n import:workflow --input="/workspace/$f"
+  docker compose exec -T -e FLUJO="$f" "$SERVICE" sh -c '
+    node -e "
+      const e = process.env, fs = require(\"fs\");
+      const url = (e.MOTOR_CLAUDE_URL || \"http://host.docker.internal:3200\").replace(/\/$/, \"\");
+      const t = fs.readFileSync(\"/workspace/\" + e.FLUJO, \"utf8\").split(\"__MOTOR_CLAUDE_URL__\").join(url);
+      fs.writeFileSync(\"/tmp/flujo.json\", t, { mode: 0o600 });
+    " &&
+    n8n import:workflow --input=/tmp/flujo.json; rc=$?; rm -f /tmp/flujo.json; exit $rc'
 done
 
 # 4) Importar desactiva el flujo: se vuelve a publicar para que su webhook de producción funcione.

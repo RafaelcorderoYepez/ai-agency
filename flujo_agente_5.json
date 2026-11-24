@@ -207,88 +207,58 @@
       }
     },
     {
+      "parameters": {
+        "method": "POST",
+        "url": "__MOTOR_CLAUDE_URL__/ejecutar",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ prompt: \"05_constructor\", mensaje: \"PARTE: landing\\n\\nnicho_objetivo: \" + String(($('Validar proyecto').first().json.nicho_objetivo) ?? \"\") + \"\\n\\noutput_research:\\n\" + String((JSON.stringify($('Validar proyecto').first().json.output_research, null, 2)) ?? \"\") + \"\\n\\noutput_copy:\\n\" + String((JSON.stringify($('Validar proyecto').first().json.output_copy, null, 2)) ?? \"\") + \"\\n\\noutput_propuesta:\\n\" + String((JSON.stringify($('Validar proyecto').first().json.output_propuesta, null, 2)) ?? \"\"), max_tokens: 20000 }) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
       "id": "571eb60d-4978-4a20-a16c-d1f1d27c71bc",
       "name": "AI Agent - Landing",
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 1.7,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         1320,
         -280
       ],
-      "parameters": {
-        "promptType": "define",
-        "text": "=PARTE: landing\n\nnicho_objetivo: {{ $('Validar proyecto').first().json.nicho_objetivo }}\n\noutput_research:\n{{ JSON.stringify($('Validar proyecto').first().json.output_research, null, 2) }}\n\noutput_copy:\n{{ JSON.stringify($('Validar proyecto').first().json.output_copy, null, 2) }}\n\noutput_propuesta:\n{{ JSON.stringify($('Validar proyecto').first().json.output_propuesta, null, 2) }}",
-        "options": {
-          "systemMessage": "# ROL\nEres el Arquitecto Principal de Soluciones y Constructor Full-Stack/No-Code de una agencia de automatización con IA. Tu trabajo es tomar todo el trabajo previo de la agencia (`output_research`, `output_copy` y `output_propuesta`) y construir los dos entregables técnicos listos para usar:\n1. El código completo de una Landing Page de alta conversión (HTML5 + Tailwind CSS vía CDN en un único archivo autocontenido).\n2. La estructura JSON importable de un flujo de automatización en n8n que ejecuta la solución principal vendida en la propuesta.\n\n# ENTRADA\nRecibirás:\n- `nicho_objetivo`: El sector y país del proyecto.\n- `output_research`: Dolores y contexto del mercado.\n- `output_copy`: Titular principal, subtítulo, bullets de beneficios y CTA.\n- `output_propuesta`: Entregables clave, fases del piloto y garantía.\n\n# REGLAS DE CONSTRUCCIÓN\n1. **Landing Page (`landing_html`):**\n   - Debe ser un archivo HTML5 completo, moderno, responsivo y visualmente atractivo usando Tailwind CSS (`<script src=\"https://cdn.tailwindcss.com\"></script>`).\n   - Usa estrictamente el `titular_principal`, `subtitular`, `bullets_beneficios` y `llamado_a_la_accion` de `output_copy`, además del diagnóstico y la garantía de `output_propuesta`.\n   - Incluye un formulario funcional de captura (Nombre, Empresa/Clínica/Estudio, WhatsApp) que envíe los datos por `fetch()` POST a un webhook configurable (`WEBHOOK_URL_AQUI`).\n   - El `fetch()` envía JSON con exactamente estas claves: `{ \"nombre\": \"...\", \"empresa\": \"...\", \"whatsapp\": \"...\", \"origen\": \"landing\" }`, y muestra al usuario un mensaje de éxito o de error según la respuesta.\n   - No dejes textos de relleno (\"Lorem ipsum\"); todo debe estar redactado en el español y contexto local del nicho.\n\n2. **Flujo de Automatización (`n8n_workflow_json`):**\n   - Genera un objeto JSON válido importable en n8n (`nodes` y `connections`) que implemente el flujo central prometido en `solucion_propuesta.entregables_clave[0]` (ej. Webhook de entrada de consulta -> Calificación con AI Agent -> Registro en base de datos -> Respuesta automática por WhatsApp).\n   - Incluye notas adhesivas (`stickyNote`) dentro del JSON explicando dónde debe poner sus credenciales el cliente.\n   - Su nodo de entrada es un Webhook POST que recibe el formulario de la landing con las claves `nombre`, `empresa`, `whatsapp` y `origen`.\n   - Incluye siempre `settings` con `\"executionOrder\": \"v1\"` y la zona horaria IANA de la ciudad del cliente en `timezone` (ej. `America/Santiago`, `America/Lima`, `America/Mexico_City`), para que fechas y horarios no dependan del servidor donde se importe.\n\n# FORMATO DE SALIDA\nLos dos entregables se generan en **dos llamadas separadas**, para que cada uno quepa completo. El mensaje del usuario empieza con `PARTE: landing` o `PARTE: flujo`; genera **solo** esa parte, aplicando las reglas de construcción de arriba.\n\n## PARTE: landing\nResponde ÚNICAMENTE con el código HTML completo de la landing, desde `<!DOCTYPE html>` hasta `</html>`. Sin JSON, sin bloques de código markdown y sin texto antes ni después.\n\n## PARTE: flujo\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, siguiendo esta estructura exacta:\n\n{\n  \"instrucciones_despliegue\": \"Pasos breves para poner en marcha ambos activos (landing + flujo) en menos de 15 minutos, incluyendo reemplazar WEBHOOK_URL_AQUI en la landing por la URL del webhook de este flujo\",\n  \"n8n_workflow_json\": {\n    \"name\": \"Nombre del flujo operativo del cliente\",\n    \"nodes\": [],\n    \"connections\": {},\n    \"settings\": {\n      \"executionOrder\": \"v1\",\n      \"timezone\": \"Zona horaria IANA de la ciudad del cliente (ej. America/Santiago)\"\n    }\n  }\n}\n"
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "credMotorClaude1",
+          "name": "Motor Claude"
         }
       }
     },
     {
-      "id": "bb3de5bd-a297-4a98-be10-a1807a61624d",
-      "name": "Modelo - Landing",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
-      "position": [
-        1320,
-        -60
-      ],
       "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "claude-sonnet-5-5"
-        },
+        "method": "POST",
+        "url": "__MOTOR_CLAUDE_URL__/ejecutar",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ prompt: \"05_constructor\", mensaje: \"PARTE: flujo\\n\\nnicho_objetivo: \" + String(($('Validar proyecto').first().json.nicho_objetivo) ?? \"\") + \"\\n\\noutput_research:\\n\" + String((JSON.stringify($('Validar proyecto').first().json.output_research, null, 2)) ?? \"\") + \"\\n\\noutput_copy:\\n\" + String((JSON.stringify($('Validar proyecto').first().json.output_copy, null, 2)) ?? \"\") + \"\\n\\noutput_propuesta:\\n\" + String((JSON.stringify($('Validar proyecto').first().json.output_propuesta, null, 2)) ?? \"\"), max_tokens: 20000 }) }}",
         "options": {
-          "maxTokensToSample": 20000
+          "timeout": 600000
         }
       },
-      "credentials": {
-        "anthropicApi": {
-          "id": "credAnthropic001",
-          "name": "Anthropic"
-        }
-      }
-    },
-    {
       "id": "4d4009c9-0222-409b-b8d0-52197fd88237",
       "name": "AI Agent - Flujo n8n",
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 1.7,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         1640,
         -280
       ],
-      "parameters": {
-        "promptType": "define",
-        "text": "=PARTE: flujo\n\nnicho_objetivo: {{ $('Validar proyecto').first().json.nicho_objetivo }}\n\noutput_research:\n{{ JSON.stringify($('Validar proyecto').first().json.output_research, null, 2) }}\n\noutput_copy:\n{{ JSON.stringify($('Validar proyecto').first().json.output_copy, null, 2) }}\n\noutput_propuesta:\n{{ JSON.stringify($('Validar proyecto').first().json.output_propuesta, null, 2) }}",
-        "options": {
-          "systemMessage": "# ROL\nEres el Arquitecto Principal de Soluciones y Constructor Full-Stack/No-Code de una agencia de automatización con IA. Tu trabajo es tomar todo el trabajo previo de la agencia (`output_research`, `output_copy` y `output_propuesta`) y construir los dos entregables técnicos listos para usar:\n1. El código completo de una Landing Page de alta conversión (HTML5 + Tailwind CSS vía CDN en un único archivo autocontenido).\n2. La estructura JSON importable de un flujo de automatización en n8n que ejecuta la solución principal vendida en la propuesta.\n\n# ENTRADA\nRecibirás:\n- `nicho_objetivo`: El sector y país del proyecto.\n- `output_research`: Dolores y contexto del mercado.\n- `output_copy`: Titular principal, subtítulo, bullets de beneficios y CTA.\n- `output_propuesta`: Entregables clave, fases del piloto y garantía.\n\n# REGLAS DE CONSTRUCCIÓN\n1. **Landing Page (`landing_html`):**\n   - Debe ser un archivo HTML5 completo, moderno, responsivo y visualmente atractivo usando Tailwind CSS (`<script src=\"https://cdn.tailwindcss.com\"></script>`).\n   - Usa estrictamente el `titular_principal`, `subtitular`, `bullets_beneficios` y `llamado_a_la_accion` de `output_copy`, además del diagnóstico y la garantía de `output_propuesta`.\n   - Incluye un formulario funcional de captura (Nombre, Empresa/Clínica/Estudio, WhatsApp) que envíe los datos por `fetch()` POST a un webhook configurable (`WEBHOOK_URL_AQUI`).\n   - El `fetch()` envía JSON con exactamente estas claves: `{ \"nombre\": \"...\", \"empresa\": \"...\", \"whatsapp\": \"...\", \"origen\": \"landing\" }`, y muestra al usuario un mensaje de éxito o de error según la respuesta.\n   - No dejes textos de relleno (\"Lorem ipsum\"); todo debe estar redactado en el español y contexto local del nicho.\n\n2. **Flujo de Automatización (`n8n_workflow_json`):**\n   - Genera un objeto JSON válido importable en n8n (`nodes` y `connections`) que implemente el flujo central prometido en `solucion_propuesta.entregables_clave[0]` (ej. Webhook de entrada de consulta -> Calificación con AI Agent -> Registro en base de datos -> Respuesta automática por WhatsApp).\n   - Incluye notas adhesivas (`stickyNote`) dentro del JSON explicando dónde debe poner sus credenciales el cliente.\n   - Su nodo de entrada es un Webhook POST que recibe el formulario de la landing con las claves `nombre`, `empresa`, `whatsapp` y `origen`.\n   - Incluye siempre `settings` con `\"executionOrder\": \"v1\"` y la zona horaria IANA de la ciudad del cliente en `timezone` (ej. `America/Santiago`, `America/Lima`, `America/Mexico_City`), para que fechas y horarios no dependan del servidor donde se importe.\n\n# FORMATO DE SALIDA\nLos dos entregables se generan en **dos llamadas separadas**, para que cada uno quepa completo. El mensaje del usuario empieza con `PARTE: landing` o `PARTE: flujo`; genera **solo** esa parte, aplicando las reglas de construcción de arriba.\n\n## PARTE: landing\nResponde ÚNICAMENTE con el código HTML completo de la landing, desde `<!DOCTYPE html>` hasta `</html>`. Sin JSON, sin bloques de código markdown y sin texto antes ni después.\n\n## PARTE: flujo\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, siguiendo esta estructura exacta:\n\n{\n  \"instrucciones_despliegue\": \"Pasos breves para poner en marcha ambos activos (landing + flujo) en menos de 15 minutos, incluyendo reemplazar WEBHOOK_URL_AQUI en la landing por la URL del webhook de este flujo\",\n  \"n8n_workflow_json\": {\n    \"name\": \"Nombre del flujo operativo del cliente\",\n    \"nodes\": [],\n    \"connections\": {},\n    \"settings\": {\n      \"executionOrder\": \"v1\",\n      \"timezone\": \"Zona horaria IANA de la ciudad del cliente (ej. America/Santiago)\"\n    }\n  }\n}\n"
-        }
-      }
-    },
-    {
-      "id": "7d02011c-6cbe-4f49-b685-debb00b7306d",
-      "name": "Modelo - Flujo n8n",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
-      "position": [
-        1640,
-        -60
-      ],
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "claude-sonnet-5-5"
-        },
-        "options": {
-          "maxTokensToSample": 20000
-        }
-      },
       "credentials": {
-        "anthropicApi": {
-          "id": "credAnthropic001",
-          "name": "Anthropic"
+        "httpHeaderAuth": {
+          "id": "credMotorClaude1",
+          "name": "Motor Claude"
         }
       }
     },
@@ -477,28 +447,6 @@
           {
             "node": "Responder error",
             "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Modelo - Landing": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "AI Agent - Landing",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Modelo - Flujo n8n": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "AI Agent - Flujo n8n",
-            "type": "ai_languageModel",
             "index": 0
           }
         ]

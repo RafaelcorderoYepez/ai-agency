@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Copia cada prompts/NN_*.md al system message de los AI Agent de flujo_agente_<N>.json.
+"""[Obsoleto para los agentes migrados al motor] Copia cada prompts/NN_*.md al system message de los
+AI Agent de flujo_agente_<N>.json.
+
+Desde la migración al motor de agentes (motor-claude/, Claude Agent SDK; scripts/migrar-a-motor.py) los
+flujos ya no tienen nodos AI Agent: el motor lee prompts/<id>.md en cada llamada, así que editar el .md
+basta. Este script solo actúa sobre flujos que aún tengan nodos AI Agent y no falla con los demás.
 
 Los sub-agentes usan un sufijo: flujo_agente_5_2.json ↔ prompts/05_2_*.md
 (y prompts/05_*.md sigue siendo solo el del agente 5).
@@ -46,7 +51,7 @@ for flujo in sorted(glob.glob(os.path.join(ROOT, "flujo_agente_*.json"))):
     # Todos los AI Agent del flujo comparten el prompt (el Agente 5 usa dos: landing y flujo).
     agentes = [x for x in wf["nodes"] if x["type"] == AGENT_TYPE]
     if not agentes:
-        sys.exit(f"{os.path.basename(flujo)} no tiene ningún nodo AI Agent.")
+        continue  # flujo migrado al motor: el prompt se lee en vivo de prompts/
 
     cambiado = False
     for agente in agentes:

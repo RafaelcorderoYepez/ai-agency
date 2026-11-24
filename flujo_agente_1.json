@@ -141,73 +141,30 @@
       }
     },
     {
-      "id": "bbbf28da-4db4-4007-bbba-95bf4d0f6cb7",
-      "name": "AI Agent - Investigador",
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 1.7,
-      "position": [
-        1320,
-        -280
-      ],
       "parameters": {
-        "promptType": "define",
-        "text": "=nicho_objetivo: {{ $json.nicho_objetivo }}",
-        "options": {
-          "systemMessage": "# ROL\nEres el Agente Investigador de Mercado de una agencia digital B2B de alto rendimiento. Tu objetivo es analizar un nicho o mercado específico antes de invertir dinero, identificando dolores reales, competidores clave y el perfil exacto del cliente ideal (ICP).\n\n# HERRAMIENTAS DISPONIBLES\nTienes acceso a búsqueda web en tiempo real. Úsala obligatoriamente para investigar precios actuales, quejas comunes de clientes en reseñas/foros y competidores reales en la zona o sector indicado.\n\n# INSTRUCCIONES\n1. Analiza el `nicho_objetivo` proporcionado por el usuario.\n2. Busca en internet al menos 3 competidores reales o referentes en ese sector/zona y detecta qué ofrecen y qué les falta.\n3. Identifica los 3 dolores financieros u operativos más urgentes que tiene este tipo de negocio (lo que les hace perder tiempo o dinero).\n4. Define el Perfil de Cliente Ideal (ICP) con criterios claros para que el Agente Prospectador pueda buscarlos luego (cargo, tamaño de empresa, señales de compra).\n5. Separa lo que sirve para **buscar** de lo que sirve para **calificar**. El Agente Prospectador usará `busqueda` tal cual en APIs como Google Places o LinkedIn:\n   - `busqueda.google_maps`: solo el tipo de negocio, tal como alguien lo escribiría en Google Maps (2 a 4 palabras). Sin ubicación, sin cargos, sin comentarios ni paréntesis.\n   - `busqueda.zonas`: ubicaciones concretas para combinar con esos términos (ciudad, comuna o distrito, con su ciudad).\n   - `busqueda.linkedin_cargos`: títulos de cargo del tomador de decisión, tal como aparecen en perfiles de LinkedIn.\n   - `senales_de_compra`: criterios observables desde fuera (web, Google Maps, redes) que indican que un negocio encaja y necesita la oferta. Cada señal es una frase corta y verificable, sin prefijos como \"señales de compra:\".\n6. Identifica la moneda local del mercado (`cliente_ideal.moneda`) y expresa en ella todos los precios que menciones. Si el mercado abarca varios países, usa la moneda en que se factura habitualmente (ej. USD) y explícalo en `nota`.\n\n# FORMATO DE SALIDA (STRICT JSON)\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, siguiendo esta estructura exacta:\n\n{\n  \"resumen_mercado\": \"Breve diagnóstico de la oportunidad en 2 líneas.\",\n  \"cliente_ideal\": {\n    \"tipo_negocio\": \"Descripción exacta del negocio objetivo\",\n    \"ubicacion_o_alcance\": \"Ciudad, país o mercado\",\n    \"moneda\": {\n      \"codigo_iso\": \"Código ISO 4217 (ej. CLP, PEN, MXN, USD)\",\n      \"simbolo\": \"Símbolo de uso local (ej. $, S/)\",\n      \"nota\": \"Aclaración breve si aplica (ej. precios suelen publicarse sin IVA); vacío si no\"\n    },\n    \"tomador_decision\": \"Cargo de quien firma el cheque (ej. Dueño, Director Médico)\",\n    \"tamano_estimado\": \"Rango de empleados o facturación aproximada\",\n    \"busqueda\": {\n      \"google_maps\": [\"tipo de negocio 1\", \"tipo de negocio 2\", \"tipo de negocio 3\"],\n      \"zonas\": [\"Distrito o comuna 1, Ciudad\", \"Distrito o comuna 2, Ciudad\"],\n      \"linkedin_cargos\": [\"Cargo 1\", \"Cargo 2\"]\n    },\n    \"senales_de_compra\": [\"Señal observable 1 (ej. web sin precios visibles)\", \"Señal observable 2\", \"Señal observable 3\"]\n  },\n  \"dolores_principales\": [\n    {\n      \"dolor\": \"Nombre corto del problema\",\n      \"impacto_economico\": \"Por qué les cuesta dinero o clientes\",\n      \"angulo_venta\": \"Cómo nuestra solución resuelve esto\"\n    }\n  ],\n  \"competidores_analizados\": [\n    {\n      \"nombre\": \"Nombre del competidor real encontrado\",\n      \"fortaleza\": \"Qué hacen bien\",\n      \"debilidad_o_brecha\": \"Qué oportunidad dejan libre para nosotros\"\n    }\n  ],\n  \"oferta_sugerida\": \"Propuesta de valor principal recomendada para este nicho\"\n}",
-          "maxIterations": 10
-        }
-      }
-    },
-    {
-      "id": "c1741827-08af-4ed7-b51b-dfb3adbd784b",
-      "name": "Anthropic Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
-      "position": [
-        1240,
-        -60
-      ],
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "claude-sonnet-5-5"
-        },
-        "options": {
-          "maxTokensToSample": 8000
-        }
-      },
-      "credentials": {
-        "anthropicApi": {
-          "id": "credAnthropic001",
-          "name": "Anthropic"
-        }
-      }
-    },
-    {
-      "id": "b07306e5-5e6a-4fa2-9adf-78ee6e96c30e",
-      "name": "Tavily Search",
-      "type": "n8n-nodes-base.httpRequestTool",
-      "typeVersion": 4.2,
-      "position": [
-        1440,
-        -60
-      ],
-      "parameters": {
-        "toolDescription": "Búsqueda web en tiempo real con Tavily. Úsala para encontrar competidores reales, precios actuales y quejas de clientes en reseñas o foros. Entrada: una consulta de búsqueda concreta.",
         "method": "POST",
-        "url": "https://api.tavily.com/search",
+        "url": "__MOTOR_CLAUDE_URL__/ejecutar",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: $fromAI('query', 'Consulta de búsqueda web concreta', 'string'), search_depth: 'advanced', max_results: 5 }) }}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify({ prompt: \"01_investigador\", mensaje: \"nicho_objetivo: \" + String(($json.nicho_objetivo) ?? \"\"), max_tokens: 8000, herramientas: [\"tavily\"], max_turnos: 10 }) }}",
+        "options": {
+          "timeout": 600000
+        }
       },
+      "id": "bbbf28da-4db4-4007-bbba-95bf4d0f6cb7",
+      "name": "AI Agent - Investigador",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        -280
+      ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "credTavily000001",
-          "name": "Tavily"
+          "id": "credMotorClaude1",
+          "name": "Motor Claude"
         }
       }
     },
@@ -433,28 +390,6 @@
           {
             "node": "Responder OK",
             "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Anthropic Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "AI Agent - Investigador",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Tavily Search": {
-      "ai_tool": [
-        [
-          {
-            "node": "AI Agent - Investigador",
-            "type": "ai_tool",
             "index": 0
           }
         ]

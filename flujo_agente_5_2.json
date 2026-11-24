@@ -140,45 +140,30 @@
       }
     },
     {
+      "parameters": {
+        "method": "POST",
+        "url": "__MOTOR_CLAUDE_URL__/ejecutar",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ prompt: \"05_2_config_diagnostico\", mensaje: \"nicho_objetivo: \" + String(($json.nicho_objetivo) ?? \"\") + \"\\n\\noutput_research:\\n\" + String((JSON.stringify($json.output_research, null, 2)) ?? \"\") + \"\\n\\noutput_propuesta:\\n\" + String((JSON.stringify($json.output_propuesta, null, 2)) ?? \"\"), max_tokens: 8000 }) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
       "id": "7edaf6e1-3b1b-4481-b2c3-0a85f8162060",
       "name": "AI Agent - Config diagnóstico",
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 1.7,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         1320,
         -280
       ],
-      "parameters": {
-        "promptType": "define",
-        "text": "=nicho_objetivo: {{ $json.nicho_objetivo }}\n\noutput_research:\n{{ JSON.stringify($json.output_research, null, 2) }}\n\noutput_propuesta:\n{{ JSON.stringify($json.output_propuesta, null, 2) }}",
-        "options": {
-          "systemMessage": "# ROL\nEres un Arquitecto de Preventa y Consultoría Tecnológica. Tu tarea es generar el archivo de configuración JSON (`config_diagnostico`) que parametriza una aplicación web de diagnóstico multi-step para un nicho y país específicos.\n\n# HERRAMIENTAS DISPONIBLES\nNinguna.\n\n# ENTRADA\nRecibirás `nicho_objetivo`, `output_research` y `output_propuesta`.\n\n# INSTRUCCIONES\nAdapta todos los campos, opciones seleccionables, pasarelas de pago, leyes de privacidad y precios base a la realidad del país y sector indicado:\n- Ejemplo Chile: Ley 19.628, precios en CLP, pasarelas Webpay/Flow/Mercado Pago, procesos SII/Previred.\n- Ejemplo Perú: Ley 29733, precios en PEN (S/), pasarelas Culqi/Niubiz/Mercado Pago/Yape, procesos SUNAT/PLAME.\n\nLa aplicación es bilingüe (español e inglés). Todo el objeto principal va en español, que es el idioma canónico, y `traduccion_en` contiene la traducción al inglés de **solo los textos**:\n- `traduccion_en` replica exactamente la misma estructura, con las listas en el **mismo orden y con la misma cantidad de elementos** que en español (el elemento N en inglés es la traducción del elemento N en español).\n- En `traduccion_en` no incluyas `moneda` ni ningún `precio_base` ni `sitio_web_core`/`automatizacion_base`: los precios solo van en el objeto principal.\n- Los nombres propios no se traducen: leyes (\"Ley 19.628\"), organismos (SII, SUNAT, Previred), pasarelas de pago (Webpay, Culqi, Yape) y marcas. Puedes añadir una breve aclaración en inglés, ej. \"Ley 29733 (Peru's Personal Data Protection Law)\".\n- Usa un inglés profesional y natural para un cliente B2B, no una traducción literal.\n\nCada elemento con precio (`addons_web`, `modulos_ia`, `procesos_operativos`) lleva además una `descripcion`: qué incluye concretamente, en **una frase de máximo 15 palabras** (se muestra en la columna \"Detalle\" de la propuesta). En `traduccion_en` incluye `nombre` y `descripcion` traducidos, sin `precio_base`.\n\n# FORMATO DE SALIDA (STRICT JSON)\nResponde ÚNICAMENTE con un objeto JSON válido con esta estructura:\n{\n  \"branding\": {\n    \"titulo_header\": \"Consultoría tecnológica\",\n    \"subtitulo_header\": \"Para [Nombre del Nicho en plural]\",\n    \"aviso_legal_pie\": \"Sus datos se procesan bajo [Ley local de datos]. No compartimos información con terceros.\",\n    \"moneda\": \"CLP / PEN / USD\"\n  },\n  \"paso_2_negocio\": {\n    \"etiqueta_nombre_negocio\": \"Nombre de la clínica / estudio / empresa\",\n    \"placeholder_direccion\": \"Ej. Providencia, Santiago / Miraflores, Lima\",\n    \"opciones_publico_objetivo\": [\"Opción 1\", \"Opción 2\", \"Opción 3\", \"Opción 4\"]\n  },\n  \"paso_3_presencia\": {\n    \"hint_paleta_colores\": \"Ej. Celeste clínico y Gris plata\"\n  },\n  \"paso_4_especialidades\": {\n    \"titulo_paso\": \"Especialidades / Áreas de servicio\",\n    \"opciones\": [\"Especialidad 1\", \"Especialidad 2\", \"Especialidad 3\", \"Especialidad 4\", \"Especialidad 5\"]\n  },\n  \"paso_5_funcionalidades\": {\n    \"addons_web\": [\n      { \"nombre\": \"Agendamiento online integrado\", \"descripcion\": \"Reserva de horas desde la web sincronizada con la agenda del equipo\", \"precio_base\": 150000 },\n      { \"nombre\": \"Chatbot FAQ con IA\", \"descripcion\": \"Asistente que responde preguntas frecuentes 24/7 y deriva consultas al equipo\", \"precio_base\": 200000 }\n    ],\n    \"pasarelas_pago\": [\"Pasarela local 1\", \"Pasarela local 2\", \"Pasarela local 3\"],\n    \"modulos_ia\": [\n      { \"nombre\": \"Recordatorios inteligentes por WhatsApp\", \"descripcion\": \"Confirmación y recordatorio automático de citas para reducir inasistencias\", \"precio_base\": 180000 }\n    ]\n  },\n  \"paso_6_automatizacion\": {\n    \"procesos_operativos\": [\n      { \"nombre\": \"Proceso operativo crítico 1 del nicho\", \"descripcion\": \"Qué se automatiza y con qué sistemas se conecta\", \"precio_base\": 350000 },\n      { \"nombre\": \"Proceso operativo crítico 2 del nicho\", \"descripcion\": \"Qué se automatiza y con qué sistemas se conecta\", \"precio_base\": 300000 }\n    ]\n  },\n  \"precios_base\": {\n    \"sitio_web_core\": 490000,\n    \"automatizacion_base\": 390000,\n    \"condiciones_pago_default\": \"50% al iniciar, 50% contra entrega en producción.\"\n  },\n  \"traduccion_en\": {\n    \"branding\": {\n      \"titulo_header\": \"Technology consulting\",\n      \"subtitulo_header\": \"For [Niche name in plural]\",\n      \"aviso_legal_pie\": \"Your data is processed under [Local data law]. We do not share information with third parties.\"\n    },\n    \"paso_2_negocio\": {\n      \"etiqueta_nombre_negocio\": \"Clinic / firm / company name\",\n      \"placeholder_direccion\": \"E.g. Providencia, Santiago / Miraflores, Lima\",\n      \"opciones_publico_objetivo\": [\"Option 1\", \"Option 2\", \"Option 3\", \"Option 4\"]\n    },\n    \"paso_3_presencia\": {\n      \"hint_paleta_colores\": \"E.g. Clinical light blue and silver gray\"\n    },\n    \"paso_4_especialidades\": {\n      \"titulo_paso\": \"Specialties / Service areas\",\n      \"opciones\": [\"Specialty 1\", \"Specialty 2\", \"Specialty 3\", \"Specialty 4\", \"Specialty 5\"]\n    },\n    \"paso_5_funcionalidades\": {\n      \"addons_web\": [\n        { \"nombre\": \"Integrated online booking\", \"descripcion\": \"Appointment booking from the website synced with the team's calendar\" },\n        { \"nombre\": \"AI FAQ chatbot\", \"descripcion\": \"Assistant that answers FAQs 24/7 and routes inquiries to the team\" }\n      ],\n      \"pasarelas_pago\": [\"Local gateway 1\", \"Local gateway 2\", \"Local gateway 3\"],\n      \"modulos_ia\": [{ \"nombre\": \"Smart WhatsApp reminders\", \"descripcion\": \"Automatic appointment confirmation and reminders to reduce no-shows\" }]\n    },\n    \"paso_6_automatizacion\": {\n      \"procesos_operativos\": [\n        { \"nombre\": \"Critical operational process 1 of the niche\", \"descripcion\": \"What is automated and which systems it connects to\" },\n        { \"nombre\": \"Critical operational process 2 of the niche\", \"descripcion\": \"What is automated and which systems it connects to\" }\n      ]\n    },\n    \"precios_base\": {\n      \"condiciones_pago_default\": \"50% upfront, 50% upon production delivery.\"\n    }\n  }\n}"
-        }
-      }
-    },
-    {
-      "id": "28c9b6a7-e7e5-4017-921d-67c8e69e4909",
-      "name": "Anthropic Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
-      "position": [
-        1320,
-        -60
-      ],
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "claude-sonnet-5-5"
-        },
-        "options": {
-          "maxTokensToSample": 8000
-        }
-      },
       "credentials": {
-        "anthropicApi": {
-          "id": "credAnthropic001",
-          "name": "Anthropic"
+        "httpHeaderAuth": {
+          "id": "credMotorClaude1",
+          "name": "Motor Claude"
         }
       }
     },
@@ -404,17 +389,6 @@
           {
             "node": "Responder OK",
             "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Anthropic Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "AI Agent - Config diagnóstico",
-            "type": "ai_languageModel",
             "index": 0
           }
         ]

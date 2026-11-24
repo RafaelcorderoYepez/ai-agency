@@ -3,6 +3,12 @@
 #   ./scripts/n8n-setup.sh        # crear credenciales desde .env e importar los flujos
 #   docker compose logs -f n8n    # ver logs
 #   docker compose down           # parar (los datos quedan en el volumen n8n_data)
+#
+# Claude se llama a través del motor de agentes (motor-claude/, Claude Agent SDK):
+#   - desarrollo: el motor corre en WSL con tu sesión de Claude Code →  cd motor-claude && npm run dev
+#     (n8n lo alcanza en http://host.docker.internal:3200)
+#   - producción: docker compose --profile produccion up -d  (servicio motor-claude, con ANTHROPIC_API_KEY
+#     de .env.produccion) y MOTOR_CLAUDE_URL=http://motor-claude:3200 antes de ./scripts/n8n-setup.sh
 services:
   n8n:
     image: docker.n8n.io/n8nio/n8n:latest
@@ -10,7 +16,7 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:5678:5678"   # solo accesible desde esta máquina
-    env_file: .env              # claves de Anthropic, Tavily, Supabase y N8N_ENCRYPTION_KEY
+    env_file: .env              # Tavily, Supabase, token del motor y N8N_ENCRYPTION_KEY (sin clave de Anthropic)
     environment:
       - N8N_HOST=localhost
       - N8N_PORT=5678
@@ -21,9 +27,26 @@ services:
       - N8N_RUNNERS_ENABLED=true
       - N8N_DIAGNOSTICS_ENABLED=false
       - N8N_PERSONALIZATION_ENABLED=false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # el motor de agentes en desarrollo corre en el host (WSL)
     volumes:
       - n8n_data:/home/node/.n8n
       - ./:/workspace:ro         # el repo, para importar flujos con el CLI de n8n
+
+  # Motor de agentes para PRODUCCIÓN (clave de API). En desarrollo no se levanta: corre en WSL con tu sesión.
+  motor-claude:
+    profiles: ["produccion"]
+    build: ./motor-claude
+    container_name: ai-agency-motor-claude
+    restart: unless-stopped
+    env_file:
+      - .env
+      - .env.produccion           # ANTHROPIC_API_KEY (no versionado)
+    environment:
+      - MODO_CLAUDE=produccion
+      - MOTOR_CLAUDE_PROMPTS=/prompts
+    volumes:
+      - ./prompts:/prompts:ro     # el motor lee los prompts en cada llamada
 
 volumes:
   n8n_data:

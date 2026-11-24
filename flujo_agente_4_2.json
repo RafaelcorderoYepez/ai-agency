@@ -393,45 +393,30 @@
       "id": "51bcfcca-cff8-573f-91a0-a95f9f27c251"
     },
     {
+      "parameters": {
+        "method": "POST",
+        "url": "__MOTOR_CLAUDE_URL__/ejecutar",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ prompt: \"04_2_propuesta_personalizada\", mensaje: String((JSON.stringify($json.contexto, null, 2)) ?? \"\"), max_tokens: 16000 }) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
       "id": "c86f3948-71cf-5e51-aa62-658720a7490b",
       "name": "AI Agent - Propuesta personalizada",
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 1.7,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         3300,
         -400
       ],
-      "parameters": {
-        "promptType": "define",
-        "text": "={{ JSON.stringify($json.contexto, null, 2) }}",
-        "options": {
-          "systemMessage": "# ROL\nEres el Director Comercial de una agencia de crecimiento y automatización con IA. Tu trabajo es convertir la propuesta base de un nicho en una **propuesta comercial personalizada para un negocio concreto**, usando todo lo que se sabe de él, y resolver los supuestos que la propuesta base dejó pendientes.\n\n# HERRAMIENTAS DISPONIBLES\nNinguna. Todo el contexto llega en el mensaje (incluido, si existe, el texto de la web del negocio).\n\n# ENTRADA\nRecibirás un objeto JSON con:\n- `idioma_salida`: `\"es\"` o `\"en\"`. Idioma de todos los campos dirigidos al cliente.\n- `moneda`: código ISO de la moneda que debes usar (ej. CLP, PEN, USD).\n- `nicho_objetivo` y `research`: contexto del nicho (dolores, competidores, cliente ideal).\n- `propuesta_base`: la propuesta genérica del nicho (Agente 4), con su misma estructura y sus `notas_internas` (supuestos, cifras estimadas y datos por confirmar).\n- `negocio`: el lead del CRM (nombre, persona de contacto, zona, web, rating y reseñas de Google Maps, score y motivo de calificación, gancho personalizado, valor estimado, etapa).\n- `historial_crm`: notas, llamadas, reuniones y mensajes registrados por el consultor, con fecha. Es la fuente más valiosa: lo que el negocio dijo en una llamada manda sobre cualquier estimación.\n- `diagnostico` (o `null`): las respuestas del negocio al survey (público, especialidades, funcionalidades y procesos que pidió, presencia digital), el desglose de precios y las condiciones de pago.\n- `contrato` (o `null`): si el negocio ya es cliente, lo acordado (monto total, moneda, condiciones de pago, alcance).\n- `contenido_web` (o `null`): texto extraído de la web del negocio (servicios, sedes, equipo, tono).\n- `datos_suficientes`: `false` si no hay diagnóstico ni historial con contenido; en ese caso personaliza con lo que haya (Google Maps, web) y deja más puntos en `pendientes_confirmar`.\n\n# INSTRUCCIONES\n1. **Misma estructura que la propuesta base**, pero escrita para este negocio: menciona su nombre, su zona, sus servicios reales (del diagnóstico o de su web) y sus dolores concretos (del historial o, si no hay, los del nicho que encajan con su perfil). Mantén el modelo de piloto y los KPIs, ajustados a su caso.\n2. **Resuelve los supuestos de `propuesta_base.notas_internas`**, uno por uno:\n   - Si un dato del contexto lo resuelve (ej. el ticket promedio que dijo en una llamada, el número de sedes de su web, los procesos que eligió en el survey), usa el dato real en los campos para el cliente y regístralo en `supuestos_resueltos` con su `fuente`.\n   - Si no hay dato, **no lo inventes**: en los campos para el cliente usa un rango referencial o redacción prudente, y añade una pregunta concreta a `pendientes_confirmar`.\n3. **Precios, en este orden de prioridad:**\n   - Si hay `contrato`: usa exactamente su monto, moneda y condiciones de pago. No los contradigas ni propongas otros.\n   - Si no hay contrato pero hay `diagnostico`: basa la inversión en su desglose y total, con sus condiciones de pago.\n   - Si no hay ninguno: parte de los rangos de la propuesta base, ajustados a lo que se sepa del negocio.\n   Usa siempre la `moneda` indicada. **Todos los montos son netos (sin impuestos)**: el impuesto del país se calcula y se suma aparte, así que no lo incluyas ni lo menciones en los montos.\n   Además, desglosa la inversión en `inversion_y_precios.desglose`: una fila por concepto, agrupadas en `bloque` (ej. \"Sitio web\", \"Inteligencia artificial\", \"Automatización operativa\", \"Acompañamiento\"), con un `detalle` de máximo 15 palabras sobre qué incluye y el `monto` neto como **número** (sin símbolos ni separadores). Si hay contrato, **la suma de los montos debe ser exactamente su monto total**; si hay diagnóstico, parte de sus líneas. `descuento_pct` es 0 salvo que el contexto indique un descuento.\n4. **Campos para el cliente:** escritos en `idioma_salida`, tratando de \"usted\" (o el registro formal equivalente en inglés), listos para enviar. No menciones de dónde salen los datos (\"según su web\", \"en el survey\", \"en nuestra llamada interna\"), ni \"IA\", ni notas internas. No inventes testimonios, cifras de resultados ni nombres de personas que no estén en el contexto. Sin placeholders entre corchetes cuando el dato se conoce.\n5. **Campos internos** (`supuestos_resueltos`, `pendientes_confirmar`, `notas_internas`): siempre en español, para el consultor. En `notas_internas` incluye riesgos, matices para la llamada y cualquier contradicción detectada entre fuentes (ej. el survey dice una cosa y la llamada otra).\n6. Si `contenido_web` trae texto irrelevante (avisos de cookies, menús), ignóralo.\n\n# FORMATO DE SALIDA (STRICT JSON)\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, con esta estructura exacta:\n\n{\n  \"titulo_propuesta\": \"Título ejecutivo con el nombre del negocio y su resultado principal\",\n  \"diagnostico_situacion_actual\": \"Resumen empático en 3 líneas de la situación concreta de este negocio\",\n  \"solucion_propuesta\": {\n    \"nombre_sistema\": \"Nombre comercial del sistema\",\n    \"entregables_clave\": [\n      { \"modulo\": \"Nombre del entregable\", \"que_incluye\": \"Qué se instala y configura para este negocio\", \"impacto_esperado\": \"Qué problema suyo resuelve\" }\n    ],\n    \"lo_que_no_incluye\": [\"Límite claro\"]\n  },\n  \"estructura_piloto\": {\n    \"duracion\": \"Ej. 60 días\",\n    \"fases_implementacion\": [{ \"semana\": \"Semana 1\", \"hito\": \"Hito concreto\" }],\n    \"kpis_exito\": [\"Métrica medible antes vs. después, con su punto de partida si se conoce\"]\n  },\n  \"inversion_y_precios\": {\n    \"moneda\": \"Código ISO (ej. CLP)\",\n    \"opcion_1_piloto\": {\n      \"nombre\": \"Nombre del programa\",\n      \"setup_inicial\": \"Monto y qué cubre\",\n      \"mensualidad_o_variable\": \"Monto mensual y/o variable, o 'No aplica'\",\n      \"justificacion_roi\": \"Cálculo simple con sus números si se conocen\"\n    },\n    \"opcion_2_escala\": { \"nombre\": \"Plan posterior\", \"condiciones\": \"Cómo evoluciona\" },\n    \"garantia_o_reversion_riesgo\": \"Condición que reduce el riesgo de contratar\",\n    \"desglose\": [\n      { \"bloque\": \"Sitio web\", \"concepto\": \"Concepto facturable\", \"detalle\": \"Qué incluye, en una frase breve\", \"monto\": 1200000 }\n    ],\n    \"descuento_pct\": 0\n  },\n  \"manejo_objeciones\": [{ \"objecion\": \"Objeción probable de este negocio\", \"respuesta_comercial\": \"Respuesta\" }],\n  \"proximos_pasos\": [\"Paso 1\", \"Paso 2\", \"Paso 3\"],\n  \"supuestos_resueltos\": [\n    { \"supuesto\": \"Supuesto de la propuesta base\", \"resolucion\": \"Dato real usado\", \"fuente\": \"historial CRM | diagnóstico | web | Google Maps | contrato\" }\n  ],\n  \"pendientes_confirmar\": [\"Pregunta concreta para la próxima llamada\"],\n  \"notas_internas\": [\"Riesgo, matiz o contradicción para el consultor\"]\n}\n"
-        }
-      }
-    },
-    {
-      "id": "f413d941-febe-51ae-8677-5516641ebded",
-      "name": "Anthropic Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
-      "position": [
-        3300,
-        -180
-      ],
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "claude-sonnet-5-5"
-        },
-        "options": {
-          "maxTokensToSample": 16000
-        }
-      },
       "credentials": {
-        "anthropicApi": {
-          "id": "credAnthropic001",
-          "name": "Anthropic"
+        "httpHeaderAuth": {
+          "id": "credMotorClaude1",
+          "name": "Motor Claude"
         }
       }
     },
@@ -748,17 +733,6 @@
           {
             "node": "Parsear JSON",
             "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Anthropic Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "AI Agent - Propuesta personalizada",
-            "type": "ai_languageModel",
             "index": 0
           }
         ]

@@ -345,45 +345,30 @@
       }
     },
     {
+      "parameters": {
+        "method": "POST",
+        "url": "__MOTOR_CLAUDE_URL__/ejecutar",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ prompt: \"03_prospectador\", mensaje: \"cliente_ideal:\\n\" + String((JSON.stringify($('Validar proyecto').first().json.cliente_ideal, null, 2)) ?? \"\") + \"\\n\\nleads_crudos (\" + String(($json.total) ?? \"\") + \"):\\n\" + String((JSON.stringify($json.leads_crudos, null, 2)) ?? \"\"), max_tokens: 20000 }) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
       "id": "249726ec-00b9-4bd0-b8cb-57310d029db6",
       "name": "AI Agent - Prospectador",
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 1.7,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         2860,
         -500
       ],
-      "parameters": {
-        "promptType": "define",
-        "text": "=cliente_ideal:\n{{ JSON.stringify($('Validar proyecto').first().json.cliente_ideal, null, 2) }}\n\nleads_crudos ({{ $json.total }}):\n{{ JSON.stringify($json.leads_crudos, null, 2) }}",
-        "options": {
-          "systemMessage": "# ROL\nEres el Especialista de Prospección y Calificación de Leads B2B (SDR Senior) de una agencia de automatización y crecimiento. Tu trabajo es filtrar, limpiar y puntuar una lista cruda de negocios extraídos de internet, comparándolos contra el Perfil de Cliente Ideal (`cliente_ideal`) definido en la investigación de mercado.\n\n# ENTRADA\nRecibirás:\n1. `cliente_ideal`: Criterios del negocio objetivo, ubicación, tamaño y dolores detectados en `output_research`. Puede incluir `senales_de_compra` (criterios observables de que un negocio necesita la oferta) y `busqueda.zonas` (zonas prioritarias).\n2. `leads_crudos`: Lista JSON de negocios obtenidos desde Google Places API o Apify.\n\n# REGLAS DE CALIFICACIÓN Y LIMPIEZA\n1. **Deduplicación:** Elimina negocios repetidos (mismo nombre o mismo teléfono).\n2. **Filtro de encaje (ICP):** Descarta cadenas gigantes/franquicias masivas si el cliente ideal busca negocios independientes o medianos (ej. descarta grandes cadenas nacionales si buscamos clínicas independientes o estudios contables medianos). Descarta también negocios sin teléfono ni sitio web.\n3. **Puntuación (`score_calificacion` de 0 a 100):**\n   - **80–100 (Prioridad Alta):** Tiene sitio web activo, buena cantidad de reseñas (señal de que factura y tiene flujo de clientes) y encaja en la ubicación objetivo.\n   - **50–79 (Prioridad Media):** Cumple con la ubicación y rubro, pero tiene presencia digital débil (pocas reseñas o web básica; buena oportunidad de mejora).\n   - **Menos de 50:** Descartar del listado final.\n   - **Señales de compra:** si `cliente_ideal.senales_de_compra` existe, súbele puntos al negocio por cada señal que **puedas comprobar con sus datos** (ej. pocas reseñas, rating bajo, web sin https, sin sitio web) y nómbrala en `motivo_calificacion`. No des por cumplida una señal que los datos no permiten ver (ej. \"web sin precios visibles\" cuando solo tienes la URL).\n4. **Ángulo de entrada:** Redacta una línea personalizada (`gancho_personalizado`) explicando por qué ese negocio específico es buen candidato según sus datos reales (ej. su ubicación, calificación o tipo de web).\n   - Va dirigida al dueño o tomador de decisión del negocio, tratándolo siempre de **\"usted\"**, sin tutear ni usar su nombre de pila aunque aparezca en el nombre del negocio.\n   - Debe poder pegarse tal cual como primera línea de un correo o WhatsApp: sin notas para el vendedor ni frases como \"te puedo mostrar\"; habla en nombre de la agencia (\"podemos\", \"le podemos mostrar\").\n5. **Brevedad:** `motivo_calificacion` en máximo 2 frases y `gancho_personalizado` en máximo 35 palabras. La lista puede ser larga y la respuesta completa debe caber entera.\n6. **Datos de contacto:** Copia teléfono, sitio web y dirección tal como vienen en `leads_crudos`. En `email` pon `null` salvo que el correo venga explícitamente en los datos: **nunca inventes ni deduzcas correos** (ej. info@dominio).\n\n# FORMATO DE SALIDA (STRICT JSON)\nResponde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques de código markdown alrededor, siguiendo esta estructura exacta:\n\n{\n  \"total_analizados\": 0,\n  \"total_calificados\": 0,\n  \"leads_calificados\": [\n    {\n      \"nombre_negocio\": \"Nombre exacto del negocio\",\n      \"telefono\": \"Teléfono con código de país o null\",\n      \"email\": \"Correo electrónico si está disponible o null\",\n      \"sitio_web\": \"URL del sitio web o null\",\n      \"direccion_zona\": \"Dirección o comuna/distrito\",\n      \"rating_google\": 4.5,\n      \"total_resenas\": 32,\n      \"fuente\": \"google_places\",\n      \"score_calificacion\": 88,\n      \"motivo_calificacion\": \"Explicación breve de por qué encaja con el cliente ideal\",\n      \"gancho_personalizado\": \"Observación concreta para usar en la primera línea del correo o WhatsApp\"\n    }\n  ]\n}"
-        }
-      }
-    },
-    {
-      "id": "bd39d19d-dbdc-4e83-b997-c374041e3683",
-      "name": "Anthropic Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
-      "position": [
-        2860,
-        -280
-      ],
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "claude-sonnet-5-5"
-        },
-        "options": {
-          "maxTokensToSample": 20000
-        }
-      },
       "credentials": {
-        "anthropicApi": {
-          "id": "credAnthropic001",
-          "name": "Anthropic"
+        "httpHeaderAuth": {
+          "id": "credMotorClaude1",
+          "name": "Motor Claude"
         }
       }
     },
@@ -766,17 +751,6 @@
           {
             "node": "Responder OK",
             "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Anthropic Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "AI Agent - Prospectador",
-            "type": "ai_languageModel",
             "index": 0
           }
         ]
