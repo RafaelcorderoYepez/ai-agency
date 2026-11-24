@@ -574,7 +574,7 @@ export const en: Textos = {
     proyectoSel: "Project",
     estadoSel: "Status",
     todos: "All statuses",
-    totalLeads: "Total leads",
+    totalLeads: "Diagnostics",
     nuevos: "New",
     enviadas: "Proposals sent",
     ningunoEstado: "No diagnostics with that status.",

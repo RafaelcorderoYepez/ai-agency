@@ -15,6 +15,9 @@ import Detalle from "./Detalle";
 import { BOTON_NEON, EtiquetaEstado, INPUT_NEON } from "./estilosConsultor";
 import { EnlaceInvalido, useProyectoId, type ParamsDiagnostico } from "./ParamsProyecto";
 
+// Filtros de la lista en una fila: INPUT_NEON trae w-full, que le ganaría a w-auto y apilaría los selectores.
+const SELECT_FILTRO = cx(INPUT_NEON.replace("w-full ", ""), "h-10 w-auto bg-panel");
+
 export default function PanelAdmin({ params }: { params: ParamsDiagnostico }) {
   const proyectoId = useProyectoId(params);
   return proyectoId ? <Consola proyectoId={proyectoId} /> : <EnlaceInvalido />;
@@ -130,12 +133,12 @@ function Consola({ proyectoId }: { proyectoId: number }) {
                 <h2 className="text-2xl font-semibold text-white">{a.recibidos}</h2>
                 <p className="mt-1 text-sm text-slate-400">{proyecto?.nicho_objetivo ?? "…"}</p>
               </div>
-              <div className="ml-auto flex flex-wrap items-center gap-2">
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 <select
                   aria-label={a.proyectoSel}
                   value={proyectoId}
                   onChange={(e) => router.push(`/diagnostico/${e.target.value}/admin`)}
-                  className={cx(INPUT_NEON, "h-10 w-auto max-w-xs bg-panel")}
+                  className={cx(SELECT_FILTRO, "max-w-xs")}
                 >
                   {!proyectos.some((p) => p.id === proyectoId) && <option value={proyectoId}>#{proyectoId}</option>}
                   {proyectos.map((p) => (
@@ -144,7 +147,7 @@ function Consola({ proyectoId }: { proyectoId: number }) {
                     </option>
                   ))}
                 </select>
-                <select aria-label={a.estadoSel} value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)} className={cx(INPUT_NEON, "h-10 w-auto bg-panel")}>
+                <select aria-label={a.estadoSel} value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)} className={SELECT_FILTRO}>
                   <option value="todos" className="bg-panel">{a.todos}</option>
                   {ESTADOS_DIAGNOSTICO.map((e) => (
                     <option key={e} value={e} className="bg-panel">

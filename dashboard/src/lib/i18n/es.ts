@@ -577,7 +577,7 @@ export const es = {
     proyectoSel: "Proyecto",
     estadoSel: "Estado",
     todos: "Todos los estados",
-    totalLeads: "Total leads",
+    totalLeads: "Diagnósticos",
     nuevos: "Nuevos",
     enviadas: "Propuestas enviadas",
     ningunoEstado: "Ningún diagnóstico con ese estado.",
