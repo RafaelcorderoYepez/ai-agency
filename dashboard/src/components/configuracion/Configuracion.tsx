@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageUp, Loader2, LogOut, Save, Settings, Trash2 } from "lucide-react";
+import { ImageUp, Loader2, LogOut, Save, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AGENCIA_VACIA, coloresDocumento, type Agencia } from "@/lib/propuestas/comun";
@@ -10,7 +10,7 @@ import { BOTON_NEON, BOTON_PRIMARIO, INPUT_NEON } from "../diagnostico/estilosCo
 import Markdown from "../diagnostico/Markdown";
 import { estiloMarca, FirmaYPie, Membrete } from "../propuestas/Membrete";
 import { invalidarAgencia } from "../propuestas/useAgencia";
-import { cx } from "../ui";
+import { cx, LogoMalla } from "../ui";
 
 const MAX_LOGO_BYTES = 300 * 1024;
 
@@ -143,9 +143,7 @@ export default function Configuracion() {
       <header className="sticky top-0 z-30 border-b border-borde bg-fondo/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-malla-insignia ring-1 ring-emerald-500/40 shadow-[0_0_16px_-2px_rgba(16,185,129,0.35)]">
-              <Settings className="size-5 text-white" />
-            </div>
+            <LogoMalla />
             <div>
               <h1 className="text-lg leading-tight font-bold text-white">{c.titulo}</h1>
               <p className="text-xs text-slate-400">{c.subtitulo}</p>

@@ -11,7 +11,7 @@ import type { ProyectoResumen } from "@/lib/tipos";
 import { fechaCorta } from "../crm/comunes";
 import { NavPrincipal } from "../crm/Crm";
 import { INPUT_NEON } from "../diagnostico/estilosConsultor";
-import { cx } from "../ui";
+import { cx, LogoMalla } from "../ui";
 import { COLOR_ESTADO_CLIENTE, EtiquetaEstadoCliente } from "./comunes";
 import FichaCliente from "./FichaCliente";
 
@@ -160,9 +160,7 @@ export default function Clientes() {
       <header className="sticky top-0 z-30 border-b border-borde bg-fondo/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-malla-insignia ring-1 ring-emerald-500/40 shadow-[0_0_16px_-2px_rgba(16,185,129,0.35)]">
-              <Briefcase className="size-5 text-white" />
-            </div>
+            <LogoMalla />
             <div>
               <h1 className="text-lg leading-tight font-bold text-white">{c.titulo}</h1>
               <p className="text-xs text-slate-400">{c.subtitulo}</p>

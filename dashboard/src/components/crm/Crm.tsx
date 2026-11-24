@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, CalendarClock, Settings, Columns3, Download, Kanban, List, Loader2, LogOut, Plus, RefreshCw, Search, Sparkles, Trophy, Users, X } from "lucide-react";
+import { Briefcase, CalendarClock, Settings, Columns3, Download, List, Loader2, LogOut, Plus, RefreshCw, Search, Sparkles, Trophy, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -8,7 +8,7 @@ import { ETAPAS, ORIGENES, type Etapa, type Lead, type Origen } from "@/lib/crm/
 import { SelectorIdioma, useT } from "@/lib/i18n/idioma";
 import type { ProyectoResumen } from "@/lib/tipos";
 import { BOTON_NEON, BOTON_PRIMARIO, INPUT_NEON } from "../diagnostico/estilosConsultor";
-import { cx } from "../ui";
+import { cx, LogoMalla } from "../ui";
 import { EtiquetaEtapa, pendienteHoy, ProximaAccion, Score, TipoTelefono } from "./comunes";
 import FichaLead from "./FichaLead";
 
@@ -16,7 +16,7 @@ const CLAVE_PROYECTO = "crm:proyecto";
 const CLAVE_VISTA = "crm:vista";
 
 /** Navegación entre las secciones protegidas del dashboard. */
-export function NavPrincipal({ activa }: { activa: "agentes" | "crm" | "clientes" | "configuracion" }) {
+export function NavPrincipal({ activa }: { activa?: "agentes" | "crm" | "clientes" | "configuracion" }) {
   const t = useT();
   const enlaces = [
     { id: "agentes", href: "/", etiqueta: t.crm.agentes, icono: Sparkles },
@@ -177,9 +177,7 @@ export default function Crm() {
       <header className="sticky top-0 z-30 border-b border-borde bg-fondo/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-malla-insignia ring-1 ring-emerald-500/40 shadow-[0_0_16px_-2px_rgba(16,185,129,0.35)]">
-              <Kanban className="size-5 text-white" />
-            </div>
+            <LogoMalla />
             <div>
               <h1 className="text-lg leading-tight font-bold text-white">{c.titulo}</h1>
               <p className="text-xs text-slate-400">{c.subtitulo}</p>

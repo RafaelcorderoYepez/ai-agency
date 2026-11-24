@@ -566,7 +566,7 @@ export const es = {
     cerrado: "Cerrado",
   },
   admin: {
-    titulo: "Panel de Consultor",
+    titulo: "Diagnóstico",
     proyecto: (id: number) => `Proyecto #${id}`,
     verSurvey: "Ver survey",
     genericaAviso:

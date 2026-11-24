@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ClipboardList, FileText, Inbox, LayoutDashboard, Loader2, LogOut, RefreshCw, Send, Sparkles } from "lucide-react";
+import { ArrowUpRight, FileText, Inbox, Loader2, LogOut, RefreshCw, Send, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -8,7 +8,8 @@ import { importe } from "@/lib/diagnostico/precios";
 import { ESTADOS_DIAGNOSTICO, type Diagnostico, type EstadoDiagnostico, type RespuestaConfig } from "@/lib/diagnostico/tipos";
 import { SelectorIdioma, useIdioma, useT } from "@/lib/i18n/idioma";
 import type { ProyectoResumen } from "@/lib/tipos";
-import { cx } from "../ui";
+import { NavPrincipal } from "../crm/Crm";
+import { cx, LogoMalla } from "../ui";
 import Cargando from "./Cargando";
 import Detalle from "./Detalle";
 import { BOTON_NEON, EtiquetaEstado, INPUT_NEON } from "./estilosConsultor";
@@ -84,19 +85,15 @@ function Consola({ proyectoId }: { proyectoId: number }) {
       <header className="sticky top-0 z-30 border-b border-borde bg-fondo/85 backdrop-blur-xl print:hidden">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-malla-insignia ring-1 ring-emerald-500/40 shadow-[0_0_16px_-2px_rgba(16,185,129,0.35)]">
-              <ClipboardList className="size-5 text-white" />
-            </div>
+            <LogoMalla />
             <div>
               <h1 className="text-lg leading-tight font-bold text-white">{a.titulo}</h1>
               <p className="text-xs text-slate-400">{cfg ? `${cfg.branding.subtitulo_header} · ${a.proyecto(proyectoId)}` : a.proyecto(proyectoId)}</p>
             </div>
           </div>
+          <NavPrincipal />
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <SelectorIdioma variante="neon" />
-            <Link href="/" className={BOTON_NEON}>
-              <LayoutDashboard className="size-4" /> Dashboard
-            </Link>
             <Link href={`/diagnostico/${proyectoId}`} target="_blank" className={BOTON_NEON}>
               {a.verSurvey} <ArrowUpRight className="size-3.5" />
             </Link>

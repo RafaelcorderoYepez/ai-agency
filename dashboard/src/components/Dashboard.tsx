@@ -8,6 +8,7 @@ import { SelectorIdioma, useT } from "@/lib/i18n/idioma";
 import type { Proyecto, ProyectoResumen, RespuestaAgente } from "@/lib/tipos";
 import BarraComandos, { type LineaLog } from "./BarraComandos";
 import { NavPrincipal } from "./crm/Crm";
+import { LogoMalla } from "./ui";
 import ModalNuevoProyecto from "./ModalNuevoProyecto";
 import SelectorProyecto from "./SelectorProyecto";
 import TarjetaAgente from "./TarjetaAgente";
@@ -210,8 +211,7 @@ export default function Dashboard() {
       <header className="sticky top-0 z-30 border-b border-borde bg-fondo/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element -- SVG estático de marca */}
-            <img src="/isotipo-malla-ai-oscuro.svg" alt="Malla AI" className="size-10 shrink-0 rounded-xl shadow-[0_0_16px_-2px_rgba(16,185,129,0.35)]" />
+            <LogoMalla />
             <div>
               <h1 className="text-lg leading-tight font-bold text-white">{td.titulo}</h1>
               <p className="text-xs text-slate-400">{td.subtitulo}</p>

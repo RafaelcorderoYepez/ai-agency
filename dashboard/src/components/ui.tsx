@@ -1,8 +1,19 @@
 "use client";
 
 import { Check, Copy as CopyIcon } from "lucide-react";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n/idioma";
+
+/** Isotipo de Malla AI en la cabecera de todas las pantallas internas; enlaza al inicio (Agentes). */
+export function LogoMalla() {
+  return (
+    <Link href="/" aria-label="Malla AI" className="shrink-0 rounded-xl focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:outline-none">
+      {/* eslint-disable-next-line @next/next/no-img-element -- SVG estático de marca */}
+      <img src="/isotipo-malla-ai-oscuro.svg" alt="" className="size-10 rounded-xl shadow-[0_0_16px_-2px_rgba(16,185,129,0.35)]" />
+    </Link>
+  );
+}
 
 export function cx(...clases: (string | false | null | undefined)[]) {
   return clases.filter(Boolean).join(" ");

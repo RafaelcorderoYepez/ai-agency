@@ -563,7 +563,7 @@ export const en: Textos = {
     cerrado: "Closed",
   },
   admin: {
-    titulo: "Consultant Panel",
+    titulo: "Diagnostic",
     proyecto: (id) => `Project #${id}`,
     verSurvey: "View survey",
     genericaAviso:
