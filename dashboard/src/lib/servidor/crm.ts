@@ -1,5 +1,5 @@
 import "server-only";
-import { claveDedupe, esMovil, limpiarNombre } from "../crm/contacto";
+import { claveDedupe, esMovil, limpiarNombre, mismoNegocio } from "../crm/contacto";
 import { TIPOS_CONTACTO, type Etapa, type Lead, type TipoActividad } from "../crm/tipos";
 import type { Leads, Research } from "../tipos";
 import { supabase, TABLA } from "./supabase";
@@ -149,15 +149,22 @@ export async function vincularDiagnostico(d: DiagnosticoParaLead, leadIdEnlace?:
   if (error) throw new Error(errorCrm(error.message));
   const leads = (candidatos ?? []) as Lead[];
   const email = d.datos_cliente.email?.trim().toLowerCase() || null;
+  const orden = ["nuevo", "contactado", "respondio", "reunion", "propuesta_enviada", "ganado", "perdido"];
+  const rango = (e: Etapa) => (e === "perdido" ? -1 : orden.indexOf(e));
+  // Último recurso: mismo nombre de negocio en el proyecto (el contacto pudo dejar otro teléfono o email
+  // que los del lead). Entre varios, el más avanzado en el embudo (p. ej. el ganado, que ya es cliente).
+  const porNombre = leads
+    .filter((l) => mismoNegocio(l.nombre_negocio, d.respuestas_survey.negocio?.nombre_negocio))
+    .sort((a, b) => rango(b.etapa) - rango(a.etapa))[0];
   const lead =
     (leadIdEnlace && leads.find((l) => l.id === leadIdEnlace)) ||
     leads.find((l) => mismoTelefono(l.telefono, d.datos_cliente.telefono)) ||
-    (email ? leads.find((l) => l.email?.toLowerCase() === email) : undefined);
+    (email ? leads.find((l) => l.email?.toLowerCase() === email) : undefined) ||
+    porNombre;
 
   const datosDiag = { diagnostico_id: d.id, precio: d.precio_calculado, moneda: d.moneda };
   // Etapa a la que debe llegar el lead: la del panel si ya avanzó (propuesta/ganado/perdido); si no, "respondio".
   const etapaDiag: Etapa = esEspejo(d.estado) ? d.estado : "respondio";
-  const orden = ["nuevo", "contactado", "respondio", "reunion", "propuesta_enviada", "ganado", "perdido"];
 
   if (lead) {
     const cambios: Record<string, unknown> = { diagnostico_id: d.id };

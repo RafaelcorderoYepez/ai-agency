@@ -18,6 +18,14 @@ export function limpiarNombre(nombre: string): string {
 }
 
 /** Clave única del lead dentro de su proyecto: teléfono > dominio web > nombre. */
+/** ¿Dos nombres de negocio son el mismo? Compara el nombre comercial limpio y normalizado
+ *  (sin tildes, mayúsculas ni signos). Nombres de menos de 4 caracteres nunca coinciden. */
+export function mismoNegocio(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  const x = normalizarTexto(limpiarNombre(a));
+  return x.length >= 4 && x === normalizarTexto(limpiarNombre(b));
+}
+
 export function claveDedupe(l: { telefono?: string | null; sitio_web?: string | null; nombre_negocio: string }): string {
   const tel = digitos(l.telefono);
   if (tel.length >= 7) return `tel:${tel}`;
