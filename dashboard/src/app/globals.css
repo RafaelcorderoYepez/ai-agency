@@ -29,6 +29,20 @@
   --color-eje-borde: #e2e8f0;
   --color-eje-linea: #f1f5f9;
   --color-eje-hielo: #f8fafc;
+  /* Survey público (marca/DESIGN-eje-operativo-light.md y -dark.md) */
+  --color-eje-marino: #0f2942;
+  --color-eje-cobalto: #1d63dc;
+  --color-eje-cobalto-hover: #154cb0;
+  --color-eje-cobalto-hover-oscuro: #1a56c9;
+  --color-eje-celeste: #38bdf8;
+  --color-eje-celeste-claro: #7dd3fc;
+  --color-eje-azulado: #eff6ff;
+  --color-eje-contorno: #cbd5e1;
+  --color-eje-noche: #091929;
+  --color-eje-panel-2: #13273e;
+  --color-eje-panel-3: #1b3a5c;
+  --color-eje-nieve: #f1f5f9;
+  --color-eje-apagado: #94a3b8;
 }
 
 /* Colores de los documentos: los redefine estiloMarca() con los de la agencia (Configuración). */

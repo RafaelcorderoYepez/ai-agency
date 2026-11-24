@@ -45,15 +45,15 @@ export function useT(): Textos {
   return TEXTOS[use(Contexto).idioma];
 }
 
-/** Selector ES | EN. `variante` adapta el estilo al dashboard (neon) o al survey (claro). */
+/** Selector ES | EN. `variante` adapta el estilo al dashboard (neon) o al survey (claro: marca Eje Operativo, con modo oscuro). */
 export function SelectorIdioma({ variante }: { variante: "neon" | "claro" }) {
   const { idioma, setIdioma } = useIdioma();
   const t = TEXTOS[idioma];
   const caja =
     variante === "neon"
       ? "border-borde bg-panel text-purple-200"
-      : "border-slate-200 bg-white text-slate-600 oscuro:border-slate-700 oscuro:bg-slate-900 oscuro:text-slate-300";
-  const activo = variante === "neon" ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white" : "bg-slate-900 text-white oscuro:bg-white oscuro:text-slate-900";
+      : "border-eje-contorno bg-white text-eje-marino oscuro:border-eje-celeste/25 oscuro:bg-eje-marino oscuro:text-eje-contorno";
+  const activo = variante === "neon" ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white" : "bg-eje-marino text-white oscuro:bg-eje-celeste-claro oscuro:text-eje-noche";
   return (
     <div role="group" aria-label={t.comun.idioma} className={`flex h-9 items-center gap-0.5 rounded-lg border p-0.5 print:hidden ${caja}`}>
       <Languages className="mx-1 size-3.5 opacity-70" aria-hidden />

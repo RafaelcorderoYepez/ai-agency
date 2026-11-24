@@ -87,8 +87,8 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
     return (
       <Centrado>
         <div>
-          <p className="font-display text-2xl">{errorCarga === "no_disponible" ? s.noDisponible : errorCarga}</p>
-          <p className="mt-2 text-sm text-slate-500">{s.revisarEnlace}</p>
+          <p className="font-doc-titulo text-2xl font-bold text-eje-marino oscuro:text-eje-nieve">{errorCarga === "no_disponible" ? s.noDisponible : errorCarga}</p>
+          <p className="mt-2 text-sm text-eje-tenue oscuro:text-eje-apagado">{s.revisarEnlace}</p>
         </div>
       </Centrado>
     );
@@ -105,6 +105,7 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
   const setFunc = (v: Partial<NonNullable<RespuestasSurvey["funcionalidades"]>>) =>
     setR((x) => ({ ...x, funcionalidades: { ...x.funcionalidades!, ...v } }));
   const nombres = (l: { nombre: string }[]) => l.map((x) => x.nombre);
+  const agencia = datos.agencia;
 
   const irA = (n: number) => {
     setError(null);
@@ -142,19 +143,30 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
 
   return (
     <>
-      <div className={cx("flex min-h-screen flex-col bg-slate-50 oscuro:bg-slate-950", a11y.clases)} style={a11y.estilo}>
-        <header className="border-b border-slate-200 bg-white/90 backdrop-blur oscuro:border-slate-800 oscuro:bg-slate-900/80 print:hidden">
+      <div className={cx("flex min-h-screen flex-col bg-eje-hielo oscuro:bg-eje-noche", a11y.clases)} style={a11y.estilo}>
+        {/* Cabecera opaca (sin desenfoque): marca de la agencia + título de la consultoría del nicho. */}
+        <header className="border-b border-eje-borde bg-white oscuro:border-eje-celeste/15 oscuro:bg-eje-marino print:hidden">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-5 py-4">
-            <div className="min-w-0">
-              <p className="truncate font-display text-xl font-semibold tracking-tight">{cfg.branding.titulo_header}</p>
-              <p className="truncate text-sm text-slate-500 oscuro:text-slate-400">{cfg.branding.subtitulo_header}</p>
+            <div className="flex min-w-0 items-center gap-3">
+              {agencia?.logo && (
+                // eslint-disable-next-line @next/next/no-img-element -- data URL de Configuración
+                <img src={agencia.logo} alt="" className="size-10 shrink-0 rounded-lg object-contain oscuro:ring-1 oscuro:ring-eje-celeste/30" />
+              )}
+              <div className="min-w-0">
+                <p className="truncate font-doc-titulo text-lg font-bold tracking-tight text-eje-marino oscuro:text-eje-nieve">
+                  {agencia?.nombre_comercial || cfg.branding.titulo_header}
+                </p>
+                <p className="truncate text-sm text-eje-tenue oscuro:text-eje-apagado">
+                  {agencia?.nombre_comercial ? `${cfg.branding.titulo_header} · ${cfg.branding.subtitulo_header}` : cfg.branding.subtitulo_header}
+                </p>
+              </div>
             </div>
             <div className="ml-auto flex items-center gap-2">
               <SelectorIdioma variante="claro" />
               <BotonTema />
               <Link
                 href={`/diagnostico/${proyectoId}/admin`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 oscuro:border-slate-700 oscuro:text-slate-200 oscuro:hover:bg-slate-800"
+                className="inline-flex h-9 items-center gap-1.5 rounded border border-eje-contorno px-3 text-sm font-medium text-eje-marino transition hover:bg-eje-hielo oscuro:border-eje-celeste/25 oscuro:text-eje-contorno oscuro:hover:bg-eje-panel-3"
               >
                 <LockKeyhole className="size-3.5" /> {s.admin}
               </Link>
@@ -179,14 +191,14 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
                       aria-label={`${n + 1}. ${p.titulo}`}
                       className={cx(
                         "grid size-8 place-items-center rounded-full border-2 text-sm font-semibold transition",
-                        hecho && "a11y-relleno border-blue-700 bg-blue-700 text-white oscuro:border-blue-500 oscuro:bg-blue-500",
-                        actual && "border-blue-700 bg-white text-blue-700 oscuro:border-blue-400 oscuro:bg-slate-900 oscuro:text-blue-300",
-                        !hecho && !actual && "border-slate-300 bg-white text-slate-400 oscuro:border-slate-700 oscuro:bg-slate-900",
+                        hecho && "a11y-relleno border-eje-cobalto bg-eje-cobalto text-white oscuro:border-eje-celeste",
+                        actual && "border-eje-cobalto bg-white text-eje-cobalto oscuro:border-eje-celeste oscuro:bg-eje-marino oscuro:text-eje-celeste-claro",
+                        !hecho && !actual && "border-eje-contorno bg-white text-eje-tenue oscuro:border-eje-apagado/40 oscuro:bg-eje-marino oscuro:text-eje-apagado",
                       )}
                     >
                       {hecho ? <Check className="size-4" strokeWidth={3} /> : n + 1}
                     </button>
-                    <span className={cx("hidden text-xs leading-tight sm:block", actual ? "font-semibold text-slate-900 oscuro:text-white" : "text-slate-500")}>
+                    <span className={cx("hidden text-xs leading-tight sm:block", actual ? "font-semibold text-eje-marino oscuro:text-eje-nieve" : "text-eje-tenue oscuro:text-eje-apagado")}>
                       {p.titulo}
                     </span>
                   </li>
@@ -200,23 +212,23 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-label={s.progreso}
-                className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 oscuro:bg-slate-800"
+                className="h-2 flex-1 overflow-hidden rounded-full bg-eje-borde oscuro:bg-eje-panel-3"
               >
                 <div
-                  className="a11y-relleno h-full rounded-full bg-gradient-to-r from-blue-700 to-sky-500 transition-[width] duration-500 ease-out"
+                  className="a11y-relleno h-full rounded-full bg-gradient-to-r from-eje-cobalto to-eje-celeste transition-[width] duration-500 ease-out motion-reduce:transition-none"
                   style={{ width: `${porcentaje}%` }}
                 />
               </div>
-              <span className="w-11 text-right text-sm font-semibold tabular-nums text-slate-600 oscuro:text-slate-300">{porcentaje}%</span>
+              <span className="w-11 text-right text-sm font-semibold tabular-nums text-eje-gris oscuro:text-eje-contorno">{porcentaje}%</span>
             </div>
           </div>
 
-          <div ref={tarjeta} className="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 oscuro:border-slate-800 oscuro:bg-slate-900">
+          <div ref={tarjeta} className="scroll-mt-6 rounded-lg border border-eje-borde bg-white p-6 sm:p-8 oscuro:border-eje-celeste/15 oscuro:bg-eje-marino oscuro:shadow-[0_8px_24px_-4px_rgba(0,0,0,0.45)]">
             {enviado ? (
               <div className="py-8 text-center" role="status">
-                <CheckCircle2 className="mx-auto mb-4 size-12 text-emerald-600" />
-                <h1 className="font-display text-3xl font-semibold">{s.gracias(contacto.nombre.split(" ")[0])}</h1>
-                <p className="mx-auto mt-3 max-w-md text-slate-600 oscuro:text-slate-300">
+                <CheckCircle2 className="mx-auto mb-4 size-12 text-emerald-700 oscuro:text-emerald-400" />
+                <h1 className="font-doc-titulo text-3xl font-extrabold tracking-tight text-eje-marino oscuro:text-eje-nieve">{s.gracias(contacto.nombre.split(" ")[0])}</h1>
+                <p className="mx-auto mt-3 max-w-md text-eje-gris oscuro:text-eje-contorno">
                   {s.recibido1} <strong>{contacto.email}</strong> {s.recibido2} <strong>{s.horas}</strong>.
                 </p>
               </div>
@@ -228,8 +240,8 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
                   siguiente();
                 }}
               >
-                <p className="text-sm font-semibold text-blue-700 oscuro:text-blue-400">{s.pasoDe(indice + 1, pasos.length)}</p>
-                <h1 className="mt-1 mb-6 font-display text-2xl font-semibold sm:text-3xl">{paso.titulo}</h1>
+                <p className="text-xs font-semibold tracking-wider text-eje-cobalto uppercase oscuro:text-eje-celeste">{s.pasoDe(indice + 1, pasos.length)}</p>
+                <h1 className="mt-1 mb-6 font-doc-titulo text-2xl font-bold tracking-tight text-eje-marino sm:text-3xl oscuro:text-eje-nieve">{paso.titulo}</h1>
 
                 {/* Honeypot: invisible para personas, los bots lo rellenan. */}
                 <input ref={trampa} name="sitio_web_url" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
@@ -326,24 +338,24 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
                 </div>
 
                 {error && (
-                  <p role="alert" className="mt-6 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 oscuro:border-rose-900 oscuro:bg-rose-950/50 oscuro:text-rose-200">
+                  <p role="alert" className="mt-6 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 oscuro:border-red-400/40 oscuro:bg-red-500/10 oscuro:text-red-300">
                     {error}
                   </p>
                 )}
 
-                <div className="mt-8 flex items-center justify-between gap-3 border-t border-slate-100 pt-6 oscuro:border-slate-800">
+                <div className="mt-8 flex items-center justify-between gap-3 border-t border-eje-linea pt-6 oscuro:border-eje-apagado/10">
                   <button
                     type="button"
                     onClick={() => irA(indice - 1)}
                     disabled={indice === 0 || enviando}
-                    className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 disabled:invisible oscuro:text-slate-300 oscuro:hover:bg-slate-800"
+                    className="inline-flex items-center gap-2 rounded px-4 py-2.5 text-sm font-semibold text-eje-gris transition hover:bg-eje-hielo disabled:invisible oscuro:text-eje-contorno oscuro:hover:bg-eje-panel-3"
                   >
                     <ArrowLeft className="size-4" /> {s.atras}
                   </button>
                   <button
                     type="submit"
                     disabled={enviando}
-                    className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:opacity-60 oscuro:bg-blue-600 oscuro:hover:bg-blue-500"
+                    className="inline-flex items-center gap-2 rounded bg-eje-cobalto px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-eje-cobalto-hover focus-visible:ring-2 focus-visible:ring-eje-cobalto focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 oscuro:border oscuro:border-white/10 oscuro:text-eje-nieve oscuro:hover:bg-eje-cobalto-hover-oscuro oscuro:focus-visible:ring-eje-celeste oscuro:focus-visible:ring-offset-eje-marino"
                   >
                     {enviando ? <Loader2 className="size-4 animate-spin" /> : esUltimo ? <Send className="size-4" /> : null}
                     {esUltimo ? s.enviar : s.siguiente}
@@ -353,7 +365,7 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
               </form>
             )}
 
-            <p className="mt-8 border-t border-slate-100 pt-4 text-center text-xs leading-relaxed text-slate-500 oscuro:border-slate-800 oscuro:text-slate-400">
+            <p className="mt-8 border-t border-eje-linea pt-4 text-center text-xs leading-relaxed text-eje-tenue oscuro:border-eje-apagado/10 oscuro:text-eje-apagado">
               {cfg.branding.aviso_legal_pie}
             </p>
           </div>

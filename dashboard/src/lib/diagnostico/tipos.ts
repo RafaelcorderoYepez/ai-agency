@@ -48,6 +48,8 @@ export interface RespuestaConfig {
   tiene_en: boolean;
   /** true si el proyecto aún no tiene config_diagnostico y se usa la genérica. */
   es_generica: boolean;
+  /** Marca pública de la agencia para la cabecera del survey (Configuración). */
+  agencia?: { nombre_comercial: string | null; lema: string | null; logo: string | null; web: string | null };
 }
 
 export type TonoMarca = "Tradicional" | "Moderno" | "Cálido";

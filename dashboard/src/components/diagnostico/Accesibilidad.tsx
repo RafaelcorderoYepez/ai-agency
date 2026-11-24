@@ -63,12 +63,12 @@ function Interruptor({ activo, onClick, icono, children }: { activo: boolean; on
       onClick={onClick}
       className={cx(
         "flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 p-3 text-center text-xs font-semibold transition focus-visible:ring-4 focus-visible:ring-blue-600/40 focus-visible:outline-none",
-        activo ? "border-blue-700 bg-blue-50 text-blue-900" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300",
+        activo ? "border-eje-cobalto bg-blue-50 text-blue-900" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300",
       )}
     >
       <span className="relative">
         {icono}
-        {activo && <Check className="absolute -top-1.5 -right-3 size-3.5 rounded-full bg-blue-700 p-0.5 text-white" strokeWidth={4} />}
+        {activo && <Check className="absolute -top-1.5 -right-3 size-3.5 rounded-full bg-eje-cobalto p-0.5 text-white" strokeWidth={4} />}
       </span>
       {children}
     </button>
@@ -111,7 +111,7 @@ export function MenuAccesibilidad({ ajustes, onCambio }: { ajustes: AjustesA11y;
         >
           <div className="mb-3 flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-base font-bold">
-              <Accessibility className="size-5 text-blue-700" /> {t.titulo}
+              <Accessibility className="size-5 text-eje-cobalto" /> {t.titulo}
             </h2>
             <button type="button" onClick={() => setAbierto(false)} className="grid size-8 place-items-center rounded-lg hover:bg-slate-100" aria-label={textos.comun.cerrar}>
               <X className="size-4" />
@@ -134,7 +134,7 @@ export function MenuAccesibilidad({ ajustes, onCambio }: { ajustes: AjustesA11y;
               </button>
               <div className="flex flex-1 gap-1" aria-hidden>
                 {Array.from({ length: MAX_ESCALA + 1 }, (_, i) => (
-                  <span key={i} className={cx("h-2 flex-1 rounded-full", i <= ajustes.escala ? "bg-blue-700" : "bg-slate-200")} />
+                  <span key={i} className={cx("h-2 flex-1 rounded-full", i <= ajustes.escala ? "bg-eje-cobalto" : "bg-slate-200")} />
                 ))}
               </div>
               <span className="w-12 text-right text-sm font-semibold tabular-nums" aria-live="polite">
@@ -192,7 +192,7 @@ export function MenuAccesibilidad({ ajustes, onCambio }: { ajustes: AjustesA11y;
           aria-expanded={abierto}
           aria-label={t.abrir}
           title={t.abrir}
-          className="relative grid size-14 place-items-center rounded-full bg-blue-700 text-white shadow-xl ring-4 ring-white transition hover:bg-blue-800 focus-visible:ring-blue-300 focus-visible:outline-none"
+          className="relative grid size-14 place-items-center rounded-full bg-eje-cobalto text-white shadow-xl ring-4 ring-white transition hover:bg-eje-cobalto-hover focus-visible:ring-eje-celeste focus-visible:outline-none"
         >
           <Accessibility className="size-7" />
           {activos && <span className="absolute top-0.5 right-0.5 size-3.5 rounded-full border-2 border-white bg-emerald-500" aria-hidden />}

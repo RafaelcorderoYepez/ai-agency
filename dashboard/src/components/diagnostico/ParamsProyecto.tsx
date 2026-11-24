@@ -12,5 +12,5 @@ export function useProyectoId(params: ParamsDiagnostico): number | null {
 }
 
 export function EnlaceInvalido() {
-  return <div className="grid min-h-screen place-items-center font-display text-2xl">{useT().survey.enlaceInvalido}</div>;
+  return <div className="grid min-h-screen place-items-center font-doc-titulo text-2xl font-bold text-eje-marino oscuro:text-eje-nieve">{useT().survey.enlaceInvalido}</div>;
 }

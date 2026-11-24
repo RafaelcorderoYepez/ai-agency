@@ -43,7 +43,7 @@ export function BotonTema() {
     <button
       type="button"
       onClick={alternar}
-      className="grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-100 oscuro:border-slate-700 oscuro:text-slate-300 oscuro:hover:bg-slate-800 print:hidden"
+      className="grid size-9 place-items-center rounded border border-eje-contorno text-eje-marino transition hover:bg-eje-hielo oscuro:border-eje-celeste/25 oscuro:text-eje-contorno oscuro:hover:bg-eje-panel-3 print:hidden"
       title={oscuro ? t.modoClaro : t.modoOscuro}
       aria-label={oscuro ? t.cambiarAClaro : t.cambiarAOscuro}
     >

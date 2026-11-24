@@ -1,9 +1,9 @@
 import { ProveedorTema } from "@/components/diagnostico/Tema";
 
-// Survey público: estilo corporativo claro/oscuro, independiente del dashboard.
+// Survey público: marca Eje Operativo en claro y oscuro (marca/DESIGN-eje-operativo-*.md), independiente del dashboard.
 export default function LayoutPublico({ children }: { children: React.ReactNode }) {
   return (
-    <ProveedorTema className="min-h-screen bg-slate-50 font-manrope text-slate-900 antialiased oscuro:bg-slate-950 oscuro:text-slate-100 print:bg-white">
+    <ProveedorTema className="min-h-screen bg-eje-hielo font-doc text-eje-tinta antialiased oscuro:bg-eje-noche oscuro:text-eje-nieve print:bg-white">
       {children}
     </ProveedorTema>
   );
