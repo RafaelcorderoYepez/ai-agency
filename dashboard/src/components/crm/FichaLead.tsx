@@ -158,10 +158,10 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
       const r = await api(`/api/crm/leads/${lead.id}/actividades`, { method: "POST", body: JSON.stringify({ tipo, descripcion, ...extra }) });
       onActualizado(r.lead);
       await cargarHistorial();
-      return true;
+      return r.lead as Lead;
     } catch (e) {
       if ((e as Error).message !== "401") setAviso({ ok: false, texto: (e as Error).message });
-      return false;
+      return null;
     }
   };
 
@@ -169,18 +169,16 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
   const abrirWhatsApp = async () => {
     if (!wa) return;
     window.open(wa, "_blank", "noopener");
-    if (!(await registrar("whatsapp", undefined, { mensaje }))) return;
-    // Cadencia: si no hay un seguimiento futuro programado, se agenda uno a 3 días.
-    if (!lead.proxima_accion_fecha || lead.proxima_accion_fecha < sumarDiasISO(0)) {
-      try {
-        const cambios = { proxima_accion: lead.proxima_accion || c.seguimientoAuto, proxima_accion_fecha: sumarDiasISO(3) };
-        const actualizado = await api(`/api/crm/leads/${lead.id}`, { method: "PATCH", body: JSON.stringify(cambios) });
-        onActualizado(actualizado);
-        setForm((f) => ({ ...f, ...cambios }));
-      } catch {
-        /* el WhatsApp ya quedó registrado; el seguimiento se puede fijar a mano */
-      }
-    }
+    // La cadencia de seguimiento (3/4/7 días) la aplica ahora el servidor al registrar la actividad.
+    const actualizado = await registrar("whatsapp", undefined, { mensaje });
+    if (!actualizado) return;
+    // Refleja la próxima acción del servidor en el formulario solo si el usuario no la había editado.
+    const previo = aFormulario(lead);
+    setForm((f) =>
+      f.proxima_accion === previo.proxima_accion && f.proxima_accion_fecha === previo.proxima_accion_fecha
+        ? { ...f, proxima_accion: actualizado.proxima_accion, proxima_accion_fecha: actualizado.proxima_accion_fecha }
+        : f,
+    );
   };
 
   // URL pública del survey con ?lead= para vincular la respuesta a este lead.

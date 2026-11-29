@@ -94,7 +94,7 @@ done
 #    revisar". Destinatario: RECORDATORIO_EMAIL_PARA o, si está vacío, SMTP_USER. Tu email y la URL del
 #    dashboard se sustituyen DENTRO del contenedor desde .env, así nunca quedan escritos en archivos del repo.
 if docker compose exec -T "$SERVICE" sh -c '[ -n "${SMTP_HOST:-}" ] && [ -n "${SMTP_USER:-}" ] && [ -n "${SMTP_PASSWORD:-}" ]'; then
-  for par in "flujo_recordatorio_crm.json:crmRecordatori01" "flujo_aviso_propuesta.json:avisoPropuesta01"; do
+  for par in "flujo_recordatorio_crm.json:crmRecordatori01" "flujo_aviso_propuesta.json:avisoPropuesta01" "flujo_cadencia_crm.json:crmCadenciaDia01"; do
     f="${par%%:*}"; id="${par##*:}"
     echo "→ Importando $f..."
     docker compose exec -T -e FLUJO="$f" "$SERVICE" sh -c '
@@ -113,7 +113,7 @@ if docker compose exec -T "$SERVICE" sh -c '[ -n "${SMTP_HOST:-}" ] && [ -n "${S
     docker compose exec -T "$SERVICE" n8n publish:workflow --id="$id" | grep -v "license SDK" || true
   done
 else
-  echo "⚠ Falta SMTP_HOST, SMTP_USER o SMTP_PASSWORD en .env: no se importan el recordatorio diario del CRM ni el aviso de propuesta lista."
+  echo "⚠ Falta SMTP_HOST, SMTP_USER o SMTP_PASSWORD en .env: no se importan el recordatorio diario del CRM, el aviso de propuesta lista ni la cadencia de cierre por falta de respuesta."
 fi
 
 echo "✓ Listo. Abre http://localhost:5678"

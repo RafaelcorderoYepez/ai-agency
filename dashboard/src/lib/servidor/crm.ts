@@ -1,4 +1,5 @@
 import "server-only";
+import { debeAplicarse, fechaCadencia, hoyChile, pasoSegunContactos, TIPOS_CADENCIA } from "../crm/cadencia";
 import { claveDedupe, esMovil, limpiarNombre, mismoNegocio } from "../crm/contacto";
 import { TIPOS_CONTACTO, type Etapa, type Lead, type TipoActividad } from "../crm/tipos";
 import type { Leads, Research } from "../tipos";
@@ -47,6 +48,31 @@ export async function cambiarEtapa(lead: Pick<Lead, "id" | "etapa">, hasta: Etap
 /** Un contacto real (WhatsApp, llamada, email, reunión) saca al lead de "nuevo". */
 export async function avanzarSiContacto(lead: Lead, tipo: TipoActividad): Promise<Lead> {
   return lead.etapa === "nuevo" && TIPOS_CONTACTO.includes(tipo) ? cambiarEtapa(lead, "contactado") : lead;
+}
+
+/**
+ * Fija la próxima acción de un lead "contactado" según cuántos contactos lleva (cadencia de
+ * seguimiento). No registra actividad: solo actualiza proxima_accion y su fecha.
+ */
+export async function aplicarCadencia(lead: Lead, tipo: TipoActividad): Promise<Lead> {
+  if (!(TIPOS_CADENCIA as readonly string[]).includes(tipo) || lead.etapa !== "contactado") return lead;
+  const { count, error: errCount } = await supabase()
+    .from(TABLA_ACTIVIDADES)
+    .select("id", { count: "exact", head: true })
+    .eq("lead_id", lead.id)
+    .in("tipo", [...TIPOS_CADENCIA]);
+  if (errCount) throw new Error(errorCrm(errCount.message));
+  const hoy = hoyChile();
+  const paso = pasoSegunContactos(count ?? 0);
+  if (!paso || !debeAplicarse(lead, hoy)) return lead;
+  const { data, error } = await supabase()
+    .from(TABLA_LEADS)
+    .update({ proxima_accion: paso.accion, proxima_accion_fecha: fechaCadencia(hoy, paso.dias) })
+    .eq("id", lead.id)
+    .select("*")
+    .single();
+  if (error) throw new Error(errorCrm(error.message));
+  return data as Lead;
 }
 
 /**

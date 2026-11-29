@@ -1,0 +1,357 @@
+{
+  "name": "CRM - Cadencia: cierre por falta de respuesta",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 7 * * 1-5"
+            }
+          ]
+        }
+      },
+      "name": "Lunes a viernes 7:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "16f26d56-fcca-5939-bfc8-72848b8a0ec6"
+    },
+    {
+      "parameters": {},
+      "name": "Ejecutar ahora",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "id": "3cce5b68-a39f-560a-a684-4543794a0512"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "leads",
+        "returnAll": true,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "etapa",
+              "condition": "eq",
+              "keyValue": "contactado"
+            },
+            {
+              "keyName": "proxima_accion",
+              "condition": "eq",
+              "keyValue": "Cierre: sin respuesta"
+            },
+            {
+              "keyName": "proxima_accion_fecha",
+              "condition": "lte",
+              "keyValue": "={{ $now.minus({ days: 2 }).toFormat('yyyy-MM-dd') }}"
+            }
+          ]
+        }
+      },
+      "name": "Supabase - Leads con cierre vencido",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        220,
+        100
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "id": "e1e5dd90-f107-5fb8-8ec2-bf1242db7a71"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "actividades",
+        "returnAll": true,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lead_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        }
+      },
+      "name": "Supabase - Actividades del lead",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        440,
+        100
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "id": "1e77bd80-a117-571e-b7ef-523cda82cd24"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decide qué leads se cierran por falta de respuesta. Un lead se cierra solo si:\n//  (a) no viene de un diagnóstico, (b) tiene al menos 3 contactos (WhatsApp, llamada o email) y\n//  (c) no hay ninguna actividad (salvo importación) posterior al tercer contacto: cualquier cosa después significa que sigue vivo.\nconst TIPOS_CONTACTO = ['whatsapp', 'llamada', 'email'];\nconst leads = $('Supabase - Leads con cierre vencido').all().map((i) => i.json).filter((l) => l && l.id);\nconst actividades = $input.all().map((i) => i.json).filter((a) => a && a.lead_id);\n\nconst porLead = {};\nfor (const a of actividades) (porLead[a.lead_id] ??= []).push(a);\n\nconst cerrar = [];\nfor (const lead of leads) {\n  if (lead.diagnostico_id) continue;\n  const acts = (porLead[lead.id] ?? []).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));\n  const contactos = acts.filter((a) => TIPOS_CONTACTO.includes(a.tipo));\n  if (contactos.length < 3) continue;\n  const tercero = Date.parse(contactos[2].created_at);\n  const sigueVivo = acts.some((a) => a.tipo !== 'importacion' && Date.parse(a.created_at) > tercero);\n  if (sigueVivo) continue;\n  cerrar.push({ json: { lead_id: lead.id, nombre_negocio: lead.nombre_negocio, contactos: contactos.length } });\n}\nreturn cerrar;\n"
+      },
+      "name": "Decidir cierres",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        100
+      ],
+      "id": "4273ec59-ae73-5ee4-acbb-9e706351ffdb"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "leads",
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.lead_id }}"
+            },
+            {
+              "keyName": "etapa",
+              "condition": "eq",
+              "keyValue": "contactado"
+            }
+          ]
+        },
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "etapa",
+              "fieldValue": "perdido"
+            },
+            {
+              "fieldId": "motivo_perdida",
+              "fieldValue": "Sin respuesta tras 3 contactos (cadencia automática)"
+            },
+            {
+              "fieldId": "proxima_accion",
+              "fieldValue": "={{ null }}"
+            },
+            {
+              "fieldId": "proxima_accion_fecha",
+              "fieldValue": "={{ null }}"
+            }
+          ]
+        }
+      },
+      "name": "Supabase - Cerrar lead",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        880,
+        100
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "id": "2c494669-e500-5742-9db9-a6a46b76df3c"
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "tableId": "actividades",
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "lead_id",
+              "fieldValue": "={{ $('Decidir cierres').item.json.lead_id }}"
+            },
+            {
+              "fieldId": "tipo",
+              "fieldValue": "cambio_etapa"
+            },
+            {
+              "fieldId": "descripcion",
+              "fieldValue": "Sin respuesta tras 3 contactos (cadencia automática)"
+            }
+          ]
+        }
+      },
+      "name": "Supabase - Registrar cierre",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        100
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "id": "9580ef6d-38b2-5051-8ad8-e46da695168b"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Un solo correo con todos los leads cerrados por la cadencia.\nconst URL_CRM = '__URL_DASHBOARD__/crm'; // n8n-setup.sh sustituye __URL_DASHBOARD__ al importar\nconst esc = (t) => String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n// Solo los que realmente se cerraron (el update filtra por etapa, así que puede haber descartado alguno).\nconst registrados = new Set($('Supabase - Registrar cierre').all().map((i) => i.json.lead_id));\nconst cerrados = $('Decidir cierres').all().map((i) => i.json).filter((l) => registrados.has(l.lead_id));\nif (!cerrados.length) return [];\n\nconst items = cerrados.map((l) => `<li><a href=\"${URL_CRM}?lead=${encodeURIComponent(l.lead_id)}\">${esc(l.nombre_negocio)}</a></li>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;color:#222;max-width:700px\">\n  <h2 style=\"margin:0 0 8px\">Cadencia: ${cerrados.length} lead(s) cerrados por falta de respuesta</h2>\n  <p style=\"margin:0 0 12px\">Estos leads recibieron 3 contactos sin respuesta y se pasaron a perdido (motivo anotado en su historial). Si alguno respondió, ábrelo y devuélvelo a su etapa.</p>\n  <ul>${items}</ul></div>`;\nreturn [{ json: { asunto: `Cadencia: ${cerrados.length} lead(s) cerrados por falta de respuesta`, html } }];\n"
+      },
+      "name": "Armar email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        100
+      ],
+      "executeOnce": true,
+      "id": "917a576b-3c7b-5b08-8ca6-0248de9e5ef5"
+    },
+    {
+      "parameters": {
+        "fromEmail": "__RECORDATORIO_EMAIL_DE__",
+        "toEmail": "__RECORDATORIO_EMAIL_PARA__",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Enviar email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1540,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "smtp": {
+          "id": "credSmtp00000001",
+          "name": "SMTP"
+        }
+      },
+      "id": "8bcb5757-9e0d-5460-8c8a-0415beda6778"
+    }
+  ],
+  "connections": {
+    "Lunes a viernes 7:30": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Leads con cierre vencido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ejecutar ahora": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Leads con cierre vencido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Leads con cierre vencido": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Actividades del lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Actividades del lead": {
+      "main": [
+        [
+          {
+            "node": "Decidir cierres",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decidir cierres": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Cerrar lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Cerrar lead": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Registrar cierre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Registrar cierre": {
+      "main": [
+        [
+          {
+            "node": "Armar email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar email": {
+      "main": [
+        [
+          {
+            "node": "Enviar email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Santiago"
+  },
+  "pinData": {},
+  "id": "crmCadenciaDia01"
+}

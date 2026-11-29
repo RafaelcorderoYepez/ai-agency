@@ -219,6 +219,7 @@ prompts/NN_<rol>.md          Prompts de sistema de cada agente (fuente de verdad
 flujo_agente_N.json          Flujos de n8n importables (uno por agente; 4_2, 5_2, 5_3 = sub-agentes)
 flujo_recordatorio_crm.json  Email diario con cobros pendientes y seguimientos del CRM (opcional)
 flujo_aviso_propuesta.json   Aviso por correo «propuesta lista para revisar» (opcional, requiere SMTP)
+flujo_cadencia_crm.json      Cierre diario de leads sin respuesta tras 3 contactos, con correo resumen (opcional, requiere SMTP)
 scripts/n8n-setup.sh         Credenciales + importación + publicación de flujos
 motor-claude/                Motor de agentes (Claude Agent SDK): n8n le pide cada generación por HTTP
 scripts/migrar-a-motor.py    Convirtió los nodos AI Agent de n8n en llamadas al motor (idempotente)

@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { TIPOS_MANUALES, type Lead, type TipoActividad } from "@/lib/crm/tipos";
 import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
-import { avanzarSiContacto, errorCrm, registrarActividad, TABLA_ACTIVIDADES, TABLA_LEADS } from "@/lib/servidor/crm";
+import { aplicarCadencia, avanzarSiContacto, errorCrm, registrarActividad, TABLA_ACTIVIDADES, TABLA_LEADS } from "@/lib/servidor/crm";
 import { supabase } from "@/lib/servidor/supabase";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,7 +41,14 @@ export async function POST(request: NextRequest, ctx: Ctx) {
     if (error) return Response.json({ ok: false, error: errorCrm(error.message) }, { status: 502 });
     if (!lead) return Response.json({ ok: false, error: "No existe ese lead" }, { status: 404 });
     const actividad = await registrarActividad(id, tipo, descripcion, mensaje ? { mensaje } : {});
-    const actualizado = await avanzarSiContacto(lead, tipo);
+    const avanzado = await avanzarSiContacto(lead, tipo);
+    // La cadencia es secundaria: si falla, la actividad ya está guardada y se devuelve el lead sin ella.
+    let actualizado = avanzado;
+    try {
+      actualizado = await aplicarCadencia(avanzado, tipo);
+    } catch (e) {
+      console.error(`aplicarCadencia falló (lead ${id}): ${(e as Error).message.slice(0, 200)}`);
+    }
     return Response.json({ actividad, lead: actualizado }, { status: 201 });
   } catch (e) {
     return Response.json({ ok: false, error: (e as Error).message }, { status: 502 });
