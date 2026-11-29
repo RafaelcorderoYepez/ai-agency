@@ -18,6 +18,9 @@ const POR_DEFECTO: Record<IdAgente, string> = {
 export const WEBHOOK_PROPUESTA_PERSONALIZADA =
   process.env.N8N_WEBHOOK_AGENTE_4_2 || "http://localhost:5678/webhook/agente-propuesta-personalizada";
 
+/** Aviso al consultor (flujo n8n opcional) cuando se generó una propuesta automática. */
+export const WEBHOOK_AVISO_PROPUESTA = process.env.N8N_WEBHOOK_AVISO_PROPUESTA || "http://localhost:5678/webhook/aviso-propuesta";
+
 /** Agente 5.3 (constructor por cliente): trabaja por cliente, no por proyecto. */
 export const WEBHOOK_CONSTRUCTOR_CLIENTE =
   process.env.N8N_WEBHOOK_AGENTE_5_3 || "http://localhost:5678/webhook/agente-constructor-cliente";

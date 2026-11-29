@@ -1,0 +1,213 @@
+{
+  "name": "CRM - Aviso: propuesta lista para revisar",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "aviso-propuesta",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4a10-8000-000000000001",
+      "name": "Webhook aviso",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "aviso-propuesta-0001"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Valida el body del webhook: lead_id UUID y negocio string no vacío (máx. 150 caracteres).\nconst body = $input.first().json.body ?? {};\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst lead_id = typeof body.lead_id === 'string' ? body.lead_id.trim() : '';\nconst negocio = typeof body.negocio === 'string' ? body.negocio.trim().slice(0, 150).trim() : '';\nif (!UUID.test(lead_id)) return [{ json: { valido: false, error: 'lead_id debe ser un UUID' } }];\nif (!negocio) return [{ json: { valido: false, error: 'negocio debe ser un texto no vacío' } }];\nreturn [{ json: { valido: true, lead_id, negocio } }];\n"
+      },
+      "id": "a1b2c3d4-0002-4a10-8000-000000000002",
+      "name": "Validar entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1a2b3d4-0010-4a10-8000-000000000010",
+              "leftValue": "={{ $json.valido }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0003-4a10-8000-000000000003",
+      "name": "¿Entrada válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a1b2c3d4-0004-4a10-8000-000000000004",
+      "name": "Responder 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: $json.error } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "a1b2c3d4-0005-4a10-8000-000000000005",
+      "name": "Responder 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Arma el aviso por email. El enlace lo construye este nodo con la URL del dashboard y el lead_id ya validado;\n// el body del webhook nunca aporta URLs. Solo se incluye el nombre del negocio (escapado para HTML).\nconst URL_CRM = '__URL_DASHBOARD__/crm'; // n8n-setup.sh sustituye __URL_DASHBOARD__ al importar (URL_DASHBOARD en .env)\nconst { lead_id, negocio } = $input.first().json;\nconst esc = (t) => String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst enlace = `${URL_CRM}?lead=${encodeURIComponent(lead_id)}`;\nconst html = `<div style=\"font-family:Arial,sans-serif;color:#222;max-width:600px\">\n  <h2 style=\"margin:0 0 12px\">Propuesta lista para revisar: ${esc(negocio)}</h2>\n  <p style=\"margin:0 0 20px;line-height:1.5\">El prospecto completó el diagnóstico y se generó su propuesta personalizada en borrador. Revísala y ajústala antes de enviarla: no se ha enviado nada al cliente.</p>\n  <p style=\"margin:0 0 20px\"><a href=\"${enlace}\" style=\"background:#10b981;color:#06251a;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:6px;display:inline-block\">Abrir la ficha</a></p>\n  <p style=\"color:#999;font-size:12px;margin-top:16px\">Aviso automático del CRM.</p></div>`;\nreturn [{ json: { asunto: `Propuesta lista para revisar: ${String(negocio ?? '').replace(/[\\r\\n]+/g, ' ')}`, html } }];\n"
+      },
+      "id": "a1b2c3d4-0006-4a10-8000-000000000006",
+      "name": "Armar email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "__RECORDATORIO_EMAIL_DE__",
+        "toEmail": "__RECORDATORIO_EMAIL_PARA__",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a1b2c3d4-0007-4a10-8000-000000000007",
+      "name": "Enviar email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1100,
+        -100
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "credSmtp00000001",
+          "name": "SMTP"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Webhook aviso": {
+      "main": [
+        [
+          {
+            "node": "Validar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar entrada": {
+      "main": [
+        [
+          {
+            "node": "¿Entrada válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Entrada válida?": {
+      "main": [
+        [
+          {
+            "node": "Responder 200",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder 400",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder 200": {
+      "main": [
+        [
+          {
+            "node": "Armar email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar email": {
+      "main": [
+        [
+          {
+            "node": "Enviar email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Santiago"
+  },
+  "pinData": {},
+  "id": "avisoPropuesta01"
+}

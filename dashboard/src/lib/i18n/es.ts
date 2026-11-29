@@ -246,6 +246,8 @@ export const es = {
     colEtapa: "Etapa",
     colOrigen: "Origen",
     colScore: "Score",
+    propuestaLista: "Propuesta lista",
+    propuestaListaAyuda: "Propuesta generada: revísala antes de enviarla",
     colContacto: "Contacto",
     colProxima: "Próxima acción",
     soltarAqui: "Soltar aquí",

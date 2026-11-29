@@ -9,8 +9,10 @@ import { SelectorIdioma, useT } from "@/lib/i18n/idioma";
 import type { ProyectoResumen } from "@/lib/tipos";
 import { BOTON_NEON, BOTON_PRIMARIO, INPUT_NEON } from "../diagnostico/estilosConsultor";
 import { cx, LogoMalla } from "../ui";
-import { EtiquetaEtapa, pendienteHoy, ProximaAccion, Score, TipoTelefono } from "./comunes";
+import { EtiquetaEtapa, EtiquetaPropuesta, pendienteHoy, ProximaAccion, Score, TipoTelefono } from "./comunes";
 import FichaLead from "./FichaLead";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CLAVE_PROYECTO = "crm:proyecto";
 const CLAVE_VISTA = "crm:vista";
@@ -47,6 +49,7 @@ export default function Crm() {
   const router = useRouter();
   const t = useT();
   const c = t.crm;
+  const leadParam = useSearchParams().get("lead");
   const [proyectos, setProyectos] = useState<ProyectoResumen[]>([]);
   const [proyecto, setProyecto] = useState<number | "todos">("todos");
   const [leads, setLeads] = useState<Lead[] | null>(null);
@@ -55,7 +58,11 @@ export default function Crm() {
   const [origen, setOrigen] = useState<Origen | "todos">("todos");
   const [soloHoy, setSoloHoy] = useState(false);
   // ?lead=<id> (enlace desde la ficha de un cliente) abre directamente ese lead.
-  const [abiertoId, setAbiertoId] = useState<string | null>(useSearchParams().get("lead"));
+  // ?lead=<uuid> (enlace del correo de aviso) abre esa ficha; si no es un UUID válido se ignora.
+  const [abiertoId, setAbiertoId] = useState<string | null>(() => {
+    const id = leadParam;
+    return id && UUID.test(id) ? id : null;
+  });
   const [modal, setModal] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
   const [importando, setImportando] = useState(false);
@@ -359,7 +366,8 @@ function Tarjeta({ lead, proyecto, onAbrir }: { lead: Lead; proyecto?: string; o
         </div>
         <TipoTelefono lead={lead} />
       </div>
-      <div className="mt-2">
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <EtiquetaPropuesta lead={lead} />
         <ProximaAccion lead={lead} compacta />
       </div>
     </button>
@@ -445,7 +453,10 @@ function TablaLeads({ leads, todos, nombreProyecto, onAbrir }: { leads: Lead[]; 
                   <p className="truncate text-xs text-slate-500">{todos ? nombreProyecto(l.proyecto_id) : l.direccion}</p>
                 </td>
                 <td className="px-4 py-3">
-                  <EtiquetaEtapa etapa={l.etapa} />
+                  <div className="flex flex-col items-start gap-1">
+                    <EtiquetaEtapa etapa={l.etapa} />
+                    <EtiquetaPropuesta lead={l} />
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-xs whitespace-nowrap text-slate-300">
                   <span className="flex items-center gap-1.5">

@@ -90,27 +90,30 @@ for f in "${FLUJOS[@]}"; do
   docker compose exec -T "$SERVICE" n8n publish:workflow --id="$id" | grep -v "license SDK" || true
 done
 
-# 5) Recordatorio diario del CRM (opcional; destinatario: RECORDATORIO_EMAIL_PARA o, si está vacío, SMTP_USER).
-#    Tu email y la URL del dashboard se sustituyen DENTRO del
-#    contenedor desde .env, así nunca quedan escritos en archivos del repo.
+# 5) Flujos de correo del CRM (opcionales, requieren SMTP): recordatorio diario y aviso "propuesta lista para
+#    revisar". Destinatario: RECORDATORIO_EMAIL_PARA o, si está vacío, SMTP_USER. Tu email y la URL del
+#    dashboard se sustituyen DENTRO del contenedor desde .env, así nunca quedan escritos en archivos del repo.
 if docker compose exec -T "$SERVICE" sh -c '[ -n "${SMTP_HOST:-}" ] && [ -n "${SMTP_USER:-}" ] && [ -n "${SMTP_PASSWORD:-}" ]'; then
-  echo "→ Importando flujo_recordatorio_crm.json..."
-  docker compose exec -T "$SERVICE" sh -c '
-    node -e "
-      const e = process.env, fs = require(\"fs\");
-      let t = fs.readFileSync(\"/workspace/flujo_recordatorio_crm.json\", \"utf8\");
-      const v = {
-        __URL_DASHBOARD__: (e.URL_DASHBOARD || \"http://127.0.0.1:3100\").replace(/\\/$/, \"\"),
-        __RECORDATORIO_EMAIL_PARA__: e.RECORDATORIO_EMAIL_PARA || e.SMTP_USER,
-        __RECORDATORIO_EMAIL_DE__: e.RECORDATORIO_EMAIL_DE || e.SMTP_USER,
-      };
-      for (const [k, x] of Object.entries(v)) t = t.split(k).join(JSON.stringify(x).slice(1, -1));
-      fs.writeFileSync(\"/tmp/recordatorio.json\", t, { mode: 0o600 });
-    " &&
-    n8n import:workflow --input=/tmp/recordatorio.json; rc=$?; rm -f /tmp/recordatorio.json; exit $rc'
-  docker compose exec -T "$SERVICE" n8n publish:workflow --id=crmRecordatori01 | grep -v "license SDK" || true
+  for par in "flujo_recordatorio_crm.json:crmRecordatori01" "flujo_aviso_propuesta.json:avisoPropuesta01"; do
+    f="${par%%:*}"; id="${par##*:}"
+    echo "→ Importando $f..."
+    docker compose exec -T -e FLUJO="$f" "$SERVICE" sh -c '
+      node -e "
+        const e = process.env, fs = require(\"fs\");
+        let t = fs.readFileSync(\"/workspace/\" + e.FLUJO, \"utf8\");
+        const v = {
+          __URL_DASHBOARD__: (e.URL_DASHBOARD || \"http://127.0.0.1:3100\").replace(/\\/$/, \"\"),
+          __RECORDATORIO_EMAIL_PARA__: e.RECORDATORIO_EMAIL_PARA || e.SMTP_USER,
+          __RECORDATORIO_EMAIL_DE__: e.RECORDATORIO_EMAIL_DE || e.SMTP_USER,
+        };
+        for (const [k, x] of Object.entries(v)) t = t.split(k).join(JSON.stringify(x).slice(1, -1));
+        fs.writeFileSync(\"/tmp/correo.json\", t, { mode: 0o600 });
+      " &&
+      n8n import:workflow --input=/tmp/correo.json; rc=$?; rm -f /tmp/correo.json; exit $rc'
+    docker compose exec -T "$SERVICE" n8n publish:workflow --id="$id" | grep -v "license SDK" || true
+  done
 else
-  echo "⚠ Falta SMTP_HOST, SMTP_USER o SMTP_PASSWORD en .env: no se importa el recordatorio diario del CRM."
+  echo "⚠ Falta SMTP_HOST, SMTP_USER o SMTP_PASSWORD en .env: no se importan el recordatorio diario del CRM ni el aviso de propuesta lista."
 fi
 
 echo "✓ Listo. Abre http://localhost:5678"

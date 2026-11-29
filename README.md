@@ -159,6 +159,8 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 | `NEXT_PUBLIC_URL_PUBLICA` | `dashboard/.env.local` | Opcional: URL pública del dashboard para los enlaces del survey que se envían a leads |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | `.env` | Opcional: correo del recordatorio diario del CRM (Gmail: `smtp.gmail.com`, `587` y una contraseña de aplicación; desde Docker el 465 puede no responder) |
 | `RECORDATORIO_EMAIL_PARA`, `RECORDATORIO_EMAIL_DE`, `URL_DASHBOARD` | `.env` | Opcional: destinatario, remitente y enlace "Abrir el CRM" del recordatorio |
+| `PROPUESTA_AUTO`, `PROPUESTA_AUTO_MAX_HORA` | `dashboard/.env.local` | Opcional: propuesta personalizada automática al recibir un diagnóstico de un prospecto ya existente en el CRM (activa por defecto; `0` la apaga; tope por hora, 10 por defecto) |
+| `N8N_WEBHOOK_AVISO_PROPUESTA` | `dashboard/.env.local` | Opcional: webhook del aviso por correo «propuesta lista» (por defecto el n8n local) |
 
 **Correo del recordatorio.** Con Gmail, `SMTP_PASSWORD` debe ser una [contraseña de aplicación](https://myaccount.google.com/apppasswords) (16 letras, requiere la verificación en 2 pasos), no la contraseña normal. Para usar una cuenta de tu propio dominio, cambia `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` y `SMTP_PASSWORD` por los de tu proveedor (y `RECORDATORIO_EMAIL_PARA` si quieres recibirlo en otra dirección) y aplica los cambios como se indica arriba.
 
@@ -216,6 +218,7 @@ El webhook responde `200` con el resultado del agente, o `{ ok: false, error }` 
 prompts/NN_<rol>.md          Prompts de sistema de cada agente (fuente de verdad)
 flujo_agente_N.json          Flujos de n8n importables (uno por agente; 4_2, 5_2, 5_3 = sub-agentes)
 flujo_recordatorio_crm.json  Email diario con cobros pendientes y seguimientos del CRM (opcional)
+flujo_aviso_propuesta.json   Aviso por correo «propuesta lista para revisar» (opcional, requiere SMTP)
 scripts/n8n-setup.sh         Credenciales + importación + publicación de flujos
 motor-claude/                Motor de agentes (Claude Agent SDK): n8n le pide cada generación por HTTP
 scripts/migrar-a-motor.py    Convirtió los nodos AI Agent de n8n en llamadas al motor (idempotente)

@@ -245,6 +245,8 @@ export const en: Textos = {
     colEtapa: "Stage",
     colOrigen: "Source",
     colScore: "Score",
+    propuestaLista: "Proposal ready",
+    propuestaListaAyuda: "Proposal generated: review it before sending",
     colContacto: "Contact",
     colProxima: "Next action",
     soltarAqui: "Drop here",

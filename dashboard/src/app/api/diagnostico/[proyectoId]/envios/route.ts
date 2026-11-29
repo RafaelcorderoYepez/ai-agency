@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { detalleInicial, total } from "@/lib/diagnostico/precios";
 import { sanearEnvio } from "@/lib/diagnostico/validacion";
 import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
 import { vincularDiagnostico } from "@/lib/servidor/crm";
 import { cargarConfig, idValido, mensajeSupabase } from "@/lib/servidor/diagnostico";
+import { generarPropuestaAutomatica } from "@/lib/servidor/propuestaAuto";
 import { supabase, TABLA_DIAGNOSTICOS } from "@/lib/servidor/supabase";
 
 type Ctx = RouteContext<"/api/diagnostico/[proyectoId]/envios">;
@@ -57,10 +58,12 @@ export async function POST(request: NextRequest, ctx: Ctx) {
     // Si falla, el diagnóstico ya quedó guardado: no se le muestra un error al cliente.
     const leadId = typeof body.lead_id === "string" && UUID.test(body.lead_id) ? body.lead_id : null;
     try {
-      await vincularDiagnostico(
+      const lead = await vincularDiagnostico(
         { id: diagnosticoId, proyecto_id: id, datos_cliente: saneado.datos, respuestas_survey: saneado.respuestas, precio_calculado: total(detalle), moneda },
         leadId,
       );
+      // Propuesta automática tras responder; generarPropuestaAutomatica nunca lanza.
+      after(() => generarPropuestaAutomatica(lead));
     } catch (e) {
       console.error("CRM: no se pudo vincular el diagnóstico", diagnosticoId, (e as Error).message);
     }

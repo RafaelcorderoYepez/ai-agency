@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, Phone, Smartphone } from "lucide-react";
+import { CalendarClock, FileText, Phone, Smartphone } from "lucide-react";
 import { hoyISO } from "@/lib/crm/contacto";
 import type { Etapa, Lead } from "@/lib/crm/tipos";
 import { useT } from "@/lib/i18n/idioma";
@@ -19,6 +19,26 @@ export const COLOR_ETAPA: Record<Etapa, string> = {
 export function EtiquetaEtapa({ etapa }: { etapa: Etapa }) {
   const t = useT().crm;
   return <span className={cx("inline-flex rounded-full border px-2.5 py-0.5 text-xs whitespace-nowrap", COLOR_ETAPA[etapa])}>{t.etapas[etapa]}</span>;
+}
+
+/** La propuesta de IA existe pero aún no se envió (el lead sigue en respondió/reunión). */
+export const propuestaPendiente = (l: Pick<Lead, "propuesta_ia" | "etapa">) =>
+  l.propuesta_ia != null && (l.etapa === "respondio" || l.etapa === "reunion");
+
+/** Insignia "Propuesta lista": texto visible + icono, para no depender solo del color. */
+export function EtiquetaPropuesta({ lead }: { lead: Pick<Lead, "propuesta_ia" | "etapa"> }) {
+  const t = useT().crm;
+  if (!propuestaPendiente(lead)) return null;
+  return (
+    <span
+      title={t.propuestaListaAyuda}
+      aria-label={`${t.propuestaLista}. ${t.propuestaListaAyuda}`}
+      className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-400/10 px-2 py-0.5 text-[11px] whitespace-nowrap text-cyan-300"
+    >
+      <FileText className="size-3" aria-hidden="true" />
+      {t.propuestaLista}
+    </span>
+  );
 }
 
 export function colorScore(s: number | null) {
