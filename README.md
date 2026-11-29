@@ -98,6 +98,7 @@ Embudo de leads unificado, junto a "Agentes" en la cabecera del dashboard.
 
 Cuando un lead del CRM llega a **Ganado**, su ficha muestra **"Convertir en cliente"**. El cliente se crea con los datos del lead y, si llenó el survey, con el monto, la moneda, las condiciones de pago y el alcance de su diagnóstico.
 
+- **Al ganar un lead:** "Convertir en cliente" abre un diálogo ya rellenado con el monto (propuesta > diagnóstico > valor estimado del lead, con las otras cifras como alternativa), las condiciones de pago (las del diagnóstico o, si no hay, "30% al iniciar, 40% en el piloto, 30% al final"), el alcance y la fecha de inicio; lo revisas, lo ajustas y confirmas, y los hitos de pago se calculan con esos valores. Los leads ganados sin cliente llevan la etiqueta **Sin cliente**, tienen filtro propio en el CRM y salen en el informe semanal.
 - **Todo cliente viene de un lead del CRM** (si llega por otra vía, crea antes un lead manual). Un lead que es cliente **no se puede borrar**: hay que eliminar primero el cliente.
 - **Propuesta personalizada:** la ficha muestra la del Agente 4.2, heredada de su lead.
 - **Entregables (Agente 5.3):** genera la landing y el flujo de n8n del cliente; vista previa, descarga de `index.html` y del flujo `.json`, módulos implementados, configuración pendiente y avisos de calidad. Al generarlos, un cliente en Onboarding pasa a Construcción (queda anotado en el historial de su lead).

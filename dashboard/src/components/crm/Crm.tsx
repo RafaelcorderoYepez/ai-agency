@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, CalendarClock, Settings, Columns3, Download, List, Loader2, LogOut, Plus, RefreshCw, Search, Sparkles, Trophy, Users, X } from "lucide-react";
+import { Briefcase, CalendarClock, Settings, Columns3, Download, List, Loader2, LogOut, Plus, RefreshCw, Search, Sparkles, Trophy, UserX, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -9,8 +9,9 @@ import { SelectorIdioma, useT } from "@/lib/i18n/idioma";
 import type { ProyectoResumen } from "@/lib/tipos";
 import { BOTON_NEON, BOTON_PRIMARIO, INPUT_NEON } from "../diagnostico/estilosConsultor";
 import { cx, LogoMalla } from "../ui";
-import { EtiquetaEtapa, EtiquetaPropuesta, pendienteHoy, ProximaAccion, Score, TipoTelefono } from "./comunes";
+import { EtiquetaEtapa, EtiquetaPropuesta, EtiquetaSinCliente, pendienteHoy, ProximaAccion, Score, TipoTelefono } from "./comunes";
 import FichaLead from "./FichaLead";
+import ModalCliente from "./ModalCliente";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -57,6 +58,11 @@ export default function Crm() {
   const [busqueda, setBusqueda] = useState("");
   const [origen, setOrigen] = useState<Origen | "todos">("todos");
   const [soloHoy, setSoloHoy] = useState(false);
+  const [soloSinCliente, setSoloSinCliente] = useState(false);
+  // Leads que ya son cliente (null = aún no cargado o falló: entonces no se muestra nada del indicador).
+  const [leadsCliente, setLeadsCliente] = useState<Set<string> | null>(null);
+  // Diálogo de contrato abierto al ganar un lead (o desde su ficha).
+  const [dialogoCliente, setDialogoCliente] = useState<{ id: string; nombre: string } | null>(null);
   // ?lead=<id> (enlace desde la ficha de un cliente) abre directamente ese lead.
   // ?lead=<uuid> (enlace del correo de aviso) abre esa ficha; si no es un UUID válido se ignora.
   const [abiertoId, setAbiertoId] = useState<string | null>(() => {
@@ -75,6 +81,17 @@ export default function Crm() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (p && p !== "todos" && Number(p) > 0) setProyecto(Number(p));
     if (localStorage.getItem(CLAVE_VISTA) === "lista") setVista("lista");
+  }, []);
+
+  // Una sola carga de clientes para saber qué leads ganados siguen sin ficha de cliente.
+  useEffect(() => {
+    fetch("/api/clientes", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const cs: { lead_id: string | null }[] = await res.json();
+        setLeadsCliente(new Set(cs.flatMap((x) => (x.lead_id ? [x.lead_id] : []))));
+      })
+      .catch(() => {});
   }, []);
 
   const cargar = useCallback(async () => {
@@ -99,6 +116,8 @@ export default function Crm() {
     cargar();
   }, [cargar]);
 
+  const sinCliente = useCallback((l: Lead) => l.etapa === "ganado" && !!leadsCliente && !leadsCliente.has(l.id), [leadsCliente]);
+
   const nombreProyecto = useCallback((id: number) => proyectos.find((p) => p.id === id)?.nicho_objetivo ?? `#${id}`, [proyectos]);
 
   const filtrados = useMemo(() => {
@@ -106,16 +125,20 @@ export default function Crm() {
     return (leads ?? [])
       .filter((l) => origen === "todos" || l.origen === origen)
       .filter((l) => !soloHoy || pendienteHoy(l))
+      .filter((l) => !soloSinCliente || sinCliente(l))
       .filter((l) => !q || [l.nombre_negocio, l.telefono, l.email, l.contacto_nombre, l.direccion].some((x) => x?.toLowerCase().includes(q)))
       .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-  }, [leads, origen, soloHoy, busqueda]);
+  }, [leads, origen, soloHoy, soloSinCliente, sinCliente, busqueda]);
 
   const todos = leads ?? [];
-  const kpis = [
+  const sinClienteN = todos.filter(sinCliente).length;
+  const kpis: { titulo: string; valor: number; icono: typeof Users; alerta?: boolean; activo?: boolean; alternar?: () => void }[] = [
     { titulo: c.kpiLeads, valor: todos.length, icono: Users },
     { titulo: c.kpiContactados, valor: todos.filter((l) => l.etapa !== "nuevo").length, icono: Columns3 },
-    { titulo: c.kpiHoy, valor: todos.filter(pendienteHoy).length, icono: CalendarClock, alerta: true },
+    { titulo: c.kpiHoy, valor: todos.filter(pendienteHoy).length, icono: CalendarClock, alerta: true, activo: soloHoy, alternar: () => setSoloHoy((v) => !v) },
     { titulo: c.kpiGanados, valor: todos.filter((l) => l.etapa === "ganado").length, icono: Trophy },
+    // Solo si la carga de clientes salió bien.
+    ...(leadsCliente ? [{ titulo: c.kpiSinCliente, valor: sinClienteN, icono: UserX, alerta: true, activo: soloSinCliente, alternar: () => setSoloSinCliente((v) => !v) }] : []),
   ];
 
   const actualizar = useCallback((l: Lead) => setLeads((ls) => (ls ?? []).map((x) => (x.id === l.id ? l : x))), []);
@@ -141,13 +164,8 @@ export default function Crm() {
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? `Error ${res.status}`);
       actualizar(j);
-      // Ganado: se ofrece convertirlo en cliente en el mismo gesto (si no, queda el botón en su ficha).
-      if (etapa === "ganado" && confirm(c.convertirAhora(lead.nombre_negocio))) {
-        const rc = await fetch("/api/clientes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead_id: id }) });
-        const jc = await rc.json();
-        if (rc.ok) router.push(`/clientes?cliente=${jc.id}`);
-        else setAviso({ ok: false, texto: jc.error ?? `Error ${rc.status}` });
-      }
+      // Ganado: se abre el diálogo de contrato en el mismo gesto (si se cancela, queda el botón en su ficha).
+      if (etapa === "ganado" && !leadsCliente?.has(id)) setDialogoCliente({ id, nombre: lead.nombre_negocio });
     } catch (e) {
       setAviso({ ok: false, texto: (e as Error).message });
       cargar();
@@ -232,16 +250,17 @@ export default function Crm() {
         )}
 
         {/* KPIs */}
-        <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {kpis.map(({ titulo, valor, icono: Icono, alerta }) => (
+        <div className={cx("mb-5 grid gap-4 sm:grid-cols-2", kpis.length > 4 ? "lg:grid-cols-5" : "lg:grid-cols-4")}>
+          {kpis.map(({ titulo, valor, icono: Icono, alerta, activo, alternar }) => (
             <button
               key={titulo}
               type="button"
-              onClick={() => alerta && setSoloHoy((v) => !v)}
+              aria-pressed={alternar ? !!activo : undefined}
+              onClick={alternar}
               className={cx(
                 "rounded-2xl border bg-panel/80 p-4 text-left",
-                alerta ? "cursor-pointer hover:border-cyan-400" : "cursor-default",
-                alerta && soloHoy ? "border-cyan-400" : "border-borde",
+                alternar ? "cursor-pointer hover:border-cyan-400" : "cursor-default",
+                activo ? "border-cyan-400" : "border-borde",
               )}
             >
               <div className="flex items-center justify-between text-xs text-emerald-300">
@@ -287,6 +306,12 @@ export default function Crm() {
             <input type="checkbox" checked={soloHoy} onChange={(e) => setSoloHoy(e.target.checked)} className="accent-cyan-500" />
             {c.soloHoy}
           </label>
+          {leadsCliente && (
+            <label className={cx(BOTON_NEON, "h-10 cursor-pointer", soloSinCliente && "border-cyan-400 text-cyan-200")}>
+              <input type="checkbox" checked={soloSinCliente} onChange={(e) => setSoloSinCliente(e.target.checked)} className="accent-cyan-500" />
+              {c.soloSinCliente}
+            </label>
+          )}
           <div className="ml-auto flex flex-wrap gap-2">
             <button type="button" onClick={importar} disabled={proyecto === "todos" || importando} title={proyecto === "todos" ? c.importarElige : undefined} className={cx(BOTON_NEON, "h-10")}>
               {importando ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} {c.importar}
@@ -307,9 +332,9 @@ export default function Crm() {
             {c.vacio}
           </div>
         ) : vista === "tablero" ? (
-          <Tablero leads={filtrados} todos={proyecto === "todos"} nombreProyecto={nombreProyecto} onAbrir={setAbiertoId} onMover={mover} />
+          <Tablero leads={filtrados} todos={proyecto === "todos"} nombreProyecto={nombreProyecto} sinCliente={sinCliente} onAbrir={setAbiertoId} onMover={mover} />
         ) : (
-          <TablaLeads leads={filtrados} todos={proyecto === "todos"} nombreProyecto={nombreProyecto} onAbrir={setAbiertoId} />
+          <TablaLeads leads={filtrados} todos={proyecto === "todos"} nombreProyecto={nombreProyecto} sinCliente={sinCliente} onAbrir={setAbiertoId} />
         )}
       </main>
 
@@ -324,6 +349,15 @@ export default function Crm() {
             setAbiertoId(null);
             setLeads((ls) => (ls ?? []).filter((l) => l.id !== id));
           }}
+          onSesionCaducada={alLogin}
+        />
+      )}
+      {dialogoCliente && (
+        <ModalCliente
+          leadId={dialogoCliente.id}
+          nombre={dialogoCliente.nombre}
+          onCerrar={() => setDialogoCliente(null)}
+          onCreado={(id) => router.push(`/clientes?cliente=${id}`)}
           onSesionCaducada={alLogin}
         />
       )}
@@ -345,7 +379,7 @@ export default function Crm() {
 }
 
 // ── Tablero Kanban ───────────────────────────────────────────────────────────
-function Tarjeta({ lead, proyecto, onAbrir }: { lead: Lead; proyecto?: string; onAbrir: () => void }) {
+function Tarjeta({ lead, proyecto, sinCliente, onAbrir }: { lead: Lead; proyecto?: string; sinCliente: boolean; onAbrir: () => void }) {
   return (
     <button
       type="button"
@@ -368,16 +402,18 @@ function Tarjeta({ lead, proyecto, onAbrir }: { lead: Lead; proyecto?: string; o
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
         <EtiquetaPropuesta lead={lead} />
+        {sinCliente && <EtiquetaSinCliente />}
         <ProximaAccion lead={lead} compacta />
       </div>
     </button>
   );
 }
 
-function Tablero({ leads, todos, nombreProyecto, onAbrir, onMover }: {
+function Tablero({ leads, todos, nombreProyecto, sinCliente, onAbrir, onMover }: {
   leads: Lead[];
   todos: boolean;
   nombreProyecto: (id: number) => string;
+  sinCliente: (l: Lead) => boolean;
   onAbrir: (id: string) => void;
   onMover: (id: string, etapa: Etapa) => void;
 }) {
@@ -413,7 +449,7 @@ function Tablero({ leads, todos, nombreProyecto, onAbrir, onMover }: {
             </header>
             <div className="flex max-h-[calc(100vh-22rem)] min-h-32 flex-col gap-2 overflow-y-auto p-2">
               {columna.map((l) => (
-                <Tarjeta key={l.id} lead={l} proyecto={todos ? nombreProyecto(l.proyecto_id) : undefined} onAbrir={() => onAbrir(l.id)} />
+                <Tarjeta key={l.id} lead={l} proyecto={todos ? nombreProyecto(l.proyecto_id) : undefined} sinCliente={sinCliente(l)} onAbrir={() => onAbrir(l.id)} />
               ))}
               {!columna.length && <p className="py-6 text-center text-xs text-slate-600">{sobre === etapa ? c.soltarAqui : "—"}</p>}
             </div>
@@ -425,7 +461,7 @@ function Tablero({ leads, todos, nombreProyecto, onAbrir, onMover }: {
 }
 
 // ── Lista ────────────────────────────────────────────────────────────────────
-function TablaLeads({ leads, todos, nombreProyecto, onAbrir }: { leads: Lead[]; todos: boolean; nombreProyecto: (id: number) => string; onAbrir: (id: string) => void }) {
+function TablaLeads({ leads, todos, nombreProyecto, sinCliente, onAbrir }: { leads: Lead[]; todos: boolean; nombreProyecto: (id: number) => string; sinCliente: (l: Lead) => boolean; onAbrir: (id: string) => void }) {
   const c = useT().crm;
   if (!leads.length) return <p className="py-12 text-center text-sm text-slate-500">{c.sinResultados}</p>;
   return (
@@ -456,6 +492,7 @@ function TablaLeads({ leads, todos, nombreProyecto, onAbrir }: { leads: Lead[]; 
                   <div className="flex flex-col items-start gap-1">
                     <EtiquetaEtapa etapa={l.etapa} />
                     <EtiquetaPropuesta lead={l} />
+                    {sinCliente(l) && <EtiquetaSinCliente />}
                   </div>
                 </td>
                 <td className="px-4 py-3 text-xs whitespace-nowrap text-slate-300">

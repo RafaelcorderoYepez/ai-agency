@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, FileText, Phone, Smartphone } from "lucide-react";
+import { CalendarClock, FileText, UserX, Phone, Smartphone } from "lucide-react";
 import { hoyISO } from "@/lib/crm/contacto";
 import type { Etapa, Lead } from "@/lib/crm/tipos";
 import { useT } from "@/lib/i18n/idioma";
@@ -37,6 +37,20 @@ export function EtiquetaPropuesta({ lead }: { lead: Pick<Lead, "propuesta_ia" | 
     >
       <FileText className="size-3" aria-hidden="true" />
       {t.propuestaLista}
+    </span>
+  );
+}
+
+/** Lead ganado que aún no es cliente: texto + icono, para no depender solo del color. */
+export function EtiquetaSinCliente() {
+  const t = useT().crm;
+  return (
+    <span
+      title={t.sinClienteAyuda}
+      className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] whitespace-nowrap text-amber-300"
+    >
+      <UserX className="size-3" aria-hidden="true" />
+      {t.sinCliente}
     </span>
   );
 }

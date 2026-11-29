@@ -1,7 +1,17 @@
 import "server-only";
-import { hoyISO } from "../crm/contacto";
+import { hoyChile } from "../crm/cadencia";
 import type { Lead } from "../crm/tipos";
-import { hitosDesdeCondiciones, onboardingInicial, type Cliente } from "../clientes/tipos";
+import { alcanceDesdePropuesta, elegirMonto, totalDesglose } from "../clientes/borrador";
+import {
+  CONDICIONES_DEFECTO,
+  hitosDesdeCondiciones,
+  onboardingInicial,
+  type AjustesContrato,
+  type BorradorContrato,
+  type Cliente,
+  type FuenteContrato,
+  type OpcionMonto,
+} from "../clientes/tipos";
 import { registrarActividad, TABLA_LEADS } from "./crm";
 import { supabase } from "./supabase";
 
@@ -58,18 +68,29 @@ function alcanceDesdeDiagnostico(d: DiagnosticoResumen): string | null {
   return partes.length ? partes.join("\n") : null;
 }
 
-/**
- * Convierte un lead ganado en cliente: copia contacto y, si tiene diagnóstico, monto, moneda,
- * condiciones y alcance. Genera los hitos de cobro desde las condiciones y la lista de onboarding.
- */
-export async function crearClienteDesdeLead(leadId: string): Promise<{ cliente?: Cliente; error?: string; status: number }> {
+const ERROR_NO_GANADO = "Solo un lead en etapa «ganado» puede convertirse en cliente.";
+
+/** Todo lo que se sabe de un lead ganado para armar el contrato (compartido por el borrador y la creación). */
+interface ContextoContrato {
+  lead: Lead;
+  diag: DiagnosticoResumen | null;
+  clienteId: string | null;
+  monto: ReturnType<typeof elegirMonto>;
+  alcance: { texto: string | null; fuente: "propuesta" | "diagnostico" | null };
+}
+
+const opcionMonto = (fuente: FuenteContrato, monto: unknown, moneda: string | null | undefined): OpcionMonto | null => {
+  const n = monto == null ? NaN : Number(monto);
+  return Number.isFinite(n) && n > 0 ? { fuente, monto: n, moneda: moneda?.trim().toUpperCase() || null } : null;
+};
+
+async function cargarContexto(leadId: string): Promise<{ ctx: ContextoContrato } | { error: string; status: number }> {
   const { data: lead, error } = await supabase().from(TABLA_LEADS).select("*").eq("id", leadId).maybeSingle<Lead>();
   if (error) return { error: errorClientes(error.message), status: 502 };
   if (!lead) return { error: "No existe ese lead", status: 404 };
-  if (lead.etapa !== "ganado") return { error: "Solo un lead en etapa «ganado» puede convertirse en cliente.", status: 409 };
+  if (lead.etapa !== "ganado") return { error: ERROR_NO_GANADO, status: 409 };
 
-  const { data: existente } = await supabase().from(TABLA_CLIENTES).select("id").eq("lead_id", leadId).maybeSingle();
-  if (existente) return { error: "Este lead ya es cliente.", status: 409 };
+  const { data: existente } = await supabase().from(TABLA_CLIENTES).select("id").eq("lead_id", leadId).maybeSingle<{ id: string }>();
 
   let diag: DiagnosticoResumen | null = null;
   if (lead.diagnostico_id) {
@@ -81,10 +102,65 @@ export async function crearClienteDesdeLead(leadId: string): Promise<{ cliente?:
     diag = data;
   }
 
-  const monto = diag?.precio_calculado != null ? Number(diag.precio_calculado) : lead.valor_estimado != null ? Number(lead.valor_estimado) : null;
-  const moneda = diag?.moneda ?? lead.moneda ?? null;
-  const condiciones = diag?.condiciones_pago ?? null;
-  const hoy = hoyISO();
+  // La propuesta personalizada es lo que el cliente aceptó: tiene prioridad sobre el diagnóstico y el lead.
+  const propuesta = lead.propuesta_ia;
+  const monto = elegirMonto({
+    propuesta: opcionMonto("propuesta", totalDesglose(propuesta?.inversion_y_precios?.desglose, propuesta?.inversion_y_precios?.descuento_pct), propuesta?.inversion_y_precios?.moneda),
+    diagnostico: opcionMonto("diagnostico", diag?.precio_calculado, diag?.moneda),
+    lead: opcionMonto("lead", lead.valor_estimado, lead.moneda),
+  });
+  const dePropuesta = alcanceDesdePropuesta(propuesta);
+  const deDiagnostico = diag ? alcanceDesdeDiagnostico(diag) : null;
+  const alcance = dePropuesta
+    ? { texto: dePropuesta, fuente: "propuesta" as const }
+    : { texto: deDiagnostico, fuente: deDiagnostico ? ("diagnostico" as const) : null };
+
+  return { ctx: { lead, diag, clienteId: existente?.id ?? null, monto, alcance } };
+}
+
+/** Borrador que se muestra al consultor antes de convertir un lead ganado en cliente. */
+export async function cargarBorrador(leadId: string): Promise<{ ok: true; borrador: BorradorContrato } | { ok: false; status: number; error: string }> {
+  const r = await cargarContexto(leadId);
+  if ("error" in r) return { ok: false, status: r.status, error: r.error };
+  const { lead, diag, clienteId, monto, alcance } = r.ctx;
+  const condiciones = diag?.condiciones_pago?.trim();
+  return {
+    ok: true,
+    borrador: {
+      lead_id: lead.id,
+      nombre_negocio: lead.nombre_negocio,
+      monto_total: monto.monto,
+      moneda: monto.moneda,
+      fuente_monto: monto.fuente,
+      alternativas: monto.alternativas,
+      condiciones_pago: condiciones || CONDICIONES_DEFECTO,
+      fuente_condiciones: condiciones ? "diagnostico" : "predeterminada",
+      alcance: alcance.texto,
+      fuente_alcance: alcance.fuente,
+      fecha_inicio: hoyChile(),
+      ya_es_cliente: clienteId,
+    },
+  };
+}
+
+const ETIQUETA_FUENTE: Record<FuenteContrato, string> = { propuesta: "propuesta", diagnostico: "diagnóstico", lead: "lead" };
+
+/**
+ * Convierte un lead ganado en cliente: copia contacto y toma monto, moneda, condiciones y alcance
+ * de la propuesta aceptada, el diagnóstico o el lead (en ese orden), salvo lo que el consultor haya
+ * ajustado. Genera los hitos de cobro desde los valores finales y la lista de onboarding.
+ */
+export async function crearClienteDesdeLead(leadId: string, ajustes: AjustesContrato = {}): Promise<{ cliente?: Cliente; error?: string; status: number }> {
+  const r = await cargarContexto(leadId);
+  if ("error" in r) return { error: r.error, status: r.status };
+  const { lead, diag, clienteId, monto: auto, alcance } = r.ctx;
+  if (clienteId) return { error: "Este lead ya es cliente.", status: 409 };
+
+  const monto = ajustes.monto_total !== undefined ? ajustes.monto_total : auto.monto;
+  const moneda = ajustes.moneda !== undefined ? ajustes.moneda : auto.moneda;
+  const condiciones = ajustes.condiciones_pago ?? (diag?.condiciones_pago?.trim() || CONDICIONES_DEFECTO);
+  const textoAlcance = ajustes.alcance !== undefined ? ajustes.alcance : alcance.texto;
+  const inicio = ajustes.fecha_inicio ?? hoyChile();
 
   const { data: cliente, error: e2 } = await supabase()
     .from(TABLA_CLIENTES)
@@ -99,8 +175,8 @@ export async function crearClienteDesdeLead(leadId: string): Promise<{ cliente?:
       email: lead.email,
       telefono: lead.telefono,
       direccion: diag?.respuestas_survey?.negocio?.direccion || lead.direccion,
-      fecha_inicio: hoy,
-      alcance: diag ? alcanceDesdeDiagnostico(diag) : null,
+      fecha_inicio: inicio,
+      alcance: textoAlcance,
       monto_total: monto,
       moneda,
       condiciones_pago: condiciones,
@@ -116,13 +192,15 @@ export async function crearClienteDesdeLead(leadId: string): Promise<{ cliente?:
       concepto: h.concepto,
       monto: h.monto,
       moneda,
-      fecha_vencimiento: i === 0 ? hoy : null,
+      fecha_vencimiento: i === 0 ? inicio : null,
       estado: "pendiente",
     }));
     const { error: e3 } = await supabase().from(TABLA_PAGOS).insert(hitos);
     if (e3) return { error: errorClientes(e3.message), status: 502 };
   }
-  await registrarActividad(lead.id, "nota", "Convertido en cliente", { cliente_id: cliente.id });
+
+  const origen = !monto ? null : monto !== auto.monto ? "ajustado a mano" : auto.fuente ? ETIQUETA_FUENTE[auto.fuente] : null;
+  await registrarActividad(lead.id, "nota", `Convertido en cliente${origen ? ` (monto: ${origen})` : ""}`, { cliente_id: cliente.id });
   return { cliente, status: 201 };
 }
 

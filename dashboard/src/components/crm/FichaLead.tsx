@@ -11,6 +11,7 @@ import { useT } from "@/lib/i18n/idioma";
 import { BOTON_NEON, BOTON_PRIMARIO, INPUT_NEON } from "../diagnostico/estilosConsultor";
 import { BotonCopiar, cx } from "../ui";
 import { EtiquetaEtapa, Score, TipoTelefono } from "./comunes";
+import ModalCliente from "./ModalCliente";
 import PropuestaIA from "./PropuestaIA";
 
 /** Etapas desde las que se puede generar la propuesta personalizada (el lead ya respondió). */
@@ -76,6 +77,7 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
   const [clienteId, setClienteId] = useState<string | null | undefined>(undefined);
   const [generando, setGenerando] = useState(false);
   const [verPropuesta, setVerPropuesta] = useState(false);
+  const [verContrato, setVerContrato] = useState(false);
   const router = useRouter();
 
   const api = useCallback(
@@ -118,15 +120,6 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
       .then((cs: { id: string }[]) => setClienteId(cs[0]?.id ?? null))
       .catch(() => setClienteId(null));
   }, [api, lead.id, lead.etapa]);
-
-  const convertir = async () => {
-    try {
-      const cliente = await api("/api/clientes", { method: "POST", body: JSON.stringify({ lead_id: lead.id }) });
-      router.push(`/clientes?cliente=${cliente.id}`);
-    } catch (e) {
-      if ((e as Error).message !== "401") setAviso({ ok: false, texto: (e as Error).message });
-    }
-  };
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
@@ -281,7 +274,7 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
                 <Briefcase className="size-4" /> {t.clientes.verCliente}
               </Link>
             ) : (
-              <button type="button" onClick={convertir} className={cx(BOTON_PRIMARIO, "w-full justify-center")}>
+              <button type="button" onClick={() => setVerContrato(true)} className={cx(BOTON_PRIMARIO, "w-full justify-center")}>
                 <Briefcase className="size-4" /> {t.clientes.convertir}
               </button>
             )
@@ -596,6 +589,15 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
           </button>
         </footer>
       </aside>
+      {verContrato && (
+        <ModalCliente
+          leadId={lead.id}
+          nombre={lead.nombre_negocio}
+          onCerrar={() => setVerContrato(false)}
+          onCreado={(id) => router.push(`/clientes?cliente=${id}`)}
+          onSesionCaducada={onSesionCaducada}
+        />
+      )}
       {verPropuesta && lead.propuesta_ia && (
         <PropuestaIA
           propuesta={lead.propuesta_ia}

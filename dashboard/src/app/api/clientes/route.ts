@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { sanearAjustes } from "@/lib/clientes/borrador";
 import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
 import { crearClienteDesdeLead, errorClientes, SELECT_CLIENTE, TABLA_CLIENTES, UUID } from "@/lib/servidor/clientes";
 import { supabase } from "@/lib/servidor/supabase";
@@ -21,18 +22,22 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/clientes { lead_id } → convierte un lead ganado en cliente (con hitos de cobro y onboarding).
+// POST /api/clientes { lead_id, monto_total?, moneda?, condiciones_pago?, alcance?, fecha_inicio? } → convierte un lead ganado en cliente (con hitos de cobro y onboarding).
 export async function POST(request: NextRequest) {
   if (!(await esAdmin())) return NO_AUTORIZADO();
-  let leadId: unknown;
+  let cuerpo: unknown;
   try {
-    ({ lead_id: leadId } = await request.json());
+    cuerpo = await request.json();
   } catch {
     return Response.json({ ok: false, error: "Body JSON inválido" }, { status: 400 });
   }
+  const leadId = cuerpo && typeof cuerpo === "object" ? (cuerpo as Record<string, unknown>).lead_id : undefined;
   if (typeof leadId !== "string" || !UUID.test(leadId)) return Response.json({ ok: false, error: "Falta lead_id" }, { status: 400 });
+  // Los ajustes del diálogo se validan aquí: el navegador no es de fiar.
+  const ajustes = sanearAjustes(cuerpo);
+  if (!ajustes.ok) return Response.json({ ok: false, error: ajustes.error }, { status: 400 });
   try {
-    const r = await crearClienteDesdeLead(leadId);
+    const r = await crearClienteDesdeLead(leadId, ajustes.ajustes);
     return r.cliente ? Response.json(r.cliente, { status: 201 }) : Response.json({ ok: false, error: r.error }, { status: r.status });
   } catch (e) {
     return Response.json({ ok: false, error: (e as Error).message }, { status: 502 });

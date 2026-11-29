@@ -139,6 +139,57 @@ export function hitosDesdeCondiciones(condiciones: string | null | undefined, to
   });
 }
 
+// ── Conversión de un lead ganado en cliente: borrador de contrato ────────────────────────────────
+// El diálogo de confirmación muestra este borrador (con el origen de cada dato) y el consultor puede
+// ajustarlo antes de crear el cliente. Los montos son NETOS (el impuesto va aparte, como en las propuestas).
+
+/** Opciones de condiciones de pago del diálogo; la primera es la predeterminada. */
+export const CONDICIONES_PREDEFINIDAS = [
+  "30% al iniciar, 40% en el piloto, 30% al final",
+  "50% al iniciar, 50% contra entrega",
+  "100% al iniciar",
+] as const;
+export const CONDICIONES_DEFECTO = CONDICIONES_PREDEFINIDAS[0];
+
+export type FuenteContrato = "propuesta" | "diagnostico" | "lead";
+
+export interface OpcionMonto {
+  fuente: FuenteContrato;
+  monto: number;
+  moneda: string | null;
+}
+
+export interface BorradorContrato {
+  lead_id: string;
+  nombre_negocio: string;
+  /** Monto neto propuesto y su origen (null si ninguna fuente lo tiene). */
+  monto_total: number | null;
+  moneda: string | null;
+  fuente_monto: FuenteContrato | null;
+  /** Otras fuentes con una cifra o moneda distinta de la elegida, para que el consultor decida. */
+  alternativas: OpcionMonto[];
+  /** Las del diagnóstico si las hay; si no, CONDICIONES_DEFECTO. */
+  condiciones_pago: string;
+  fuente_condiciones: "diagnostico" | "predeterminada";
+  alcance: string | null;
+  fuente_alcance: "propuesta" | "diagnostico" | null;
+  /** YYYY-MM-DD (hoy en America/Santiago). */
+  fecha_inicio: string;
+  /** Id del cliente si el lead ya lo es (la interfaz no debe crear otro). */
+  ya_es_cliente: string | null;
+}
+
+/** Ajustes que el consultor hace en el diálogo; lo que no venga se calcula como hasta ahora. */
+export interface AjustesContrato {
+  monto_total?: number | null;
+  moneda?: string | null;
+  condiciones_pago?: string | null;
+  alcance?: string | null;
+  fecha_inicio?: string | null;
+}
+
+export const LIMITES_CONTRATO = { alcance: 2000, condiciones: 500, montoMax: 10_000_000_000 } as const;
+
 /** CSV de pagos para llevarlos a una herramienta contable. Con BOM para que Excel lea bien las tildes. */
 export function pagosCsv(
   filas: (Pago & { cliente: string; proyecto: string; identificador_fiscal: string | null })[],
