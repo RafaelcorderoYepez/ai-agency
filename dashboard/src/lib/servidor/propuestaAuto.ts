@@ -74,9 +74,12 @@ export async function generarPropuestaAutomatica(lead: Lead): Promise<void> {
 
     await nota(lead.id, "Propuesta personalizada generada automáticamente a partir del diagnóstico. Revísala y ajústala antes de enviarla.");
     try {
-      await postJson(WEBHOOK_AVISO_PROPUESTA, { lead_id: lead.id, negocio: lead.nombre_negocio.slice(0, 150) });
-    } catch {
-      /* el flujo de aviso es opcional (puede no estar importado) */
+      const aviso = await postJson(WEBHOOK_AVISO_PROPUESTA, { lead_id: lead.id, negocio: lead.nombre_negocio.slice(0, 150) });
+      // postJson no lanza por códigos HTTP: un 404 (flujo no importado) o 500 solo se deja en el log.
+      if (aviso.status < 200 || aviso.status > 299) console.warn("Propuesta automática: aviso respondió", aviso.status, lead.id);
+    } catch (e) {
+      // El flujo de aviso es opcional (puede no estar importado): un fallo no es fatal, solo se deja rastro.
+      console.warn("Propuesta automática: aviso no enviado", lead.id, (e as Error).message.slice(0, 200));
     }
   } catch (e) {
     console.error("Propuesta automática: fallo", lead.id, (e as Error).message.slice(0, 200));
