@@ -1,14 +1,15 @@
 "use client";
 
-import { Briefcase, ClipboardList, ExternalLink, Sparkles, FileText, Globe, Loader2, Mail, MapPin, MessageCircle, Phone, Save, Star, Trash2, X } from "lucide-react";
+import { Briefcase, ClipboardList, ExternalLink, EyeOff, Sparkles, FileText, Globe, Loader2, Mail, MapPin, MessageCircle, Phone, Save, Star, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { enlaceWhatsApp, sumarDiasISO } from "@/lib/crm/contacto";
-import { ETAPAS, TIPOS_MANUALES, type Actividad, type Etapa, type Lead, type TipoActividad } from "@/lib/crm/tipos";
+import { tipoSugerido, esTipoMensaje } from "@/lib/crm/mensaje";
+import { ETAPAS, TIPOS_MANUALES, TIPOS_MENSAJE, type Actividad, type Etapa, type Lead, type TipoActividad, type TipoMensaje } from "@/lib/crm/tipos";
 import { useT } from "@/lib/i18n/idioma";
 import { BOTON_NEON, BOTON_PRIMARIO, INPUT_NEON } from "../diagnostico/estilosConsultor";
-import { cx } from "../ui";
+import { BotonCopiar, cx } from "../ui";
 import { EtiquetaEtapa, Score, TipoTelefono } from "./comunes";
 import PropuestaIA from "./PropuestaIA";
 
@@ -64,7 +65,10 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
   const t = useT();
   const c = t.crm;
   const [form, setForm] = useState<Formulario>(() => aFormulario(lead));
-  const [mensaje, setMensaje] = useState(lead.gancho ?? "");
+  const [mensaje, setMensaje] = useState(lead.mensaje_ia?.mensaje ?? lead.gancho ?? "");
+  // null = se usa el tipo sugerido según los WhatsApp ya registrados; si el usuario elige, se respeta.
+  const [tipoElegido, setTipoElegido] = useState<TipoMensaje | null>(null);
+  const [generandoMsg, setGenerandoMsg] = useState(false);
   const [actividades, setActividades] = useState<Actividad[] | null>(null);
   const [nueva, setNueva] = useState<{ tipo: TipoActividad; texto: string }>({ tipo: "nota", texto: "" });
   const [guardando, setGuardando] = useState(false);
@@ -213,6 +217,27 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
     }
   };
 
+  // Borrador de mensaje con IA: nunca se envía solo; el consultor lo revisa en el textarea.
+  const contactosWa = (actividades ?? []).filter((a) => a.tipo === "whatsapp").length;
+  const tipoMensaje = tipoElegido ?? tipoSugerido(contactosWa);
+  const borrador = lead.mensaje_ia;
+  const generarBorrador = async () => {
+    // Si el texto fue editado a mano (no es el borrador ni el gancho), se pide confirmación antes de pisarlo.
+    const editado = mensaje.trim() !== "" && mensaje !== (borrador?.mensaje ?? "") && mensaje !== (lead.gancho ?? "");
+    if (editado && !confirm(c.confirmarSobrescribirBorrador)) return;
+    setGenerandoMsg(true);
+    setAviso(null);
+    try {
+      const r = await api(`/api/crm/leads/${lead.id}/mensaje`, { method: "POST", body: JSON.stringify({ tipo: tipoMensaje }) });
+      setMensaje(r.borrador.mensaje);
+      onActualizado(r.lead);
+    } catch (e) {
+      if ((e as Error).message !== "401") setAviso({ ok: false, texto: (e as Error).message });
+    } finally {
+      setGenerandoMsg(false);
+    }
+  };
+
   const describir = (a: Actividad) => {
     if (a.tipo === "cambio_etapa" && a.datos.desde && a.datos.hasta) return `${c.etapas[a.datos.desde]} → ${c.etapas[a.datos.hasta]}`;
     return c.actividades[a.tipo];
@@ -268,8 +293,61 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
           <Bloque titulo={c.colContacto}>
             {form.telefono ? (
               <>
-                <label className="mb-1 block text-xs text-slate-400">{c.mensaje}</label>
-                <textarea value={mensaje} onChange={(e) => setMensaje(e.target.value)} rows={4} className={INPUT_NEON} />
+                <div className="mb-3 rounded-xl border border-borde bg-panel p-3">
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-cyan-300">
+                    <Sparkles className="size-3.5" aria-hidden="true" /> {c.borradorIa}
+                  </p>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="block">
+                      <span className="mb-1 block text-xs text-slate-400">{c.tipoMensaje}</span>
+                      <select
+                        value={tipoMensaje}
+                        onChange={(e) => esTipoMensaje(e.target.value) && setTipoElegido(e.target.value)}
+                        disabled={generandoMsg}
+                        className={cx(INPUT_NEON, "w-auto bg-panel")}
+                      >
+                        {TIPOS_MENSAJE.map((tp) => (
+                          <option key={tp} value={tp} className="bg-panel">
+                            {c.tiposMensaje[tp]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button type="button" onClick={generarBorrador} disabled={generandoMsg} className={borrador ? BOTON_NEON : BOTON_PRIMARIO}>
+                      {generandoMsg ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Sparkles className="size-4" aria-hidden="true" />}
+                      {borrador ? c.regenerarBorrador : c.generarBorrador}
+                    </button>
+                  </div>
+                  <p role="status" aria-live="polite" className="mt-2 min-h-4 text-xs text-cyan-300">
+                    {generandoMsg ? c.generandoBorrador : ""}
+                  </p>
+                  <p className="text-[11px] text-slate-500">{c.borradorAyuda}</p>
+                  {borrador?.alternativa && (
+                    <div className="mt-3 rounded-lg border border-borde bg-black/20 p-2.5">
+                      <p className="mb-1 text-xs text-emerald-300">{c.alternativaIa}</p>
+                      <p className="text-sm whitespace-pre-line text-slate-300">{borrador.alternativa}</p>
+                      <button type="button" onClick={() => setMensaje(borrador.alternativa ?? "")} className={cx(BOTON_NEON, "mt-2 px-2.5 py-1 text-xs")}>
+                        {c.usarAlternativa}
+                      </button>
+                    </div>
+                  )}
+                  {borrador?.nota && (
+                    <p className="mt-3 flex items-start gap-1.5 text-xs text-slate-400">
+                      <EyeOff className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                      <span>
+                        <span className="font-medium">{c.notaInternaIa}</span> {borrador.nota}
+                      </span>
+                    </p>
+                  )}
+                  {borrador && lead.mensaje_ia_fecha && (
+                    <p className="mt-2 text-xs text-slate-500">{c.generadaEl(new Date(lead.mensaje_ia_fecha).toLocaleString(t.locale, { dateStyle: "medium", timeStyle: "short" }))}</p>
+                  )}
+                </div>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label htmlFor="mensaje-wa" className="block text-xs text-slate-400">{c.mensaje}</label>
+                  <BotonCopiar texto={mensaje} etiqueta={c.copiarMensaje} />
+                </div>
+                <textarea id="mensaje-wa" value={mensaje} onChange={(e) => setMensaje(e.target.value)} rows={6} className={INPUT_NEON} />
                 <p className="mt-1 text-[11px] text-slate-500">{c.mensajeAyuda}</p>
               </>
             ) : null}

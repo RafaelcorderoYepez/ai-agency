@@ -9,6 +9,9 @@ export const TABLA_ACTIVIDADES = "actividades";
 
 /** Errores de Supabase traducidos a una instrucción accionable (migración pendiente o permisos). */
 export function errorCrm(mensaje: string): string {
+  if (/mensaje_ia/i.test(mensaje)) {
+    return `${mensaje}. Falta aplicar supabase/migraciones/2026-11-29_mensaje_ia.sql en el SQL Editor de Supabase.`;
+  }
   if (/does not exist|could not find the table|schema cache/i.test(mensaje)) {
     return `${mensaje}. Falta aplicar supabase/migraciones/2026-11-22_crm_leads_actividades.sql en el SQL Editor de Supabase.`;
   }

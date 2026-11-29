@@ -108,6 +108,8 @@ create table if not exists public.leads (
   diagnostico_id uuid null,
   propuesta_ia jsonb null,                               -- propuesta personalizada (Agente 4.2)
   propuesta_ia_fecha timestamp with time zone null,
+  mensaje_ia jsonb null,                                 -- borrador de mensaje de WhatsApp (IA, lo envía el consultor)
+  mensaje_ia_fecha timestamp with time zone null,
   constraint leads_pkey primary key (id),
   constraint leads_proyecto_id_fkey foreign key (proyecto_id) references "Proyectos" (id) on delete cascade,
   constraint leads_diagnostico_id_fkey foreign key (diagnostico_id) references diagnosticos_clientes (id) on delete set null,

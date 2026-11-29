@@ -86,6 +86,7 @@ Embudo de leads unificado, junto a "Agentes" en la cabecera del dashboard.
 - **Ficha del lead:** WhatsApp con el gancho del agente 3 prellenado (al abrirlo se registra en el historial y el lead pasa de "nuevo" a "contactado"), llamada y email, próxima acción con fecha, valor estimado, datos de Google Maps e historial de actividades.
 - **Móvil o fijo:** se detecta por la numeración (Chile, Perú, Colombia, Argentina, España) para saber a quién escribir por WhatsApp y a quién llamar.
 - **WhatsApp siempre manual:** el CRM prepara el mensaje, pero no envía nada solo (política de Meta para mensajes en frío).
+- **Borrador de mensaje con IA:** desde la ficha, "Generar borrador" redacta un WhatsApp (primer contacto, seguimiento 1 o 2, según los WhatsApp ya registrados) con el dato real del negocio y una versión alternativa más corta (`prompts/03_2_mensaje_prospecto.md`, vía el motor de agentes; requiere la migración `2026-11-29_mensaje_ia.sql`). Se guarda en `leads.mensaje_ia`; no registra actividad ni cambia la etapa, y el envío sigue siendo manual.
 - **Survey ↔ lead:** desde la ficha, "Preparar enlace del diagnóstico" escribe un WhatsApp con el enlace del survey (`/diagnostico/<proyecto>?lead=<id>`). Cuando llega un diagnóstico se vincula a su lead (por ese enlace, por teléfono o por email) y el lead pasa a "respondió"; si no existe, se crea uno nuevo. "Importar" también vincula los diagnósticos recibidos antes del CRM.
 - **Sincronización con el Panel de Consultor:** propuesta enviada, ganado y perdido se reflejan en ambos sentidos entre el diagnóstico y su lead.
 - **Cadencia:** al abrir WhatsApp, si el lead no tiene un seguimiento futuro, se agenda uno a 3 días.
@@ -154,6 +155,7 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 | `N8N_ENCRYPTION_KEY` | `.env` | Cifrado de credenciales en n8n. Genérala con `openssl rand -hex 32` y **no la cambies nunca después** |
 | `ADMIN_PASSWORD` | `dashboard/.env.local` | Login de consultor (mínimo 8 caracteres) |
 | `N8N_WEBHOOK_AGENTE_*` | `dashboard/.env.local` | Opcional: URLs de los webhooks si n8n no corre en local |
+| `MOTOR_CLAUDE_URL`, `MOTOR_CLAUDE_TOKEN` | `dashboard/.env.local` | Para los borradores de mensaje del CRM: el dashboard llama directo al motor (URL por defecto `http://127.0.0.1:3200`; el token es el mismo `MOTOR_CLAUDE_TOKEN` del `.env` raíz) |
 | `NEXT_PUBLIC_URL_PUBLICA` | `dashboard/.env.local` | Opcional: URL pública del dashboard para los enlaces del survey que se envían a leads |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | `.env` | Opcional: correo del recordatorio diario del CRM (Gmail: `smtp.gmail.com`, `587` y una contraseña de aplicación; desde Docker el 465 puede no responder) |
 | `RECORDATORIO_EMAIL_PARA`, `RECORDATORIO_EMAIL_DE`, `URL_DASHBOARD` | `.env` | Opcional: destinatario, remitente y enlace "Abrir el CRM" del recordatorio |
@@ -163,7 +165,7 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 ### 2. Base de datos (Supabase)
 
 - **Base nueva:** ejecuta [`supabase/esquema.sql`](supabase/esquema.sql) en el SQL Editor de Supabase. Crea el enum `estados_proyecto`, las tablas `Proyectos` y `diagnosticos_clientes`, los índices, el trigger de `updated_at` y los permisos.
-- **Base existente:** aplica en orden los archivos de [`supabase/migraciones/`](supabase/migraciones/) que aún no tengas (cada uno se puede repetir sin problema). Por ahora: `2026-11-22_estados_ganado_perdido.sql`, `2026-11-22_crm_leads_actividades.sql`, `2026-11-22_clientes_pagos.sql`, `2026-11-22_propuesta_personalizada.sql` y `2026-11-22_agencia_branding.sql`.
+- **Base existente:** aplica en orden los archivos de [`supabase/migraciones/`](supabase/migraciones/) que aún no tengas (cada uno se puede repetir sin problema). Por ahora: `2026-11-22_estados_ganado_perdido.sql`, `2026-11-22_crm_leads_actividades.sql`, `2026-11-22_clientes_pagos.sql`, `2026-11-22_propuesta_personalizada.sql`, `2026-11-22_agencia_branding.sql` y `2026-11-29_mensaje_ia.sql`.
 
 | Tabla | Contenido |
 |---|---|

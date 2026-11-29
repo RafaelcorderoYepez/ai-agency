@@ -31,7 +31,7 @@ export function webhookDe(n: IdAgente): string {
 // así que se usa node:http con un límite propio más holgado.
 const LIMITE_MS = 10 * 60 * 1000;
 
-export function postJson(url: string, cuerpo: unknown): Promise<{ status: number; texto: string }> {
+export function postJson(url: string, cuerpo: unknown, cabeceras: Record<string, string> = {}): Promise<{ status: number; texto: string }> {
   return new Promise((resolve, reject) => {
     const destino = new URL(url);
     const datos = Buffer.from(JSON.stringify(cuerpo));
@@ -39,7 +39,7 @@ export function postJson(url: string, cuerpo: unknown): Promise<{ status: number
       destino,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Content-Length": datos.length },
+        headers: { ...cabeceras, "Content-Type": "application/json", "Content-Length": datos.length },
         timeout: LIMITE_MS,
       },
       (res) => {

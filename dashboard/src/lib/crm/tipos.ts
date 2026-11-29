@@ -53,6 +53,23 @@ export interface Lead {
   /** Propuesta personalizada del Agente 4.2 (el cliente la hereda por lead_id). */
   propuesta_ia: PropuestaPersonalizada | null;
   propuesta_ia_fecha: string | null;
+  /** Último borrador de mensaje de WhatsApp generado con IA (null si nunca se generó). */
+  mensaje_ia: BorradorMensaje | null;
+  mensaje_ia_fecha: string | null;
+}
+
+/** Qué mensaje toca según los contactos de WhatsApp ya registrados del lead. */
+export const TIPOS_MENSAJE = ["primer_contacto", "seguimiento_1", "seguimiento_2"] as const;
+export type TipoMensaje = (typeof TIPOS_MENSAJE)[number];
+
+/** Borrador de mensaje para el lead: el consultor lo revisa y lo envía a mano (nunca se envía solo). */
+export interface BorradorMensaje {
+  tipo: TipoMensaje;
+  mensaje: string;
+  /** Segunda versión, más corta o con otro ángulo (opcional). */
+  alternativa: string | null;
+  /** Nota interna para el consultor (por qué ese enfoque, qué dato confirmar). No se envía al lead. */
+  nota: string | null;
 }
 
 /** Misma estructura que la propuesta base del nicho (Agente 4) + una parte solo interna. */
