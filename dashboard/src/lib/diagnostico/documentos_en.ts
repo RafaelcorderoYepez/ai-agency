@@ -1,7 +1,7 @@
 // English templates for the 5 consultant documents. Same structure as documentos.ts (Spanish).
 // The context arrives already localized (config_en, translated selections and price lines).
 import { inversionMarkdown, normasCumplimiento, slaMarkdown } from "../propuestas/comun";
-import { datosBase, e, itemsInversion, lista as listaEs, type ContextoDocumento } from "./documentos";
+import { bloqueSuscripcion, datosBase, e, itemsInversion, notasAsistente, lista as listaEs, type ContextoDocumento } from "./documentos";
 import type { ColumnaDocumento } from "./tipos";
 
 const o = (v: string | undefined | null, defecto = "To be defined") => e(v) || defecto;
@@ -10,6 +10,7 @@ const TONO: Record<string, string> = { Tradicional: "Traditional", Moderno: "Mod
 const citar = (notas: string) => notas.trim().split("\n").map((l) => `> ${e(l)}`).join("\n");
 
 function proposal(c: ContextoDocumento): string {
+  const susc = bloqueSuscripcion(c, "en");
   const { r, empresa: emp, moneda, f, web, auto } = datosBase(c);
   const empresa = r.negocio.nombre_negocio ? emp : "your company";
   const p = r.presencia;
@@ -44,8 +45,9 @@ function proposal(c: ContextoDocumento): string {
     "## 4. Investment",
     inversionMarkdown(itemsInversion(c, "en"), moneda, c.detalle.descuento_pct, "en"),
     `> Net amounts in ${moneda}; tax is added according to current legislation. Prices are valid for the term of this proposal.`,
+    ...(susc ? [susc] : []),
     "## 5. Payment terms",
-    `- ${o(c.condiciones)}\n- Electronic invoicing according to local regulations.`,
+    `- ${o(c.condiciones)}${susc ? "\n- The HablaHora monthly fee is not part of the implementation payment milestones: it is billed monthly in advance and starts when the assistant goes live." : ""}\n- Electronic invoicing according to local regulations.`,
     "## 6. Regulatory compliance and accessibility",
     normasCumplimiento(moneda, "en").map((n) => `- **${n.norma}:** ${n.detalle}`).join("\n"),
     "## 7. Work plan",
@@ -89,6 +91,9 @@ function prd(c: ContextoDocumento): string {
     reqs.push(...(r.procesos_operativos ?? []).map((x) => rf(`Automate: ${e(x)}.`)));
     reqs.push(rf("Log every automated run and alert the team when a workflow fails."));
   }
+
+  const asis = notasAsistente(c, "en");
+  if (asis) reqs.push(rf(`${asis.resumen} Chat bookings connected to the business services and schedules.`));
 
   return `# PRD: ${empresa}
 
@@ -135,7 +140,7 @@ ${reqs.join("\n") || "| FR-01 | To be defined |"}
 
 ## 7. Assumptions and open items
 
-- The client provides base copy, logo and access to their tools in Sprint 1.${c.notas.trim() ? `\n\n**Consultant notes:**\n\n${citar(c.notas)}` : ""}
+- The client provides base copy, logo and access to their tools in Sprint 1.${asis ? `\n- Assistant onboarding requirements: ${asis.tareas.slice(1).map((t) => t.replace(/^- \[ \] /, "")).join(" ")}` : ""}${c.notas.trim() ? `\n\n**Consultant notes:**\n\n${citar(c.notas)}` : ""}
 `;
 }
 
@@ -269,6 +274,8 @@ function devNotes(c: ContextoDocumento): string {
     (f?.modulos_ia ?? []).forEach((m) => tareas.push(`- [ ] AI module: ${e(m)} (versioned prompt, usage limits and cost logging).`));
     (f?.pasarelas_pago ?? []).forEach((pp) => tareas.push(`- [ ] Integrate ${e(pp)} in sandbox mode, then production; validate the payment confirmation webhook.`));
   }
+  const asis = notasAsistente(c, "en");
+  if (asis) tareas.push(...asis.tareas);
   if (auto) (r.procesos_operativos ?? []).forEach((x) => tareas.push(`- [ ] n8n workflow: ${e(x)} (error handling + email alert).`));
 
   return `# Dev Notes: ${empresa}

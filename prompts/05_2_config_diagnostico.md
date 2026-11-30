@@ -18,6 +18,8 @@ La aplicación es bilingüe (español e inglés). Todo el objeto principal va en
 - Los nombres propios no se traducen: leyes ("Ley 19.628"), organismos (SII, SUNAT, Previred), pasarelas de pago (Webpay, Culqi, Yape) y marcas. Puedes añadir una breve aclaración en inglés, ej. "Ley 29733 (Peru's Personal Data Protection Law)".
 - Usa un inglés profesional y natural para un cliente B2B, no una traducción literal.
 
+El asistente de reservas HablaHora y sus precios (planes, cuotas mensuales, implementación) los agrega el sistema desde su propio catálogo: no generes ni modifiques planes ni cuotas, y no incluyas HablaHora en `addons_web`, `modulos_ia` ni `procesos_operativos`.
+
 Cada elemento con precio (`addons_web`, `modulos_ia`, `procesos_operativos`) lleva además una `descripcion`: qué incluye concretamente, en **una frase de máximo 15 palabras** (se muestra en la columna "Detalle" de la propuesta). En `traduccion_en` incluye `nombre` y `descripcion` traducidos, sin `precio_base`.
 
 # FORMATO DE SALIDA (STRICT JSON)

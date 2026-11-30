@@ -3,7 +3,8 @@
 import { ArrowLeft, Check, Copy, Download, FileText, Loader2, Mail, Plus, Printer, RotateCcw, Save, Trash2, User, Wallet } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { correoPropuesta, generarDocumentos, TITULOS_DOCS, type EntradaDocumentos, type IdiomaDoc } from "@/lib/diagnostico/generar";
-import { CONCEPTOS_BASE, traductor } from "@/lib/diagnostico/localizar";
+import { PLANES } from "@/lib/hablahora/planes";
+import { CONCEPTOS_BASE, conceptoImplementacion, traductor } from "@/lib/diagnostico/localizar";
 import { detalleInicial, importe, subtotal, total } from "@/lib/diagnostico/precios";
 import {
   COLUMNAS_DOCUMENTOS,
@@ -95,7 +96,7 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
   /** Texto que se copia o descarga: la propuesta lleva además el membrete y la firma. */
   const textoDoc = (col: ColumnaDocumento) => (col === "propuesta_md" ? documentoCompletoMd(docs[col], agencia, para, fechaDoc, numeroDoc, idiomaDoc) : docs[col]);
   const $ = (n: number) => importe(n, moneda);
-  const conceptoVisible = (l: LineaPrecio) => (l.concepto === CONCEPTOS_BASE.es[l.id] ? CONCEPTOS_BASE[idioma][l.id] : tr(l.concepto));
+  const conceptoVisible = (l: LineaPrecio) => l.id === "asistente-impl" ? conceptoImplementacion(l.concepto, idioma) : (l.concepto === CONCEPTOS_BASE.es[l.id] ? CONCEPTOS_BASE[idioma][l.id] : tr(l.concepto));
 
   const sinGuardar =
     JSON.stringify(detalle) !== JSON.stringify(inicial) ||
@@ -300,6 +301,56 @@ export default function Detalle({ diagnostico: d, proyecto, onVolver, onGuardado
               </div>
             </div>
           </Tarjeta>
+
+          {detalle.cuota_mensual && (
+            <Tarjeta
+              titulo={td.cuotaMensual.titulo}
+              icono={<Wallet className="size-4" />}
+              accion={
+                <button
+                  type="button"
+                  onClick={() => setDetalle((x) => ({ ...x, cuota_mensual: undefined }))}
+                  className="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-rose-500/10 hover:text-rose-300"
+                  aria-label={td.cuotaMensual.quitar}
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              }
+            >
+              {(() => {
+                const c = detalle.cuota_mensual;
+                const setCuota = (cambio: Partial<typeof c>) => setDetalle((x) => ({ ...x, cuota_mensual: { ...c, ...cambio } }));
+                const num = (v: string) => (v === "" ? 0 : Math.max(0, Number(v) || 0));
+                return (
+                  <div className="space-y-3 text-sm">
+                    <p className="text-xs text-slate-500">{td.cuotaMensual.ayuda}</p>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-400">{td.cuotaMensual.plan}</span>
+                      <span className="font-medium text-slate-200">{PLANES[c.plan].nombre}</span>
+                    </div>
+                    <label className="block">
+                      <span className="text-slate-400">{td.cuotaMensual.concepto}</span>
+                      <input value={c.concepto} onChange={(e) => setCuota({ concepto: e.target.value })} className={cx(INPUT_NEON, "mt-1 px-2 py-1.5")} />
+                    </label>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <label className="block">
+                        <span className="text-slate-400">{td.cuotaMensual.cuota}</span>
+                        <input type="number" min={0} step="any" value={c.cuota} onChange={(e) => setCuota({ cuota: num(e.target.value) })} className={cx(INPUT_NEON, "mt-1 px-2 py-1.5 text-right tabular-nums")} />
+                      </label>
+                      <label className="block">
+                        <span className="text-slate-400">{td.cuotaMensual.conversaciones}</span>
+                        <input type="number" min={0} step={1} value={c.conversaciones_incluidas} onChange={(e) => setCuota({ conversaciones_incluidas: Math.round(num(e.target.value)) })} className={cx(INPUT_NEON, "mt-1 px-2 py-1.5 text-right tabular-nums")} />
+                      </label>
+                      <label className="block">
+                        <span className="text-slate-400">{td.cuotaMensual.excedente}</span>
+                        <input type="number" min={0} step="any" value={c.excedente_por_conversacion} onChange={(e) => setCuota({ excedente_por_conversacion: num(e.target.value) })} className={cx(INPUT_NEON, "mt-1 px-2 py-1.5 text-right tabular-nums")} />
+                      </label>
+                    </div>
+                  </div>
+                );
+              })()}
+            </Tarjeta>
+          )}
 
           <Tarjeta titulo={td.condiciones}>
             <textarea value={condiciones} onChange={(e) => setCondiciones(e.target.value)} rows={2} className={INPUT_NEON} />

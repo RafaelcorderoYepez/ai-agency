@@ -1,13 +1,26 @@
 import type { NextRequest } from "next/server";
+import { esPlanId } from "@/lib/hablahora/planes";
 import { total } from "@/lib/diagnostico/precios";
-import { COLUMNAS_DOCUMENTOS, ESTADOS_DIAGNOSTICO, type LineaPrecio, type PrecioDetalle } from "@/lib/diagnostico/tipos";
+import { COLUMNAS_DOCUMENTOS, ESTADOS_DIAGNOSTICO, type CuotaMensual, type LineaPrecio, type PrecioDetalle } from "@/lib/diagnostico/tipos";
 import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
 import { esEspejo, reflejarEnLead } from "@/lib/servidor/crm";
 import { mensajeSupabase } from "@/lib/servidor/diagnostico";
 import { supabase, TABLA_DIAGNOSTICOS } from "@/lib/servidor/supabase";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const CATEGORIAS: LineaPrecio["categoria"][] = ["web", "ia", "automatizacion", "otro"];
+const CATEGORIAS: LineaPrecio["categoria"][] = ["web", "ia", "automatizacion", "asistente", "otro"];
+
+// Suscripción mensual (HablaHora): plan del catálogo y montos finitos >= 0. No entra en el total único.
+function sanearCuota(v: unknown): CuotaMensual | null {
+  const c = v && typeof v === "object" ? (v as Record<string, unknown>) : null;
+  if (!c || !esPlanId(c.plan)) return null;
+  const cuota = Number(c.cuota);
+  const incluidas = Number(c.conversaciones_incluidas);
+  const excedente = Number(c.excedente_por_conversacion);
+  if (![cuota, incluidas, excedente].every((n) => Number.isFinite(n) && n >= 0)) return null;
+  const concepto = typeof c.concepto === "string" ? c.concepto.trim().slice(0, 200) : "";
+  return { plan: c.plan, concepto: concepto || "Suscripción mensual HablaHora", cuota, conversaciones_incluidas: Math.round(incluidas), excedente_por_conversacion: excedente };
+}
 
 function sanearDetalle(v: unknown): PrecioDetalle | null {
   const d = v && typeof v === "object" ? (v as Record<string, unknown>) : null;
@@ -21,7 +34,10 @@ function sanearDetalle(v: unknown): PrecioDetalle | null {
     return [{ id: typeof l.id === "string" ? l.id.slice(0, 40) : `l-${i}`, concepto, categoria, monto }];
   });
   const pct = Number(d.descuento_pct);
-  return { lineas, descuento_pct: Number.isFinite(pct) ? Math.min(100, Math.max(0, pct)) : 0 };
+  const detalle: PrecioDetalle = { lineas, descuento_pct: Number.isFinite(pct) ? Math.min(100, Math.max(0, pct)) : 0 };
+  const cuota = sanearCuota(d.cuota_mensual);
+  if (cuota) detalle.cuota_mensual = cuota;
+  return detalle;
 }
 
 // PATCH /api/diagnostico/envios/:id → guarda los cambios del consultor (precio, notas, documentos, estado).

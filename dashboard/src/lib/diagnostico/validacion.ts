@@ -1,5 +1,6 @@
 // Validación del survey. El cliente la usa para habilitar "Siguiente"; el servidor la repite
 // (el endpoint es público) y además descarta cualquier opción que no exista en la config.
+import { esModalidad, esPlanId, hablahoraDisponibleEn, type RespuestaAsistente } from "../hablahora/planes";
 import { en } from "../i18n/en";
 import { es } from "../i18n/es";
 import { TONOS_MARCA, type ConfigDiagnostico, type DatosCliente, type RespuestasSurvey, type TonoMarca } from "./tipos";
@@ -21,7 +22,9 @@ export function errorNegocio(r: RespuestasSurvey): CodigoError | null {
 }
 
 export function errorServicios(r: RespuestasSurvey): CodigoError | null {
-  return !r.solicita_web && !r.solicita_automatizacion ? "servicios" : null;
+  // El asistente HablaHora ("hablahora") y la consulta "recomiéndame" también cuentan como servicio solicitado.
+  const pideAsistente = r.asistente?.modalidad === "hablahora" || r.asistente?.modalidad === "recomiendame";
+  return !r.solicita_web && !r.solicita_automatizacion && !pideAsistente ? "servicios" : null;
 }
 
 const str = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -86,6 +89,20 @@ export function sanearEnvio(
       r.procesos_operativos,
       config.paso_6_automatizacion.procesos_operativos.map((i) => i.nombre),
     );
+  }
+
+  // Asistente de reservas: solo ids del catálogo; ningún monto viene del cliente (se recalcula en detalleInicial).
+  const a = obj(r.asistente);
+  if (esModalidad(a.modalidad)) {
+    let asistente: RespuestaAsistente = { modalidad: a.modalidad };
+    if (a.modalidad === "hablahora") {
+      asistente =
+        esPlanId(a.plan) && hablahoraDisponibleEn(config.branding.moneda)
+          ? { modalidad: "hablahora", plan: a.plan }
+          : { modalidad: "recomiendame" };
+    }
+    if (asistente.modalidad === "recomiendame" && typeof a.tiene_agenda === "boolean") asistente.tiene_agenda = a.tiene_agenda;
+    respuestas.asistente = asistente;
   }
 
   const codigo = errorContacto(datos) ?? errorNegocio(respuestas) ?? errorServicios(respuestas);

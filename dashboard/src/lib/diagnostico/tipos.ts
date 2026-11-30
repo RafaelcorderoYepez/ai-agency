@@ -1,5 +1,6 @@
 // Tipos de la Herramienta de Diagnóstico y Preventa.
 // `config_diagnostico` (tabla Proyectos) la genera el Agente 5.2; `diagnosticos_clientes` guarda cada survey.
+import type { PlanId, RespuestaAsistente } from "../hablahora/planes";
 
 export interface ItemConPrecio {
   nombre: string;
@@ -88,6 +89,8 @@ export interface RespuestasSurvey {
   };
   solicita_automatizacion: boolean;
   procesos_operativos?: string[];
+  /** Asistente de reservas HablaHora (catálogo en lib/hablahora/planes.ts). Ausente en encuestas antiguas. */
+  asistente?: RespuestaAsistente;
   /** Desglose editable por el consultor (precio_calculado = total de este desglose). */
   precio_detalle?: PrecioDetalle;
 }
@@ -96,13 +99,24 @@ export interface LineaPrecio {
   id: string;
   concepto: string;
   /** web | ia | automatizacion | otro: agrupa el desglose en la propuesta. */
-  categoria: "web" | "ia" | "automatizacion" | "otro";
+  categoria: "web" | "ia" | "automatizacion" | "asistente" | "otro";
   monto: number;
+}
+
+/** Suscripción mensual de HablaHora: se cobra aparte del total único (no entra en `precio_calculado`). Montos netos. */
+export interface CuotaMensual {
+  plan: PlanId;
+  concepto: string;
+  cuota: number;
+  conversaciones_incluidas: number;
+  excedente_por_conversacion: number;
 }
 
 export interface PrecioDetalle {
   lineas: LineaPrecio[];
   descuento_pct: number;
+  /** Solo con asistente HablaHora. El descuento_pct NO se aplica a la cuota. */
+  cuota_mensual?: CuotaMensual;
 }
 
 // Debe coincidir con el CHECK diagnosticos_clientes_estado_check (supabase/esquema.sql).

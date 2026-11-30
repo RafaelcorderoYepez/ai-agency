@@ -4,7 +4,9 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, Loader2, LockKeyhole, Send 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { canalesOfrecidos, hablahoraDisponibleEn, PLAN_IDS, PLANES, precioEn, type Modalidad, type PlanId } from "@/lib/hablahora/planes";
 import { traductor } from "@/lib/diagnostico/localizar";
+import { formatoMoneda } from "@/lib/diagnostico/precios";
 import { errorContacto, errorNegocio, errorServicios } from "@/lib/diagnostico/validacion";
 import { TONOS_MARCA, type DatosCliente, type RespuestaConfig, type RespuestasSurvey } from "@/lib/diagnostico/tipos";
 import { SelectorIdioma, useIdioma, useT } from "@/lib/i18n/idioma";
@@ -14,7 +16,7 @@ import { EnlaceInvalido, useProyectoId, type ParamsDiagnostico } from "./ParamsP
 import { BotonTema } from "./Tema";
 import { CLASE_INPUT, cx, Interruptor, Multiple, Opcion, Seccion, Texto } from "./campos";
 
-type IdPaso = "contacto" | "negocio" | "presencia" | "especialidades" | "funcionalidades" | "automatizacion";
+type IdPaso = "contacto" | "negocio" | "presencia" | "especialidades" | "funcionalidades" | "automatizacion" | "asistente";
 
 const RESPUESTAS_INICIALES: RespuestasSurvey = {
   negocio: { nombre_negocio: "", razon_social: "", direccion: "", horario: "", publico_objetivo: [] },
@@ -25,6 +27,106 @@ const RESPUESTAS_INICIALES: RespuestasSurvey = {
   solicita_automatizacion: false,
   procesos_operativos: [],
 };
+
+const MODALIDADES_ENCUESTA: Modalidad[] = ["hablahora", "automatizacion", "recomiendame", "ninguno"];
+
+/** Paso "Asistente de reservas": los montos salen del catálogo (precioEn); el servidor los recalcula al guardar. */
+function PasoAsistente({ r, moneda, onCambio }: { r: RespuestasSurvey; moneda: string; onCambio: (v: NonNullable<RespuestasSurvey["asistente"]>) => void }) {
+  const s = useT().survey;
+  const a = s.asistente;
+  const actual = r.asistente;
+  const disponible = hablahoraDisponibleEn(moneda);
+  const modalidades = MODALIDADES_ENCUESTA.filter((m) => m !== "hablahora" || disponible);
+  const elegirModalidad = (m: Modalidad) => {
+    if (m === "hablahora") onCambio({ modalidad: m, plan: actual?.plan ?? "profesional" });
+    else onCambio({ modalidad: m });
+  };
+  const fmt = (n: number) => formatoMoneda(n, moneda);
+
+  return (
+    <>
+      <Seccion titulo={a.pregunta}>
+        <div className="grid gap-2">
+          {modalidades.map((m) => (
+            <Opcion key={m} tipo="radio" nombre="asistente-modalidad" marcada={actual?.modalidad === m} onCambio={() => elegirModalidad(m)}>
+              <span className="block font-semibold">{a.opciones[m]}</span>
+              <span className="block text-xs text-eje-tenue oscuro:text-eje-apagado">{a.opciones[`${m}Desc` as const]}</span>
+            </Opcion>
+          ))}
+        </div>
+      </Seccion>
+
+      {actual?.modalidad === "recomiendame" && (
+        <Seccion titulo={a.tieneAgenda}>
+          <div className="grid grid-cols-2 gap-2">
+            {[true, false].map((v) => (
+              <Opcion key={String(v)} tipo="radio" nombre="asistente-agenda" marcada={actual.tiene_agenda === v} onCambio={() => onCambio({ modalidad: "recomiendame", tiene_agenda: v })}>
+                {v ? s.si : s.no}
+              </Opcion>
+            ))}
+          </div>
+        </Seccion>
+      )}
+
+      {actual?.modalidad === "hablahora" && (
+        <Seccion titulo={a.planTitulo}>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {PLAN_IDS.map((id: PlanId) => {
+              const plan = PLANES[id];
+              const precio = precioEn(id, moneda);
+              if (!precio) return null;
+              const marcada = actual.plan === id;
+              return (
+                <label
+                  key={id}
+                  className={cx(
+                    "flex cursor-pointer flex-col gap-2 rounded-lg border p-4 text-sm transition has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-eje-cobalto/25 oscuro:has-[:focus-visible]:ring-eje-celeste/50",
+                    marcada
+                      ? "border-eje-cobalto bg-eje-azulado text-eje-marino oscuro:border-eje-celeste oscuro:bg-eje-panel-3 oscuro:text-eje-nieve"
+                      : "border-eje-borde bg-white text-eje-tinta hover:border-eje-contorno oscuro:border-eje-celeste/15 oscuro:bg-eje-panel-2 oscuro:text-eje-contorno oscuro:hover:border-eje-celeste/40",
+                  )}
+                >
+                  <input type="radio" name="asistente-plan" checked={marcada} onChange={() => onCambio({ modalidad: "hablahora", plan: id })} className="sr-only" />
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-doc-titulo text-lg font-bold">{plan.nombre}</span>
+                    {marcada && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-eje-cobalto oscuro:text-eje-celeste-claro">
+                        <Check className="size-3.5" strokeWidth={3} aria-hidden /> {a.recomendado}
+                      </span>
+                    )}
+                  </span>
+                  <span>
+                    <span className="block text-xs text-eje-tenue oscuro:text-eje-apagado">{a.cuota}</span>
+                    <span className="text-xl font-bold tabular-nums">{fmt(precio.cuota)}</span>
+                  </span>
+                  <ul className="space-y-1 text-xs text-eje-gris oscuro:text-eje-contorno">
+                    <li>{a.conversaciones(plan.conversaciones)}</li>
+                    <li>{a.sitios(plan.sitios)}</li>
+                    <li>
+                      {a.canales}: {canalesOfrecidos(id).map((c) => a.canal[c]).join(", ")}
+                    </li>
+                    {plan.modulos && <li>{a.modulos}</li>}
+                  </ul>
+                  <span className="mt-auto space-y-0.5 border-t border-eje-linea pt-2 text-xs oscuro:border-eje-apagado/10">
+                    <span className="flex justify-between gap-2">
+                      <span>{a.implementacion}</span>
+                      <span className="font-semibold tabular-nums">{fmt(precio.implementacion)}</span>
+                    </span>
+                    <span className="flex justify-between gap-2">
+                      <span>{a.excedente}</span>
+                      <span className="font-semibold tabular-nums">{fmt(precio.excedente)}</span>
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="text-xs text-eje-tenue oscuro:text-eje-apagado">{a.notaPrecios}</p>
+        </Seccion>
+      )}
+    </>
+  );
+}
 
 export default function Survey({ params }: { params: ParamsDiagnostico }) {
   const proyectoId = useProyectoId(params);
@@ -79,7 +181,7 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
         { id: "funcionalidades", titulo: s.pasos.funcionalidades },
       );
     }
-    lista.push({ id: "automatizacion", titulo: s.pasos.automatizacion });
+    lista.push({ id: "automatizacion", titulo: s.pasos.automatizacion }, { id: "asistente", titulo: s.pasos.asistente });
     return lista;
   }, [r.solicita_web, cfg, s]);
 
@@ -342,6 +444,8 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
                       )}
                     </>
                   )}
+
+                  {paso.id === "asistente" && <PasoAsistente r={r} moneda={base.branding.moneda} onCambio={(v) => set("asistente", v)} />}
                 </div>
 
                 {error && (

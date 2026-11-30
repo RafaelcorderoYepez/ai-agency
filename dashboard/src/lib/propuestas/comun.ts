@@ -2,6 +2,7 @@
 // del Agente 4.2): datos de la agencia, impuesto por país, cumplimiento regulatorio y tabla de inversión.
 // Los precios son NETOS: el impuesto del país se suma aparte.
 import { importe } from "../diagnostico/precios";
+import { canalesOfrecidos, PLANES, precioEn, type CanalId, type PlanId } from "../hablahora/planes";
 
 // ── Agencia (tabla public.agencia, una fila) ─────────────────────────────────
 export interface Agencia {
@@ -212,6 +213,73 @@ export function inversionMarkdown(items: ItemInversion[], moneda: string, descue
     `| **${t.total} (${moneda})** | **${$(neto + impuesto)}** |`,
   ];
   return `${filas.join("\n")}\n\n${resumen.join("\n")}`;
+}
+
+// ── Suscripción mensual HablaHora ────────────────────────────────────────────
+/** Valores del consultor que reemplazan a los del catálogo (p. ej. una cuota negociada). */
+export interface AjusteSuscripcion {
+  cuota?: number;
+  excedente?: number;
+  conversaciones?: number;
+}
+
+const NOMBRE_CANAL: Record<"es" | "en", Record<CanalId, string>> = {
+  es: { web: "chat web", whatsapp: "WhatsApp", instagram: "Instagram", messenger: "Messenger", calendar: "Google Calendar" },
+  en: { web: "web chat", whatsapp: "WhatsApp", instagram: "Instagram", messenger: "Messenger", calendar: "Google Calendar" },
+};
+
+/**
+ * Cuerpo Markdown de la suscripción mensual (sin título): tabla Concepto · Detalle · Monto con la cuota neta,
+ * el impuesto y el total mensual, más viñetas con lo que incluye el plan. Los montos salen del catálogo
+ * (`precioEn`), salvo los que el consultor haya editado (`ajuste`). Devuelve '' si la moneda no soporta HablaHora
+ * y no hay una cuota editada que mostrar.
+ */
+export function suscripcionMarkdown(plan: PlanId, moneda: string, idioma: "es" | "en", ajuste?: AjusteSuscripcion): string {
+  const p = PLANES[plan];
+  const cat = precioEn(plan, moneda);
+  const cuota = ajuste?.cuota ?? cat?.cuota;
+  const excedente = ajuste?.excedente ?? cat?.excedente;
+  if (!p || cuota === undefined || excedente === undefined) return "";
+  const m = (moneda ?? "").toUpperCase();
+  const conversaciones = ajuste?.conversaciones ?? p.conversaciones;
+  const en = idioma === "en";
+  const $ = (n: number) => importe(n, m).replace(`${m} `, "");
+  const imp = impuestoDe(m);
+  const impuesto = Math.round(cuota * imp.tasa * 100) / 100;
+  const total = cuota + impuesto;
+  const canales = canalesOfrecidos(plan).map((c) => NOMBRE_CANAL[idioma][c]).join(", ");
+  const num = (n: number) => n.toLocaleString(en ? "en-US" : "es");
+
+  const tabla = [
+    `| ${en ? "Item" : "Concepto"} | ${en ? "Includes" : "Detalle"} | ${en ? "Amount" : "Monto"} (${m}) |`,
+    "|---|---|---:|",
+    `| ${en ? "HablaHora booking assistant" : "Asistente de reservas HablaHora"}: plan ${p.nombre} | ${en ? "Monthly subscription, net" : "Suscripción mensual, neta"} | ${$(cuota)} |`,
+  ].join("\n");
+  const resumen = [
+    "| | |",
+    "|---|---:|",
+    ...(imp.tasa ? [`| ${imp.nombre} ${Math.round(imp.tasa * 100)}% | ${$(impuesto)} |`] : []),
+    `| **${en ? "Monthly total" : "Total mensual"} (${m})** | **${$(total)}** |`,
+  ].join("\n");
+  const viñetas = [
+    en ? `- **Conversations included:** ${num(conversaciones)} per month.` : `- **Conversaciones incluidas:** ${num(conversaciones)} por mes.`,
+    en ? `- **Extra conversations:** ${m} ${$(excedente)} each (net).` : `- **Conversación adicional:** ${m} ${$(excedente)} cada una (neto).`,
+    en ? `- **Channels included:** ${canales}.` : `- **Canales incluidos:** ${canales}.`,
+    en
+      ? `- **Sites and professionals:** up to ${p.sitios} site${p.sitios === 1 ? "" : "s"} and ${p.profesionales} professionals.`
+      : `- **Sitios y profesionales:** hasta ${p.sitios} sitio${p.sitios === 1 ? "" : "s"} y ${p.profesionales} profesionales.`,
+    ...(p.modulos ? [en ? "- **Industry modules:** included (orders, vehicle inventory)." : "- **Módulos de rubro:** incluidos (pedidos, inventario de vehículos)."] : []),
+    en
+      ? "- WhatsApp messages outside the 24-hour window (templates) are billed by Meta directly to the business; they are not part of the fee."
+      : "- Los mensajes de WhatsApp fuera de la ventana de 24 h (plantillas) los factura Meta directamente al negocio; no forman parte de la cuota.",
+  ].join("\n");
+  return `${tabla}\n\n${resumen}\n\n${viñetas}`;
+}
+
+/** Bloque completo con título "Suscripción mensual" (### ) o '' si la moneda no soporta HablaHora. */
+export function suscripcionBloque(plan: PlanId, moneda: string, idioma: "es" | "en", ajuste?: AjusteSuscripcion): string {
+  const cuerpo = suscripcionMarkdown(plan, moneda, idioma, ajuste);
+  return cuerpo ? `### ${idioma === "en" ? "Monthly subscription" : "Suscripción mensual"}\n\n${cuerpo}` : "";
 }
 
 /** Tabla de nivel de servicio (SLA), igual en las dos propuestas. */

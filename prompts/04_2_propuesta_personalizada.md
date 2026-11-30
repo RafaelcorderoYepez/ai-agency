@@ -28,6 +28,7 @@ Recibirás un objeto JSON con:
    - Si no hay ninguno: parte de los rangos de la propuesta base, ajustados a lo que se sepa del negocio.
    Usa siempre la `moneda` indicada. **Todos los montos son netos (sin impuestos)**: el impuesto del país se calcula y se suma aparte, así que no lo incluyas ni lo menciones en los montos.
    Además, desglosa la inversión en `inversion_y_precios.desglose`: una fila por concepto, agrupadas en `bloque` (ej. "Sitio web", "Inteligencia artificial", "Automatización operativa", "Acompañamiento"), con un `detalle` de máximo 15 palabras sobre qué incluye y el `monto` neto como **número** (sin símbolos ni separadores). Si hay contrato, **la suma de los montos debe ser exactamente su monto total**; si hay diagnóstico, parte de sus líneas. `descuento_pct` es 0 salvo que el contexto indique un descuento.
+   **Suscripción HablaHora (asistente de reservas):** solo si el diagnóstico trae un plan (`diagnostico.respuestas.precio_detalle.cuota_mensual.plan` o `diagnostico.respuestas.asistente.modalidad == "hablahora"` con su `plan`), agrega `inversion_y_precios.suscripcion_mensual` con `plan` (copia el id tal cual: `esencial`, `profesional` o `avanzado`) y `nota` (máximo 25 palabras, valor para el negocio, **sin cifras ni precios**). Nunca escribas montos, cuotas ni condiciones de la suscripción: el sistema los agrega desde su catálogo. El `descuento_pct` NO aplica a la cuota, y los montos de `desglose` son solo la implementación única (la línea de implementación del asistente va ahí, la cuota mensual no). Si `asistente.modalidad` es `"recomiendame"`, no pongas `suscripcion_mensual` y anota en `pendientes_confirmar` que el consultor debe definir HablaHora vs. automatización. Sin plan ni modalidad, omite el campo.
 4. **Campos para el cliente:** escritos en `idioma_salida`, tratando de "usted" (o el registro formal equivalente en inglés), listos para enviar. No menciones de dónde salen los datos ("según su web", "en el survey", "en nuestra llamada interna"), ni "IA", ni notas internas. No inventes testimonios, cifras de resultados ni nombres de personas que no estén en el contexto. Sin placeholders entre corchetes cuando el dato se conoce.
 5. **Campos internos** (`supuestos_resueltos`, `pendientes_confirmar`, `notas_internas`): siempre en español, para el consultor. En `notas_internas` incluye riesgos, matices para la llamada y cualquier contradicción detectada entre fuentes (ej. el survey dice una cosa y la llamada otra).
 6. Si `contenido_web` trae texto irrelevante (avisos de cookies, menús), ignóralo.
@@ -63,7 +64,8 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional ni bloques 
     "desglose": [
       { "bloque": "Sitio web", "concepto": "Concepto facturable", "detalle": "Qué incluye, en una frase breve", "monto": 1200000 }
     ],
-    "descuento_pct": 0
+    "descuento_pct": 0,
+    "suscripcion_mensual": { "plan": "esencial | profesional | avanzado", "nota": "Valor para este negocio, sin cifras (omitir el objeto si el diagnóstico no trae plan)" }
   },
   "manejo_objeciones": [{ "objecion": "Objeción probable de este negocio", "respuesta_comercial": "Respuesta" }],
   "proximos_pasos": ["Paso 1", "Paso 2", "Paso 3"],

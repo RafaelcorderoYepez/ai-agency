@@ -1,7 +1,9 @@
 // Punto de entrada de los documentos: traduce selecciones y desglose al idioma pedido y aplica su plantilla.
-import { documentosEs, type ContextoDocumento } from "./documentos";
+import { documentosEs, suscripcionDe, type ContextoDocumento } from "./documentos";
 import { documentosEn } from "./documentos_en";
 import { localizarDetalle, localizarRespuestas, traductor } from "./localizar";
+import { PLANES, precioEn } from "../hablahora/planes";
+import { impuestoDe } from "../propuestas/comun";
 import { formatoMoneda, total } from "./precios";
 import type { ColumnaDocumento, DatosCliente, PrecioDetalle, RespuestaConfig, RespuestasSurvey } from "./tipos";
 
@@ -60,6 +62,13 @@ export function correoPropuesta(x: EntradaDocumentos, idioma: IdiomaDoc): { asun
   const r = c.respuestas;
   const empresa = r.negocio.nombre_negocio || x.cliente.nombre;
   const monto = formatoMoneda(total(c.detalle), c.config.branding.moneda);
+  // Cuota mensual de HablaHora: montos del catálogo salvo cuota editada por el consultor (ver suscripcionDe).
+  const sus = c.detalle.cuota_mensual ? suscripcionDe(c) : null;
+  const cat = sus ? precioEn(sus.plan, sus.moneda) : null;
+  const cuota = sus ? (sus.ajuste?.cuota ?? cat?.cuota) : undefined;
+  const impSus = impuestoDe(c.config.branding.moneda);
+  const cuotaTxt = sus && cuota !== undefined ? `${formatoMoneda(cuota, c.config.branding.moneda)}${impSus.tasa ? ` + ${impSus.nombre}` : ""}` : "";
+  const planNombre = sus ? PLANES[sus.plan].nombre : "";
   if (idioma === "en") {
     const servicios = [r.solicita_web && "website", r.solicita_automatizacion && "operational automation"].filter(Boolean).join(" and ");
     return {
@@ -70,6 +79,7 @@ export function correoPropuesta(x: EntradaDocumentos, idioma: IdiomaDoc): { asun
         `Thank you for completing our diagnostic. Please find our proposal for ${empresa}${servicios ? ` (${servicios})` : ""}.`,
         "",
         `Total investment: ${monto}`,
+        ...(cuotaTxt ? [`HablaHora booking assistant (${planNombre} plan): ${cuotaTxt} per month, billed monthly in advance from go-live, separate from the investment above.`] : []),
         `Payment terms: ${x.condiciones}`,
         "",
         "The full proposal is attached as a PDF, including scope, the 3-sprint work plan and the service level agreement.",
@@ -89,6 +99,7 @@ export function correoPropuesta(x: EntradaDocumentos, idioma: IdiomaDoc): { asun
       `Gracias por completar nuestro diagnóstico. Le compartimos la propuesta para ${empresa}${servicios ? ` (${servicios})` : ""}.`,
       "",
       `Inversión total: ${monto}`,
+      ...(cuotaTxt ? [`Asistente de reservas HablaHora (plan ${planNombre}): ${cuotaTxt} al mes, por mes anticipado desde la puesta en marcha, aparte de la inversión anterior.`] : []),
       `Condiciones de pago: ${x.condiciones}`,
       "",
       "Adjuntamos la propuesta completa en PDF, con el alcance, el plan de trabajo en 3 sprints y el nivel de servicio.",

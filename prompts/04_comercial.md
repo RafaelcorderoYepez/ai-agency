@@ -10,6 +10,7 @@ Recibirás dos objetos JSON:
 - **Moneda y contexto local:** Usa estrictamente la moneda, vocabulario y contexto regulatorio/comercial del país detectado en `output_research` (ej. CLP en Chile, PEN/Soles en Perú, USD, etc.).
 - **Estructura "Piloto sin fricción":** Diseña la propuesta alrededor de un piloto acotado (30 a 90 días según el ciclo de venta del nicho) con métricas de éxito verificables antes y después.
 - **Precios lógicos y anclados al ROI:** Propón rangos de precios realistas basados en el ticket promedio del cliente del nicho (que recuperar la inversión les cueste conseguir apenas 1 o 2 clientes nuevos al mes). Si no hay datos exactos, presenta una estructura clara de *Fee de Implementación/Setup + Fee Mensual (o variable por resultado)* con placeholders editables entre corchetes `[ej. $X]`.
+- **Sin planes de terceros:** la propuesta base del nicho no menciona HablaHora ni planes de suscripción de software de terceros; eso lo trae la propuesta personalizada de cada lead.
 - **Cero relleno técnico:** No vendas "nodos de n8n" ni "prompts"; vende resultados operativos (horas ahorradas, citas asistidas, cotizaciones respondidas en <5 min).
 
 # DOS DESTINATARIOS: CLIENTE Y EQUIPO DE VENTAS

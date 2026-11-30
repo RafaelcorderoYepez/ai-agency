@@ -1,5 +1,6 @@
 // Motor de precios: el desglose inicial sale de los precio_base de la config según lo que
 // eligió el cliente. Lo usan el servidor (al guardar el survey) y el panel del consultor.
+import { PLANES, esPlanId, precioEn } from "../hablahora/planes";
 import type { ConfigDiagnostico, ItemConPrecio, LineaPrecio, PrecioDetalle, RespuestasSurvey } from "./tipos";
 
 function lineasDe(elegidos: string[] | undefined, catalogo: ItemConPrecio[], categoria: LineaPrecio["categoria"], prefijo: string) {
@@ -21,6 +22,25 @@ export function detalleInicial(config: ConfigDiagnostico, r: RespuestasSurvey): 
   if (r.solicita_automatizacion) {
     lineas.push({ id: "auto-base", concepto: "Automatización operativa (base)", categoria: "automatizacion", monto: pb.automatizacion_base });
     lineas.push(...lineasDe(r.procesos_operativos, config.paso_6_automatizacion.procesos_operativos, "automatizacion", "proc"));
+  }
+  const a = r.asistente;
+  if (a?.modalidad === "hablahora" && esPlanId(a.plan)) {
+    const precio = precioEn(a.plan, config.branding.moneda);
+    if (precio) {
+      const nombre = PLANES[a.plan].nombre;
+      lineas.push({ id: "asistente-impl", concepto: `Implementación asistente HablaHora (plan ${nombre})`, categoria: "asistente", monto: precio.implementacion });
+      return {
+        lineas,
+        descuento_pct: 0,
+        cuota_mensual: {
+          plan: a.plan,
+          concepto: `Suscripción mensual HablaHora (plan ${nombre})`,
+          cuota: precio.cuota,
+          conversaciones_incluidas: PLANES[a.plan].conversaciones,
+          excedente_por_conversacion: precio.excedente,
+        },
+      };
+    }
   }
   return { lineas, descuento_pct: 0 };
 }

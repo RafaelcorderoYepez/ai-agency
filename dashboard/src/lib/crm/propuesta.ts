@@ -3,7 +3,8 @@
 // supuestos_resueltos, pendientes_confirmar y notas_internas son internos y NUNCA entran en el
 // documento, el PDF ni el .md. El membrete y la firma los pinta components/propuestas/Membrete.tsx.
 import { e } from "../diagnostico/documentos";
-import { inversionMarkdown, normasCumplimiento, slaMarkdown, type ItemInversion } from "../propuestas/comun";
+import { esPlanId } from "../hablahora/planes";
+import { inversionMarkdown, normasCumplimiento, slaMarkdown, suscripcionBloque, type ItemInversion } from "../propuestas/comun";
 import type { PropuestaPersonalizada } from "./tipos";
 
 const TXT = {
@@ -78,6 +79,10 @@ export function propuestaAMarkdown(p: PropuestaPersonalizada): string {
           ...(op1.mensualidad_o_variable ? [`| ${t.mensual} | ${e(op1.mensualidad_o_variable)} |`] : [])].join("\n"),
       );
     }
+    // Suscripción HablaHora: el agente solo elige el plan y escribe la nota; los montos salen del catálogo.
+    const sus = inv.suscripcion_mensual;
+    const bloqueSus = sus && esPlanId(sus.plan) ? suscripcionBloque(sus.plan, moneda, idioma) : "";
+    if (bloqueSus) partes.push(bloqueSus, ...(sus?.nota ? [`> ${e(sus.nota)}`] : []));
     if (op1?.justificacion_roi) partes.push(`**${t.roi}:** ${e(op1.justificacion_roi)}`);
     if (inv.opcion_2_escala) partes.push(`### ${t.escala}: ${e(inv.opcion_2_escala.nombre)}`, parrafo(inv.opcion_2_escala.condiciones));
     if (inv.garantia_o_reversion_riesgo) partes.push(`### ${t.garantia}`, `> ${e(inv.garantia_o_reversion_riesgo)}`);

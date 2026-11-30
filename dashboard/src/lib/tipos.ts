@@ -1,5 +1,6 @@
 // Tipos de la tabla Proyectos y de la salida de cada agente.
 import type { ConfigDiagnostico } from "./diagnostico/tipos";
+import type { PlanId } from "./hablahora/planes";
 
 // Todo es opcional: la salida la genera un LLM y los proyectos antiguos tienen esquemas previos.
 
@@ -132,6 +133,8 @@ export interface Propuesta {
     /** Solo en la propuesta personalizada (Agente 4.2): inversión desglosada, montos netos. */
     desglose?: { bloque?: string; concepto?: string; detalle?: string; monto?: number }[];
     descuento_pct?: number;
+    /** Solo plan y nota de valor: los montos salen siempre del catálogo (lib/hablahora/planes.ts), nunca del agente. */
+    suscripcion_mensual?: { plan: PlanId; nota?: string };
   };
   manejo_objeciones?: { objecion?: string; respuesta_comercial?: string }[];
   proximos_pasos?: string[];

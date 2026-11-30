@@ -2,7 +2,8 @@
 // Son plantillas deterministas (sin LLM): se regeneran en vivo al editar precio, condiciones o notas.
 // Este archivo: plantillas en español y utilidades compartidas. Inglés: documentos_en.ts. Entrada: generar.ts.
 import { leyDatos } from "./config";
-import { inversionMarkdown, normasCumplimiento, slaMarkdown, type ItemInversion } from "../propuestas/comun";
+import { canalesOfrecidos, PLANES, precioEn, type PlanId } from "../hablahora/planes";
+import { inversionMarkdown, normasCumplimiento, slaMarkdown, suscripcionBloque, type AjusteSuscripcion, type ItemInversion } from "../propuestas/comun";
 import { formatoMoneda, subtotal, total } from "./precios";
 import type { ColumnaDocumento, ConfigDiagnostico, DatosCliente, PrecioDetalle, RespuestasSurvey } from "./tipos";
 
@@ -60,8 +61,8 @@ export function tablaInversion(
 
 /** Bloques de la tabla de inversión según la categoría de cada línea del motor de precios. */
 const BLOQUES = {
-  es: { web: "Sitio web", ia: "Inteligencia artificial", automatizacion: "Automatización operativa", otro: "Otros" },
-  en: { web: "Website", ia: "Artificial intelligence", automatizacion: "Operational automation", otro: "Other" },
+  es: { web: "Sitio web", ia: "Inteligencia artificial", automatizacion: "Automatización operativa", asistente: "Asistente de reservas HablaHora", otro: "Otros" },
+  en: { web: "Website", ia: "Artificial intelligence", automatizacion: "Operational automation", asistente: "HablaHora booking assistant", otro: "Other" },
 };
 const DETALLE_BASE = {
   es: {
@@ -89,6 +90,66 @@ export function itemsInversion(c: ContextoDocumento, idioma: "es" | "en"): ItemI
   }));
 }
 
+/**
+ * Suscripción mensual HablaHora del documento, o null si no hay asistente. El plan viene de `cuota_mensual.plan`
+ * (o de la respuesta de la encuesta) y los montos del catálogo; si el consultor editó la cuota en el desglose
+ * (difiere del catálogo), se respetan sus valores guardados.
+ */
+export function suscripcionDe(c: ContextoDocumento): { plan: PlanId; moneda: string; ajuste?: AjusteSuscripcion } | null {
+  const cm = c.detalle.cuota_mensual;
+  const a = c.respuestas.asistente;
+  const plan = cm?.plan ?? (a?.modalidad === "hablahora" ? a.plan : undefined);
+  if (!plan || !PLANES[plan]) return null;
+  const moneda = c.config.branding.moneda;
+  const cat = precioEn(plan, moneda);
+  const editada = !!cm && (!cat || cm.cuota !== cat.cuota);
+  return {
+    plan, moneda,
+    ...(editada ? { ajuste: { cuota: cm.cuota, excedente: cm.excedente_por_conversacion, conversaciones: cm.conversaciones_incluidas } } : {}),
+  };
+}
+
+/** Bloque "Suscripción mensual" para la propuesta ('' sin asistente o si la moneda no lo soporta). */
+export function bloqueSuscripcion(c: ContextoDocumento, idioma: "es" | "en"): string {
+  const s = c.detalle.cuota_mensual ? suscripcionDe(c) : null;
+  return s ? suscripcionBloque(s.plan, s.moneda, idioma, s.ajuste) : "";
+}
+
+/** Texto de los documentos internos sobre HablaHora: plan elegido y requisitos de alta. null = no aplica. */
+export function notasAsistente(c: ContextoDocumento, idioma: "es" | "en"): { resumen: string; tareas: string[] } | null {
+  const s = suscripcionDe(c);
+  if (!s) return null;
+  const p = PLANES[s.plan];
+  const canales = canalesOfrecidos(s.plan);
+  const wa = canales.includes("whatsapp");
+  const en = idioma === "en";
+  const resumen = en
+    ? `HablaHora booking assistant, ${p.nombre} plan (${p.conversaciones} conversations per month, ${p.sitios} site(s), ${p.profesionales} professionals).`
+    : `Asistente de reservas HablaHora, plan ${p.nombre} (${p.conversaciones} conversaciones por mes, ${p.sitios} sitio(s), ${p.profesionales} profesionales).`;
+  const tareas = en
+    ? [
+        `- [ ] Set up HablaHora (${p.nombre} plan): business profile, services, professionals, schedules and knowledge sources.`,
+        ...(wa
+          ? [
+              "- [ ] WhatsApp onboarding: Meta business verification of the company, a dedicated WhatsApp number, a payment method in the client's Meta account and approval of message templates.",
+              "- [ ] Remind the client that template messages outside the 24-hour window are billed by Meta directly to them.",
+            ]
+          : []),
+        "- [ ] Start the monthly subscription (billed monthly in advance) when the assistant goes live.",
+      ]
+    : [
+        `- [ ] Configurar HablaHora (plan ${p.nombre}): perfil del negocio, servicios, profesionales, horarios y fuentes de conocimiento.`,
+        ...(wa
+          ? [
+              "- [ ] Alta de WhatsApp: verificación de la empresa en Meta, número de WhatsApp dedicado, medio de pago en la cuenta de Meta del cliente y aprobación de plantillas de mensajes.",
+              "- [ ] Recordar al cliente que los mensajes por plantilla fuera de la ventana de 24 h los factura Meta directamente a él.",
+            ]
+          : []),
+        "- [ ] Iniciar la suscripción mensual (por mes anticipado) al poner el asistente en marcha.",
+      ];
+  return { resumen, tareas };
+}
+
 /** Plan en 3 sprints, SLA y exclusiones: comunes a las dos versiones de la propuesta. */
 function bloquesContrato(web: boolean, auto: boolean) {
   return {
@@ -104,6 +165,7 @@ function bloquesContrato(web: boolean, auto: boolean) {
 }
 
 function propuesta(c: ContextoDocumento): string {
+  const susc = bloqueSuscripcion(c, "es");
   const { r, empresa, moneda, f, web, auto } = datosBase(c);
   const ctr = bloquesContrato(web, auto);
   const p = r.presencia;
@@ -140,8 +202,9 @@ function propuesta(c: ContextoDocumento): string {
     "## 4. Inversión",
     inversionMarkdown(itemsInversion(c, "es"), moneda, c.detalle.descuento_pct, "es"),
     `> Valores netos en ${moneda}; el impuesto se agrega según la legislación vigente. Precios válidos durante la vigencia de esta propuesta.`,
+    ...(susc ? [susc] : []),
     "## 5. Condiciones de pago",
-    `- ${o(c.condiciones)}\n- Facturación electrónica según la normativa local.`,
+    `- ${o(c.condiciones)}${susc ? "\n- La cuota mensual de HablaHora no forma parte de los hitos de pago de la implementación: se factura por mes anticipado y comienza al poner el asistente en marcha." : ""}\n- Facturación electrónica según la normativa local.`,
     "## 6. Cumplimiento regulatorio y accesibilidad",
     normasCumplimiento(moneda, "es").map((n) => `- **${n.norma}:** ${n.detalle}`).join("\n"),
     "## 7. Plan de trabajo",
@@ -180,6 +243,9 @@ function prd(c: ContextoDocumento): string {
     reqs.push(...(r.procesos_operativos ?? []).map((x) => rf(`Automatizar: ${e(x)}.`)));
     reqs.push(rf("Registro de cada ejecución automática y alerta al equipo cuando un flujo falla."));
   }
+
+  const asis = notasAsistente(c, "es");
+  if (asis) reqs.push(rf(`${asis.resumen} Reservas por chat conectadas a los servicios y horarios del negocio.`));
 
   return `# PRD: ${empresa}
 
@@ -226,7 +292,7 @@ ${reqs.join("\n") || "| RF-01 | Por definir |"}
 
 ## 7. Supuestos y pendientes
 
-- El cliente entrega textos base, logo y accesos a sus herramientas en el Sprint 1.${c.notas.trim() ? `\n\n**Notas del consultor:**\n\n${c.notas.trim().split("\n").map((l) => `> ${e(l)}`).join("\n")}` : ""}
+- El cliente entrega textos base, logo y accesos a sus herramientas en el Sprint 1.${asis ? `\n- Requisitos de alta del asistente: ${asis.tareas.slice(1).map((t) => t.replace(/^- \[ \] /, "")).join(" ")}` : ""}${c.notas.trim() ? `\n\n**Notas del consultor:**\n\n${c.notas.trim().split("\n").map((l) => `> ${e(l)}`).join("\n")}` : ""}
 `;
 }
 
@@ -363,6 +429,8 @@ function devNotes(c: ContextoDocumento): string {
     (f?.modulos_ia ?? []).forEach((m) => tareas.push(`- [ ] Módulo IA: ${e(m)} (prompt versionado, límites de uso y registro de costos).`));
     (f?.pasarelas_pago ?? []).forEach((pp) => tareas.push(`- [ ] Integrar ${e(pp)} en modo sandbox y luego producción; validar el webhook de confirmación de pago.`));
   }
+  const asis = notasAsistente(c, "es");
+  if (asis) tareas.push(...asis.tareas);
   if (auto) (r.procesos_operativos ?? []).forEach((x) => tareas.push(`- [ ] Flujo n8n: ${e(x)} (manejo de errores + alerta por email).`));
 
   return `# Dev Notes: ${empresa}
