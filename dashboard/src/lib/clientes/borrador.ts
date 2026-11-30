@@ -1,7 +1,9 @@
 // Borrador de contrato al convertir un lead ganado en cliente. Funciones puras (sin imports de
 // servidor): las usa la API y se pueden probar sin base de datos.
 
+import { esPlanId } from "../hablahora/planes";
 import type { Propuesta } from "../tipos";
+import { esFecha } from "./mensualidades";
 import { LIMITES_CONTRATO, type AjustesContrato, type FuenteContrato, type OpcionMonto } from "./tipos";
 
 const redondear2 = (n: number) => Math.round(n * 100) / 100;
@@ -104,6 +106,26 @@ export function sanearAjustes(cuerpo: unknown): { ok: true; ajustes: AjustesCont
     if (c.fecha_inicio === null) ajustes.fecha_inicio = null;
     else if (typeof c.fecha_inicio !== "string" || !fechaValida(c.fecha_inicio)) return { ok: false, error: "fecha_inicio debe ser una fecha válida YYYY-MM-DD" };
     else ajustes.fecha_inicio = c.fecha_inicio;
+  }
+
+  if (c.plan_hablahora !== undefined) {
+    if (c.plan_hablahora === null) ajustes.plan_hablahora = null;
+    else if (!esPlanId(c.plan_hablahora)) return { ok: false, error: "plan_hablahora debe ser esencial, profesional, avanzado o null" };
+    else ajustes.plan_hablahora = c.plan_hablahora;
+  }
+
+  if (c.cuota_mensual !== undefined) {
+    if (c.cuota_mensual === null) ajustes.cuota_mensual = null;
+    else if (typeof c.cuota_mensual !== "number" || !Number.isFinite(c.cuota_mensual)) return { ok: false, error: "cuota_mensual debe ser un número" };
+    else if (c.cuota_mensual < 0 || c.cuota_mensual > LIMITES_CONTRATO.montoMax) {
+      return { ok: false, error: `cuota_mensual debe estar entre 0 y ${LIMITES_CONTRATO.montoMax}` };
+    } else ajustes.cuota_mensual = redondear2(c.cuota_mensual);
+  }
+
+  if (c.inicio_cuota !== undefined) {
+    if (c.inicio_cuota === null) ajustes.inicio_cuota = null;
+    else if (!esFecha(c.inicio_cuota)) return { ok: false, error: "inicio_cuota debe ser una fecha válida YYYY-MM-DD" };
+    else ajustes.inicio_cuota = c.inicio_cuota;
   }
 
   return { ok: true, ajustes };

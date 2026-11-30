@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Briefcase, Loader2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { PLAN_IDS, PLANES, precioEn, hablahoraDisponibleEn, esPlanId, type PlanId } from "@/lib/hablahora/planes";
 import {
   CONDICIONES_PREDEFINIDAS,
   hitosDesdeCondiciones,
@@ -152,6 +153,11 @@ function Formulario({ borrador, onCerrar, onGuardando, onCreado, onSesionCaducad
   const [fecha, setFecha] = useState(borrador.fecha_inicio);
   const [sel, setSel] = useState<string>(predefinida ?? OTRAS);
   const [libres, setLibres] = useState(predefinida ? "" : borrador.condiciones_pago);
+  const [plan, setPlan] = useState<PlanId | "">(borrador.plan_hablahora ?? "");
+  const [cuota, setCuota] = useState(borrador.cuota_mensual != null ? String(borrador.cuota_mensual) : "");
+  const [inicioCuota, setInicioCuota] = useState("");
+  // La cuota que ya trae el diagnóstico (o que el consultor escribe) no se pisa al cambiar de plan o de moneda.
+  const cuotaProtegida = useRef(borrador.fuente_cuota === "diagnostico");
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const primero = useRef<HTMLInputElement>(null);
@@ -171,9 +177,27 @@ function Formulario({ borrador, onCerrar, onGuardando, onCreado, onSesionCaducad
     montoNum && montoNum > 0 && !moneda ? k.avisoSinMoneda : null,
   ].filter((a): a is string => !!a);
 
+  const proponerCuota = (p: PlanId | "", m: string) => {
+    if (!p || cuotaProtegida.current) return;
+    const precio = precioEn(p, m);
+    if (precio) setCuota(String(precio.cuota));
+  };
+  const cambiarPlan = (v: string) => {
+    const p = esPlanId(v) ? v : "";
+    setPlan(p);
+    proponerCuota(p, moneda);
+  };
+  const cambiarMoneda = (m: string) => {
+    setMoneda(m);
+    proponerCuota(plan, m);
+  };
+  const cuotaNum = cuota.trim() === "" ? null : Number(cuota);
+  const cuotaValida = cuotaNum != null && Number.isFinite(cuotaNum) && cuotaNum > 0;
+  const sinCatalogo = !!plan && !hablahoraDisponibleEn(moneda);
+
   const usarCifra = (o: OpcionMonto) => {
     setMonto(String(o.monto));
-    if (o.moneda) setMoneda(o.moneda);
+    if (o.moneda) cambiarMoneda(o.moneda);
   };
 
   const enviar = async (e: React.FormEvent) => {
@@ -190,6 +214,9 @@ function Formulario({ borrador, onCerrar, onGuardando, onCreado, onSesionCaducad
         ...(condiciones && { condiciones_pago: condiciones }),
         ...(alcance.trim() && { alcance: alcance.trim() }),
         ...(fecha && { fecha_inicio: fecha }),
+        ...(plan && { plan_hablahora: plan }),
+        ...(cuotaValida && { cuota_mensual: cuotaNum }),
+        ...(inicioCuota && { inicio_cuota: inicioCuota }),
       };
       const res = await fetch("/api/clientes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
       if (res.status === 401) return onSesionCaducada?.();
@@ -253,7 +280,7 @@ function Formulario({ borrador, onCerrar, onGuardando, onCreado, onSesionCaducad
             value={moneda}
             maxLength={3}
             autoCapitalize="characters"
-            onChange={(e) => setMoneda(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))}
+            onChange={(e) => cambiarMoneda(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))}
             className={cx(INPUT_NEON, "uppercase")}
           />
         </div>
@@ -288,6 +315,49 @@ function Formulario({ borrador, onCerrar, onGuardando, onCreado, onSesionCaducad
         </div>
       )}
 
+      <section aria-labelledby="cc-susc" className="space-y-3 rounded-xl border border-borde bg-black/20 p-3">
+        <h3 id="cc-susc" className="text-xs font-medium text-emerald-300">{k.suscripcion}</h3>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label htmlFor="cc-plan" className={etiqueta}>{k.plan}</label>
+            <select id="cc-plan" value={plan} onChange={(e) => cambiarPlan(e.target.value)} className={cx(INPUT_NEON, "bg-panel")}>
+              <option value="" className="bg-panel">{k.sinPlan}</option>
+              {PLAN_IDS.map((id) => (
+                <option key={id} value={id} className="bg-panel">{PLANES[id].nombre}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="cc-cuota" className={etiqueta}>{k.cuota}</label>
+            <input
+              id="cc-cuota"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={LIMITES_CONTRATO.montoMax}
+              step="any"
+              value={cuota}
+              onChange={(e) => {
+                cuotaProtegida.current = true;
+                setCuota(e.target.value);
+              }}
+              className={INPUT_NEON}
+            />
+            {borrador.fuente_cuota && cuota === String(borrador.cuota_mensual ?? "") && <Origen texto={k.fuenteCuota[borrador.fuente_cuota]} />}
+          </div>
+          <div>
+            <label htmlFor="cc-inicio-cuota" className={etiqueta}>{k.inicioCuota}</label>
+            <input id="cc-inicio-cuota" type="date" value={inicioCuota} onChange={(e) => setInicioCuota(e.target.value)} aria-describedby="cc-inicio-ayuda" className={cx(INPUT_NEON, "[color-scheme:dark]")} />
+          </div>
+        </div>
+        <p id="cc-inicio-ayuda" className="text-xs text-slate-500">{k.inicioCuotaAyuda}</p>
+        {sinCatalogo && (
+          <p className="flex items-start gap-1.5 text-xs text-amber-300">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /> {k.sinCatalogo(moneda)}
+          </p>
+        )}
+      </section>
+
       <section aria-labelledby="cc-hitos" className="rounded-xl border border-borde bg-black/20 p-3">
         <h3 id="cc-hitos" className="mb-2 text-xs font-medium text-emerald-300">{k.vistaPrevia}</h3>
         {hitos.length > 0 && (
@@ -307,6 +377,11 @@ function Formulario({ borrador, onCerrar, onGuardando, onCreado, onSesionCaducad
               ))}
             </tbody>
           </table>
+        )}
+        {cuotaValida && (
+          <p className="mt-2 border-t border-borde/50 pt-2 text-sm text-slate-200">
+            {k.cuotaResumen(formato(cuotaNum, moneda), inicioCuota || null)}
+          </p>
         )}
         {avisos.map((a) => (
           <p key={a} className="mt-1 flex items-start gap-1.5 text-xs text-amber-300">

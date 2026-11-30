@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, CircleDollarSign, Hammer, ClipboardCheck, Download, ExternalLink, FileText, Loader2, Plus, Save, Sparkles, Trash2, Wand2, X } from "lucide-react";
+import { Check, CircleDollarSign, Repeat, Hammer, ClipboardCheck, Download, ExternalLink, FileText, Loader2, Plus, Save, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { hoyISO } from "@/lib/crm/contacto";
 import { importe } from "@/lib/diagnostico/precios";
+import { esPlanId, hablahoraDisponibleEn, PLAN_IDS, PLANES, precioEn } from "@/lib/hablahora/planes";
 import {
   ESTADOS_CLIENTE,
   ESTADOS_PAGO,
@@ -27,10 +28,10 @@ import EntregablesCliente from "./EntregablesCliente";
 
 type Formulario = Pick<
   ClienteConPagos,
-  "estado" | "nombre_negocio" | "razon_social" | "identificador_fiscal" | "contacto_nombre" | "email" | "telefono" | "direccion" | "fecha_inicio" | "alcance" | "monto_total" | "moneda" | "condiciones_pago" | "notas"
+  "estado" | "nombre_negocio" | "razon_social" | "identificador_fiscal" | "contacto_nombre" | "email" | "telefono" | "direccion" | "fecha_inicio" | "alcance" | "monto_total" | "moneda" | "condiciones_pago" | "notas" | "plan_hablahora" | "cuota_mensual" | "inicio_cuota"
 >;
-const CAMPOS: (keyof Formulario)[] = ["estado", "nombre_negocio", "razon_social", "identificador_fiscal", "contacto_nombre", "email", "telefono", "direccion", "fecha_inicio", "alcance", "monto_total", "moneda", "condiciones_pago", "notas"];
-const aFormulario = (c: ClienteConPagos) => Object.fromEntries(CAMPOS.map((k) => [k, c[k]])) as Formulario;
+const CAMPOS: (keyof Formulario)[] = ["estado", "nombre_negocio", "razon_social", "identificador_fiscal", "contacto_nombre", "email", "telefono", "direccion", "fecha_inicio", "alcance", "monto_total", "moneda", "condiciones_pago", "notas", "plan_hablahora", "cuota_mensual", "inicio_cuota"];
+const aFormulario = (c: ClienteConPagos) => Object.fromEntries(CAMPOS.map((k) => [k, c[k] ?? null])) as Formulario;
 
 function Bloque({ titulo, icono, children, accion }: { titulo: string; icono?: React.ReactNode; children: React.ReactNode; accion?: React.ReactNode }) {
   return (
@@ -75,8 +76,14 @@ function FilaPago({ pago, moneda, onGuardar, onEliminar }: { pago: Pago; moneda:
     setGuardando(false);
   };
 
+  const mensualidad = pago.tipo === "mensualidad";
   return (
-    <div className={cx("rounded-xl border p-3", vencido ? "border-rose-500/40 bg-rose-500/5" : f.estado === "pagado" ? "border-emerald-500/30 bg-emerald-500/5" : "border-borde bg-panel/60")}>
+    <div className={cx("rounded-xl border p-3", vencido ? "border-rose-500/40 bg-rose-500/5" : f.estado === "pagado" ? "border-emerald-500/30 bg-emerald-500/5" : mensualidad ? "border-cyan-500/30 bg-cyan-500/5" : "border-borde bg-panel/60")}>
+      {mensualidad && (
+        <p className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-0.5 text-xs text-cyan-200">
+          <Repeat className="size-3" aria-hidden="true" /> {pago.periodo ? c.mensualidadPeriodo(pago.periodo) : c.mensualidad}
+        </p>
+      )}
       <div className="grid gap-2 sm:grid-cols-[1fr_8rem_8rem]">
         <input aria-label={c.concepto} value={f.concepto} onChange={(e) => setF({ ...f, concepto: e.target.value })} className={INPUT_NEON} />
         <input aria-label={c.monto} type="number" min={0} step="any" value={f.monto} onChange={(e) => setF({ ...f, monto: Number(e.target.value) })} className={cx(INPUT_NEON, "text-right tabular-nums")} />
@@ -261,6 +268,22 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
     }
   };
 
+  // Suscripción HablaHora: las mensualidades se generan con lo ya guardado (el servidor lee la cuota y el inicio).
+  const [generandoMens, setGenerandoMens] = useState(false);
+  const generarMensualidades = async () => {
+    setGenerandoMens(true);
+    setAviso(null);
+    try {
+      const j = await api(`/api/clientes/${cliente.id}/mensualidades`, { method: "POST", body: "{}" });
+      await recargar();
+      setAviso({ ok: true, texto: c.mensualidadesCreadas(Number(j.creadas) || 0) });
+    } catch (e) {
+      fallo(e);
+    } finally {
+      setGenerandoMens(false);
+    }
+  };
+
   const eliminar = async () => {
     if (!confirm(c.confirmarEliminar(cliente.nombre_negocio))) return;
     try {
@@ -273,6 +296,10 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
 
   const pagos = [...(cliente.pagos ?? [])].sort((a, b) => (a.fecha_vencimiento ?? "9999").localeCompare(b.fecha_vencimiento ?? "9999") || a.created_at.localeCompare(b.created_at));
   const resumen = resumenPagos(pagos);
+  const mensualidadesPend = pagos.filter((p) => p.tipo === "mensualidad" && p.estado === "pendiente");
+  const mensualidadesPorMoneda = [...mensualidadesPend.reduce((m, p) => m.set(p.moneda ?? moneda, (m.get(p.moneda ?? moneda) ?? 0) + Number(p.monto)), new Map<string, number>())];
+  const cambiosSuscripcion = (["plan_hablahora", "cuota_mensual", "inicio_cuota"] as const).some((k) => (form[k] ?? null) !== (cliente[k] ?? null));
+  const sinCatalogo = !!form.plan_hablahora && !hablahoraDisponibleEn(moneda);
   const diferencia = form.monto_total != null ? Number(form.monto_total) - resumen.total : 0;
   const retrasos = pagos
     .filter((p) => p.estado === "pagado" && p.fecha_pago && p.fecha_vencimiento && p.fecha_pago > p.fecha_vencimiento)
@@ -416,6 +443,11 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
                 </div>
               ))}
             </div>
+            {mensualidadesPorMoneda.length > 0 && (
+              <p className="mb-3 rounded-lg border border-cyan-500/30 bg-cyan-500/5 px-3 py-2 text-xs text-cyan-200">
+                {c.mensualidadesPendientes(mensualidadesPend.length, mensualidadesPorMoneda.map(([m, v]) => importe(v, m)).join(" · "))}
+              </p>
+            )}
             {retrasos.length > 0 && (
               <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-200">
                 {c.resumenRetrasos(retrasos.length, Math.round(retrasos.reduce((a, b) => a + b, 0) / retrasos.length))}
@@ -439,6 +471,47 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
               <button type="button" onClick={anadirPago} className={BOTON_NEON}>
                 <Plus className="size-4" /> {c.anadirPago}
               </button>
+            </div>
+          </Bloque>
+
+          {/* Suscripción HablaHora */}
+          <Bloque titulo={c.suscripcion} icono={<Repeat className="size-4" />}>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Campo etiqueta={c.plan}>
+                <select
+                  value={form.plan_hablahora ?? ""}
+                  onChange={(e) => {
+                    const p = esPlanId(e.target.value) ? e.target.value : null;
+                    setForm((f) => ({ ...f, plan_hablahora: p, cuota_mensual: p && f.cuota_mensual == null ? precioEn(p, moneda)?.cuota ?? null : f.cuota_mensual }));
+                  }}
+                  className={cx(INPUT_NEON, "bg-panel")}
+                >
+                  <option value="" className="bg-panel">{c.sinPlan}</option>
+                  {PLAN_IDS.map((id) => (
+                    <option key={id} value={id} className="bg-panel">{PLANES[id].nombre}</option>
+                  ))}
+                </select>
+              </Campo>
+              <Campo etiqueta={`${c.cuotaNeta} (${moneda})`}>
+                <input type="number" min={0} step="any" value={form.cuota_mensual ?? ""} onChange={(e) => set("cuota_mensual", e.target.value === "" ? null : Number(e.target.value))} className={cx(INPUT_NEON, "tabular-nums")} />
+              </Campo>
+              <Campo etiqueta={c.inicioCuota}>
+                <input type="date" value={form.inicio_cuota ?? ""} onChange={(e) => set("inicio_cuota", e.target.value || null)} className={cx(INPUT_NEON, "[color-scheme:dark]")} />
+              </Campo>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">{c.inicioCuotaAyuda}</p>
+            {sinCatalogo && <p className="mt-2 text-xs text-amber-300">{t.clientes.convContrato.sinCatalogo(moneda)}</p>}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={generarMensualidades}
+                disabled={generandoMens || cambiosSuscripcion || !form.cuota_mensual || !form.inicio_cuota}
+                title={c.generarMensualidadesAyuda}
+                className={BOTON_NEON}
+              >
+                {generandoMens ? <Loader2 className="size-4 animate-spin" /> : <Repeat className="size-4" />} {c.generarMensualidades}
+              </button>
+              {cambiosSuscripcion && <span className="text-xs text-amber-300">{c.guardaAntesMensualidades}</span>}
             </div>
           </Bloque>
 

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { hoyISO } from "@/lib/crm/contacto";
 import { importe } from "@/lib/diagnostico/precios";
-import { ESTADOS_CLIENTE, resumenPagos, type ClienteConPagos, type EstadoCliente } from "@/lib/clientes/tipos";
+import { ESTADOS_CLIENTE, resumenPagos, type ClienteConPagos, type EstadoCliente, type Pago } from "@/lib/clientes/tipos";
 import { SelectorIdioma, useT } from "@/lib/i18n/idioma";
 import type { ProyectoResumen } from "@/lib/tipos";
 import { fechaCorta } from "../crm/comunes";
@@ -104,7 +104,11 @@ export default function Clientes() {
   const nombreProyecto = useCallback((id: number) => proyectos.find((p) => p.id === id)?.nicho_objetivo ?? `#${id}`, [proyectos]);
   const hoy = hoyISO();
   const todos = useMemo(() => clientes ?? [], [clientes]);
-  const pagosPendientes = todos.filter(EN_CURSO).flatMap((x) => x.pagos.filter((p) => p.estado === "pendiente").map((p) => ({ ...p, moneda: p.moneda ?? x.moneda })));
+  // Criterio de "por cobrar": los hitos pendientes siempre; las mensualidades pendientes solo si vencen hasta
+  // dentro de 30 días (las futuras no inflan la cifra). Las vencidas entran siempre porque su fecha es anterior a hoy.
+  const limiteMensualidad = new Date(Date.parse(hoy) + 30 * 86_400_000).toISOString().slice(0, 10);
+  const cuentaPorCobrar = (p: Pago) => p.estado === "pendiente" && (p.tipo !== "mensualidad" || (!!p.fecha_vencimiento && p.fecha_vencimiento <= limiteMensualidad));
+  const pagosPendientes = todos.filter(EN_CURSO).flatMap((x) => x.pagos.filter(cuentaPorCobrar).map((p) => ({ ...p, moneda: p.moneda ?? x.moneda })));
   const vencidos = pagosPendientes.filter((p) => p.fecha_vencimiento && p.fecha_vencimiento < hoy);
   const porCobrar = porMoneda(pagosPendientes.map((p) => ({ monto: Number(p.monto), moneda: p.moneda })));
 
@@ -115,7 +119,7 @@ export default function Clientes() {
   const filasPorCobrar = todos
     .filter(EN_CURSO)
     .map((x) => {
-      const pend = x.pagos.filter((p) => p.estado === "pendiente");
+      const pend = x.pagos.filter(cuentaPorCobrar);
       const porMon = porMoneda(pend.map((p) => ({ monto: Number(p.monto), moneda: p.moneda ?? x.moneda })));
       const proximo = pend.filter((p) => p.fecha_vencimiento).sort((a, b) => a.fecha_vencimiento!.localeCompare(b.fecha_vencimiento!))[0];
       return { cliente: x, pagos: pend.length, porMon, usd: totalUSD(porMon, tc), proximo };

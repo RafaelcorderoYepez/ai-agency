@@ -1,11 +1,16 @@
 // Nivel cliente (fase 3.1): tablas public.clientes y public.pagos. Las listas deben coincidir con
 // los CHECK de supabase/esquema.sql.
+import type { PlanId } from "../hablahora/planes";
 
 export const ESTADOS_CLIENTE = ["onboarding", "construccion", "piloto", "activo", "pausado", "terminado"] as const;
 export type EstadoCliente = (typeof ESTADOS_CLIENTE)[number];
 
 export const ESTADOS_PAGO = ["pendiente", "pagado", "anulado"] as const;
 export type EstadoPago = (typeof ESTADOS_PAGO)[number];
+
+/** hito = pago único de la implementación (suma el monto del contrato); mensualidad = cuota recurrente de HablaHora. */
+export const TIPOS_PAGO = ["hito", "mensualidad"] as const;
+export type TipoPago = (typeof TIPOS_PAGO)[number];
 
 /** Tareas estándar del onboarding (sus textos se traducen en la interfaz). */
 export const TAREAS_ONBOARDING = ["contrato", "primer_pago", "accesos", "logo", "textos", "fotos", "dominio", "whatsapp"] as const;
@@ -42,6 +47,11 @@ export interface Cliente {
   moneda: string | null;
   condiciones_pago: string | null;
   notas: string | null;
+  /** Suscripción HablaHora (opcional): plan del catálogo y cuota mensual NETA en la moneda del contrato. */
+  plan_hablahora?: PlanId | null;
+  cuota_mensual?: number | null;
+  /** Vence la primera mensualidad ese día (YYYY-MM-DD); vacío = el asistente aún no está en marcha, no se cobra. */
+  inicio_cuota?: string | null;
   onboarding: TareaOnboarding[];
   /** Fecha de los entregables del Agente 5.3 (la construcción en sí se pide aparte: es grande). */
   construccion_fecha?: string | null;
@@ -81,6 +91,9 @@ export interface Pago {
   metodo: string | null;
   referencia: string | null;
   notas: string | null;
+  tipo?: TipoPago;
+  /** YYYY-MM de una mensualidad (único por cliente); null en los hitos. */
+  periodo?: string | null;
 }
 
 export type ClienteConPagos = Cliente & { pagos: Pago[] };
@@ -100,6 +113,9 @@ export const CAMPOS_CLIENTE = [
   "moneda",
   "condiciones_pago",
   "notas",
+  "plan_hablahora",
+  "cuota_mensual",
+  "inicio_cuota",
   "onboarding",
 ] as const;
 
@@ -107,9 +123,9 @@ export const CAMPOS_PAGO = ["concepto", "monto", "moneda", "fecha_vencimiento", 
 
 export const onboardingInicial = (): TareaOnboarding[] => TAREAS_ONBOARDING.map((id) => ({ id, hecho: false }));
 
-/** Resumen de cobro de un cliente (los anulados no cuentan). */
-export function resumenPagos(pagos: Pick<Pago, "monto" | "estado">[]) {
-  const validos = pagos.filter((p) => p.estado !== "anulado");
+/** Resumen de cobro de la IMPLEMENTACIÓN (hitos): los anulados y las mensualidades no cuentan. */
+export function resumenPagos(pagos: Pick<Pago, "monto" | "estado" | "tipo">[]) {
+  const validos = pagos.filter((p) => p.estado !== "anulado" && p.tipo !== "mensualidad");
   const total = validos.reduce((s, p) => s + Number(p.monto), 0);
   const pagado = validos.filter((p) => p.estado === "pagado").reduce((s, p) => s + Number(p.monto), 0);
   return { total, pagado, pendiente: total - pagado, pct: total ? Math.round((pagado / total) * 100) : 0 };
@@ -177,6 +193,10 @@ export interface BorradorContrato {
   fecha_inicio: string;
   /** Id del cliente si el lead ya lo es (la interfaz no debe crear otro). */
   ya_es_cliente: string | null;
+  /** Suscripción HablaHora sugerida: la cuota del diagnóstico (editada por el consultor) o, si no, plan de la propuesta con montos del catálogo. Solo si su moneda coincide con la del monto. */
+  plan_hablahora: PlanId | null;
+  cuota_mensual: number | null;
+  fuente_cuota: "diagnostico" | "propuesta" | null;
 }
 
 /** Ajustes que el consultor hace en el diálogo; lo que no venga se calcula como hasta ahora. */
@@ -186,6 +206,9 @@ export interface AjustesContrato {
   condiciones_pago?: string | null;
   alcance?: string | null;
   fecha_inicio?: string | null;
+  plan_hablahora?: PlanId | null;
+  cuota_mensual?: number | null;
+  inicio_cuota?: string | null;
 }
 
 export const LIMITES_CONTRATO = { alcance: 2000, condiciones: 500, montoMax: 10_000_000_000 } as const;
@@ -196,7 +219,7 @@ export function pagosCsv(
   separador: "," | ";" = ",",
 ): string {
   const columnas = [
-    "cliente", "identificador_fiscal", "proyecto", "concepto", "monto", "moneda", "estado",
+    "cliente", "identificador_fiscal", "proyecto", "concepto", "tipo", "monto", "moneda", "estado",
     "fecha_vencimiento", "fecha_pago", "metodo", "referencia", "notas", "id_pago",
   ];
   const celda = (v: unknown) => {
@@ -204,7 +227,7 @@ export function pagosCsv(
     return /["\n\r]|[,;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
   const lineas = filas.map((p) =>
-    [p.cliente, p.identificador_fiscal, p.proyecto, p.concepto, Number(p.monto).toFixed(2), p.moneda, p.estado,
+    [p.cliente, p.identificador_fiscal, p.proyecto, p.concepto, p.tipo ?? "hito", Number(p.monto).toFixed(2), p.moneda, p.estado,
       p.fecha_vencimiento, p.fecha_pago, p.metodo, p.referencia, p.notas, p.id].map(celda).join(separador),
   );
   return "﻿" + [columnas.join(separador), ...lineas].join("\r\n") + "\r\n";

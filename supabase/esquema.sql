@@ -183,6 +183,10 @@ create table if not exists public.clientes (
   -- Entregables del Agente 5.3 (landing + flujo n8n para este cliente; migración 2026-11-22_construccion_cliente.sql)
   construccion jsonb null,
   construccion_fecha timestamp with time zone null,
+  -- Suscripción HablaHora (migración 2026-11-30_cuota_mensual.sql): plan, cuota neta mensual (moneda del contrato), primer vencimiento
+  plan_hablahora text null,
+  cuota_mensual numeric(12, 2) null,
+  inicio_cuota date null,
   constraint clientes_pkey primary key (id),
   constraint clientes_proyecto_id_fkey foreign key (proyecto_id) references "Proyectos" (id) on delete cascade,
   constraint clientes_lead_id_fkey foreign key (lead_id) references leads (id) on delete restrict,  -- un lead que es cliente no se borra
@@ -191,7 +195,12 @@ create table if not exists public.clientes (
   -- Debe coincidir con ESTADOS_CLIENTE en dashboard/src/lib/clientes/tipos.ts
   constraint clientes_estado_check check (
     estado = any (array['onboarding', 'construccion', 'piloto', 'activo', 'pausado', 'terminado']::text[])
-  )
+  ),
+  -- Debe coincidir con PLAN_IDS en dashboard/src/lib/hablahora/planes.ts
+  constraint clientes_plan_hablahora_check check (
+    plan_hablahora is null or plan_hablahora = any (array['esencial', 'profesional', 'avanzado']::text[])
+  ),
+  constraint clientes_cuota_mensual_check check (cuota_mensual is null or cuota_mensual >= 0)
 ) tablespace pg_default;
 
 create index if not exists idx_clientes_proyecto_id on public.clientes using btree (proyecto_id);
@@ -217,12 +226,19 @@ create table if not exists public.pagos (
   metodo text null,                       -- transferencia, tarjeta, Yape…
   referencia text null,                   -- nº de factura, de operación…
   notas text null,
+  tipo text not null default 'hito'::text,  -- hito (implementación) | mensualidad (cuota HablaHora)
+  periodo text null,                         -- YYYY-MM de una mensualidad
   constraint pagos_pkey primary key (id),
   constraint pagos_cliente_id_fkey foreign key (cliente_id) references clientes (id) on delete cascade,
   constraint pagos_monto_check check (monto >= 0),
   -- Debe coincidir con ESTADOS_PAGO en dashboard/src/lib/clientes/tipos.ts
-  constraint pagos_estado_check check (estado = any (array['pendiente', 'pagado', 'anulado']::text[]))
+  constraint pagos_estado_check check (estado = any (array['pendiente', 'pagado', 'anulado']::text[])),
+  -- Debe coincidir con TIPOS_PAGO en dashboard/src/lib/clientes/tipos.ts
+  constraint pagos_tipo_check check (tipo = any (array['hito', 'mensualidad']::text[])),
+  constraint pagos_periodo_check check (periodo is null or periodo ~ '^\d{4}-(0[1-9]|1[0-2])$')
 ) tablespace pg_default;
+create unique index if not exists idx_pagos_mensualidad_periodo
+  on public.pagos using btree (cliente_id, periodo) where tipo = 'mensualidad';
 
 create index if not exists idx_pagos_cliente_id on public.pagos using btree (cliente_id);
 create index if not exists idx_pagos_vencimiento on public.pagos using btree (fecha_vencimiento);
