@@ -16,7 +16,9 @@ import {
   type EstadoPago,
   type Pago,
   type TareaOnboarding,
+  tareasHablahora,
   type TareaEstandar,
+  type TareaHablahora,
 } from "@/lib/clientes/tipos";
 import type { Lead } from "@/lib/crm/tipos";
 import { useT } from "@/lib/i18n/idioma";
@@ -213,8 +215,9 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
     }
   };
   const tareas = cliente.onboarding ?? [];
+  const faltantesHablahora = tareasHablahora(cliente.plan_hablahora).filter((id) => !tareas.some((x) => x.id === id));
   const hechas = tareas.filter((x) => x.hecho).length;
-  const textoTarea = (x: TareaOnboarding) => x.texto ?? (c.tareas[x.id as TareaEstandar] || x.id);
+  const textoTarea = (x: TareaOnboarding) => x.texto ?? (c.tareas[x.id as TareaEstandar | TareaHablahora] || x.id);
 
   const guardarPago = async (id: string, cambios: Partial<Pago>) => {
     try {
@@ -405,6 +408,15 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
                 </li>
               ))}
             </ul>
+            {faltantesHablahora.length > 0 && (
+              <button
+                type="button"
+                onClick={() => guardarOnboarding([...tareas, ...faltantesHablahora.map((id) => ({ id, hecho: false }))])}
+                className={cx(BOTON_NEON, "mt-2")}
+              >
+                <Plus className="size-4" /> {c.anadirTareasHablahora}
+              </button>
+            )}
             <form
               className="mt-2 flex gap-2"
               onSubmit={(e) => {

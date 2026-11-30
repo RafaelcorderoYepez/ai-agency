@@ -152,6 +152,9 @@ def main():
         "## Instrucciones de despliegue",
         resumen.get("instrucciones_despliegue") or "(no incluidas)",
     ]
+    if html and "<!-- HABLAHORA_CHAT_AQUI -->" in html:
+        leeme += ["", "## Chat de HablaHora",
+                  "La landing incluye `<!-- HABLAHORA_CHAT_AQUI -->` antes de `</body>`: reemplázalo por el código de incrustación del chat (consola de HablaHora → Chat web)."]
     modulos = resumen.get("modulos_implementados") or []
     if modulos:
         leeme += ["", "## Módulos implementados"] + [

@@ -223,7 +223,7 @@ export async function crearClienteDesdeLead(leadId: string, ajustes: AjustesCont
       plan_hablahora: plan,
       cuota_mensual: cuotaMensual,
       inicio_cuota: inicioCuota,
-      onboarding: onboardingInicial(),
+      onboarding: onboardingInicial(plan),
     })
     .select("*")
     .single<Cliente>();

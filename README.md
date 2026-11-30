@@ -94,6 +94,27 @@ Embudo de leads unificado, junto a "Agentes" en la cabecera del dashboard.
 
 ---
 
+## HablaHora: asistente de reservas con suscripción
+
+La agencia vende **HablaHora** (asistente de chat para reservas, producto aparte) como **cuota mensual + implementación única**. El catálogo está en `dashboard/src/lib/hablahora/planes.ts` (única fuente; los agentes no inventan planes ni precios):
+
+| | Esencial | Profesional | Avanzado |
+|---|---|---|---|
+| Cuota mensual (neta, USD de referencia) | 49 | 99 | 249 |
+| Conversaciones incluidas / mes | 150 | 300 | 800 |
+| Canales | chat web | web + WhatsApp | + Instagram, Messenger y Google Calendar (cuando pasen las revisiones de Meta/Google) |
+| Sitios / profesionales / fuentes de conocimiento | 1 / 3 / 5 | 2 / 10 / 25 | 5 / 25 / 50 |
+| Módulos de rubro (pedidos, inventario) | no | no | sí |
+| Implementación única (neta, USD) | 150 | 350 | 700 |
+
+Cada conversación extra cuesta 0,25 USD. Los montos se convierten a la moneda del proyecto (CLP, PEN, COP, MXN, ARS, EUR, USD) con tasas aproximadas editables en el mismo archivo; otras monedas no ofrecen HablaHora. Los mensajes por plantilla de WhatsApp los factura Meta al negocio, no forman parte de la cuota. Dimensionado con el costo real medido en HablaHora (~0,09 USD por conversación con Sonnet 5.5; se planifica con 0,10), con margen de unas 3 veces sobre el costo de IA a cupo lleno (sin hosting ni soporte).
+
+- **Encuesta:** último paso "Asistente de reservas" (HablaHora con elección de plan, automatización a medida, "recomiéndame" o ninguna). El servidor valida contra el catálogo y recalcula los montos.
+- **Propuesta y documentos:** la implementación única entra en la tabla de inversión y la cuota va en un bloque aparte "Suscripción mensual" (con impuesto), sin mezclarse con los hitos de pago.
+- **Cliente:** al convertir un lead ganado, el diálogo sugiere plan y cuota; el inicio de la cuota se fija cuando el asistente esté en marcha, y desde la ficha "Generar mensualidades" crea los pagos del mes (idempotente). Requiere aplicar `supabase/migraciones/2026-11-30_cuota_mensual.sql`.
+- **Construcción (agente 5.3):** con HablaHora no duplica agendamiento ni recordatorios, deja un marcador para el chat y el onboarding suma las tareas de alta.
+- **Informe semanal:** muestra el ingreso recurrente (MRR) por moneda y los clientes con cuota sin fecha de inicio.
+
 ## Clientes (`/clientes`)
 
 Cuando un lead del CRM llega a **Ganado**, su ficha muestra **"Convertir en cliente"**. El cliente se crea con los datos del lead y, si llenó el survey, con el monto, la moneda, las condiciones de pago y el alcance de su diagnóstico.
@@ -168,7 +189,7 @@ cp dashboard/.env.local.example dashboard/.env.local   # claves del dashboard (s
 ### 2. Base de datos (Supabase)
 
 - **Base nueva:** ejecuta [`supabase/esquema.sql`](supabase/esquema.sql) en el SQL Editor de Supabase. Crea el enum `estados_proyecto`, las tablas `Proyectos` y `diagnosticos_clientes`, los índices, el trigger de `updated_at` y los permisos.
-- **Base existente:** aplica en orden los archivos de [`supabase/migraciones/`](supabase/migraciones/) que aún no tengas (cada uno se puede repetir sin problema). Por ahora: `2026-11-22_estados_ganado_perdido.sql`, `2026-11-22_crm_leads_actividades.sql`, `2026-11-22_clientes_pagos.sql`, `2026-11-22_propuesta_personalizada.sql`, `2026-11-22_agencia_branding.sql` y `2026-11-29_mensaje_ia.sql`.
+- **Base existente:** aplica en orden los archivos de [`supabase/migraciones/`](supabase/migraciones/) que aún no tengas (cada uno se puede repetir sin problema). Por ahora: `2026-11-22_estados_ganado_perdido.sql`, `2026-11-22_crm_leads_actividades.sql`, `2026-11-22_clientes_pagos.sql`, `2026-11-22_propuesta_personalizada.sql`, `2026-11-22_agencia_branding.sql`, `2026-11-29_mensaje_ia.sql` y `2026-11-30_cuota_mensual.sql`.
 
 | Tabla | Contenido |
 |---|---|

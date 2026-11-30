@@ -1,6 +1,6 @@
 // Nivel cliente (fase 3.1): tablas public.clientes y public.pagos. Las listas deben coincidir con
 // los CHECK de supabase/esquema.sql.
-import type { PlanId } from "../hablahora/planes";
+import { canalesOfrecidos, esPlanId, type PlanId } from "../hablahora/planes";
 
 export const ESTADOS_CLIENTE = ["onboarding", "construccion", "piloto", "activo", "pausado", "terminado"] as const;
 export type EstadoCliente = (typeof ESTADOS_CLIENTE)[number];
@@ -15,6 +15,17 @@ export type TipoPago = (typeof TIPOS_PAGO)[number];
 /** Tareas estándar del onboarding (sus textos se traducen en la interfaz). */
 export const TAREAS_ONBOARDING = ["contrato", "primer_pago", "accesos", "logo", "textos", "fotos", "dominio", "whatsapp"] as const;
 export type TareaEstandar = (typeof TAREAS_ONBOARDING)[number];
+
+/** Tareas de onboarding del asistente HablaHora (se añaden cuando el cliente tiene plan; HablaHora se configura en su consola). */
+export const TAREAS_HABLAHORA = ["hablahora_cuenta", "hablahora_servicios", "hablahora_conocimiento", "hablahora_whatsapp", "hablahora_pruebas", "hablahora_cuota"] as const;
+export type TareaHablahora = (typeof TAREAS_HABLAHORA)[number];
+
+/** Ids de las tareas HablaHora que aplican al plan (sin WhatsApp si el plan no lo incluye); [] si no hay plan válido. */
+export function tareasHablahora(plan: string | null | undefined): TareaHablahora[] {
+  if (!esPlanId(plan)) return [];
+  const conWhatsapp = canalesOfrecidos(plan).includes("whatsapp");
+  return TAREAS_HABLAHORA.filter((id) => id !== "hablahora_whatsapp" || conWhatsapp);
+}
 
 export interface TareaOnboarding {
   /** Id estándar (TareaEstandar) o "extra-…" para las añadidas a mano. */
@@ -121,7 +132,8 @@ export const CAMPOS_CLIENTE = [
 
 export const CAMPOS_PAGO = ["concepto", "monto", "moneda", "fecha_vencimiento", "estado", "fecha_pago", "metodo", "referencia", "notas"] as const;
 
-export const onboardingInicial = (): TareaOnboarding[] => TAREAS_ONBOARDING.map((id) => ({ id, hecho: false }));
+export const onboardingInicial = (plan?: string | null): TareaOnboarding[] =>
+  [...TAREAS_ONBOARDING, ...tareasHablahora(plan)].map((id) => ({ id, hecho: false }));
 
 /** Resumen de cobro de la IMPLEMENTACIÓN (hitos): los anulados y las mensualidades no cuentan. */
 export function resumenPagos(pagos: Pick<Pago, "monto" | "estado" | "tipo">[]) {
