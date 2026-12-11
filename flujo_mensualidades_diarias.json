@@ -1,0 +1,238 @@
+{
+  "name": "Clientes - Mensualidades HablaHora (diario)",
+  "nodes": [
+    {
+      "name": "Todos los días 7:45",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "bab2054e-b436-5370-8268-4dd720502c87",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "45 7 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Ejecutar ahora",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "id": "b8ebcc86-855a-5dde-99c3-7dd3abf3c0ef",
+      "parameters": {}
+    },
+    {
+      "name": "Supabase - Clientes con cuota",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        220,
+        100
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "id": "3e76dbb4-da21-587d-a913-0c99737b94d9",
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "clientes",
+        "returnAll": true,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "cuota_mensual",
+              "condition": "gt",
+              "keyValue": "0"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "name": "Supabase - Mensualidades existentes",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        440,
+        100
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "id": "5f2fc5e6-d4b5-5c22-9e87-b4312fcf65ce",
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "pagos",
+        "returnAll": true,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "tipo",
+              "condition": "eq",
+              "keyValue": "mensualidad"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "name": "Calcular faltantes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        100
+      ],
+      "executeOnce": true,
+      "id": "107fed38-39c5-585b-98b5-4740d1672e8b",
+      "parameters": {
+        "jsCode": "// Mensualidades HablaHora: crea los pagos mensuales que faltan hasta hoy + 30 días.\n// Réplica de dashboard/src/lib/clientes/mensualidades.ts + generarMensualidades(); si cambias una, cambia la otra.\nconst MAX = 36;\nconst FECHA = /^(\\d{4})-(\\d{2})-(\\d{2})$/;\nconst esFecha = (v) => {\n  if (typeof v !== 'string') return false;\n  const m = FECHA.exec(v); if (!m) return false;\n  const [a, mes, d] = [Number(m[1]), Number(m[2]), Number(m[3])];\n  const f = new Date(Date.UTC(a, mes - 1, d));\n  return f.getUTCFullYear() === a && f.getUTCMonth() === mes - 1 && f.getUTCDate() === d;\n};\nconst sumarMeses = (fecha, k) => {\n  const m = FECHA.exec(fecha);\n  const [a, mes, d] = [Number(m[1]), Number(m[2]), Number(m[3])];\n  const total = a * 12 + (mes - 1) + k;\n  const anio = Math.floor(total / 12);\n  const md = total - anio * 12;\n  const ultimo = new Date(Date.UTC(anio, md + 1, 0)).getUTCDate();\n  const dia = Math.min(d, ultimo);\n  return String(anio).padStart(4, '0') + '-' + String(md + 1).padStart(2, '0') + '-' + String(dia).padStart(2, '0');\n};\nconst NOMBRES = { esencial: 'Esencial', profesional: 'Profesional', avanzado: 'Avanzado' };\nconst hasta = $now.plus({ days: 30 }).toFormat('yyyy-MM-dd');\n\nconst clientes = $('Supabase - Clientes con cuota').all().map((i) => i.json).filter((c) => c && c.id);\nconst previos = $('Supabase - Mensualidades existentes').all().map((i) => i.json).filter((p) => p && p.cliente_id && p.periodo);\nconst porCliente = new Map();\nfor (const p of previos) {\n  if (!porCliente.has(p.cliente_id)) porCliente.set(p.cliente_id, new Set());\n  porCliente.get(p.cliente_id).add(p.periodo);\n}\n\nconst filas = [];\nfor (const c of clientes) {\n  if (['terminado', 'pausado'].includes(c.estado)) continue;\n  const cuota = Number(c.cuota_mensual);\n  if (!Number.isFinite(cuota) || cuota <= 0 || !esFecha(c.inicio_cuota)) continue;\n  const ya = porCliente.get(c.id) || new Set();\n  const plan = NOMBRES[c.plan_hablahora];\n  for (let k = 0; k < MAX; k++) {\n    const venc = sumarMeses(c.inicio_cuota, k);\n    if (venc > hasta) break;\n    const periodo = venc.slice(0, 7);\n    if (ya.has(periodo)) continue;\n    filas.push({ json: {\n      cliente_id: c.id,\n      concepto: 'Mensualidad HablaHora' + (plan ? ' ' + plan : '') + ' – ' + periodo,\n      tipo: 'mensualidad', periodo, monto: cuota, moneda: c.moneda,\n      fecha_vencimiento: venc, estado: 'pendiente',\n    } });\n  }\n}\nreturn filas;"
+      }
+    },
+    {
+      "name": "Supabase - Crear pago",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        880,
+        100
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "credSupabase0001",
+          "name": "Supabase"
+        }
+      },
+      "id": "19bdb2d9-606e-56bc-8727-c60f46462b5d",
+      "parameters": {
+        "operation": "create",
+        "tableId": "pagos",
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "cliente_id",
+              "fieldValue": "={{ $json.cliente_id }}"
+            },
+            {
+              "fieldId": "concepto",
+              "fieldValue": "={{ $json.concepto }}"
+            },
+            {
+              "fieldId": "tipo",
+              "fieldValue": "={{ $json.tipo }}"
+            },
+            {
+              "fieldId": "periodo",
+              "fieldValue": "={{ $json.periodo }}"
+            },
+            {
+              "fieldId": "monto",
+              "fieldValue": "={{ $json.monto }}"
+            },
+            {
+              "fieldId": "moneda",
+              "fieldValue": "={{ $json.moneda }}"
+            },
+            {
+              "fieldId": "fecha_vencimiento",
+              "fieldValue": "={{ $json.fecha_vencimiento }}"
+            },
+            {
+              "fieldId": "estado",
+              "fieldValue": "={{ $json.estado }}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Todos los días 7:45": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Clientes con cuota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ejecutar ahora": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Clientes con cuota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Clientes con cuota": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Mensualidades existentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase - Mensualidades existentes": {
+      "main": [
+        [
+          {
+            "node": "Calcular faltantes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular faltantes": {
+      "main": [
+        [
+          {
+            "node": "Supabase - Crear pago",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Santiago"
+  },
+  "pinData": {},
+  "id": "mensualidadesDia01"
+}

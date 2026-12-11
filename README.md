@@ -111,7 +111,7 @@ Cada conversación extra cuesta 0,25 USD. Los montos se convierten a la moneda d
 
 - **Encuesta:** último paso "Asistente de reservas" (HablaHora con elección de plan, automatización a medida, "recomiéndame" o ninguna). El servidor valida contra el catálogo y recalcula los montos.
 - **Propuesta y documentos:** la implementación única entra en la tabla de inversión y la cuota va en un bloque aparte "Suscripción mensual" (con impuesto), sin mezclarse con los hitos de pago.
-- **Cliente:** al convertir un lead ganado, el diálogo sugiere plan y cuota; el inicio de la cuota se fija cuando el asistente esté en marcha, y desde la ficha "Generar mensualidades" crea los pagos del mes (idempotente). Requiere aplicar `supabase/migraciones/2026-11-30_cuota_mensual.sql`.
+- **Cliente:** al convertir un lead ganado, el diálogo sugiere plan y cuota; el inicio de la cuota se fija cuando el asistente esté en marcha, y cada día a las 7:45 el flujo `flujo_mensualidades_diarias.json` crea las mensualidades que faltan hasta 30 días adelante (idempotente; omite clientes pausados o terminados), y el botón "Generar mensualidades" de la ficha hace lo mismo a demanda. Requiere aplicar `supabase/migraciones/2026-11-30_cuota_mensual.sql`.
 - **Construcción (agente 5.3):** con HablaHora no duplica agendamiento ni recordatorios, deja un marcador para el chat y el onboarding suma las tareas de alta.
 - **Informe semanal:** muestra el ingreso recurrente (MRR) por moneda y los clientes con cuota sin fecha de inicio.
 
