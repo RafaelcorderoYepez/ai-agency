@@ -44,6 +44,16 @@ export interface Lead {
     fuente?: string;
     /** Nombre original de Google Maps cuando nombre_negocio se limpió (palabras clave tras "|"). */
     nombre_maps?: string;
+    /** Última búsqueda de contactos en el sitio web del lead (sugerencias; el correo solo se rellena si estaba vacío). */
+    contactos_web?: {
+      fecha: string;
+      estado: "ok" | "sin_resultados" | "error";
+      emails: string[];
+      /** Solo dígitos con prefijo de país (como en wa.me). */
+      whatsapp: string[];
+      redes: { instagram?: string; facebook?: string; linkedin?: string };
+      paginas: string[];
+    };
   };
   proxima_accion: string | null;
   proxima_accion_fecha: string | null; // YYYY-MM-DD

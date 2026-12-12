@@ -1,0 +1,247 @@
+import "server-only";
+import { lookup as dnsLookup } from "node:dns";
+import http from "node:http";
+import https from "node:https";
+import net from "node:net";
+import zlib from "node:zlib";
+import type { Readable } from "node:stream";
+import { extraerContactos, ordenarCorreos, type ContactosWeb } from "../crm/contactosWeb";
+import type { Lead } from "../crm/tipos";
+import { errorCrm, TABLA_LEADS } from "./crm";
+import { supabase } from "./supabase";
+
+// Enriquecimiento de contactos: lee las páginas PÚBLICAS del sitio web de cada lead (inicio y contacto) y
+// guarda correos, WhatsApp y redes. Como la URL sale de datos externos (Google Maps, ediciones manuales),
+// la descarga está blindada contra SSRF: solo http/https en puertos 80/443, rechaza IPs privadas o
+// reservadas EN EL MOMENTO DE CONECTAR (también tras redirecciones), con límites de tiempo, tamaño y saltos.
+
+const MAX_BYTES = 800_000;
+const TIMEOUT_MS = 8_000;
+const MAX_SALTOS = 3;
+const MAX_PAGINAS = 4;
+
+export function esIpPrivada(ip: string): boolean {
+  if (net.isIPv4(ip)) {
+    const [a, b, c] = ip.split(".").map(Number);
+    return (
+      a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) || // CGNAT
+      (a === 169 && b === 254) || // enlace local / metadatos de nube
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 192 && b === 0 && c === 0) ||
+      (a === 198 && (b === 18 || b === 19))
+    );
+  }
+  if (net.isIPv6(ip)) {
+    const v = ip.toLowerCase();
+    const mapeada = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (mapeada) return esIpPrivada(mapeada[1]);
+    return v === "::" || v === "::1" || /^f[cd]/.test(v) || /^fe[89ab]/.test(v) || v.startsWith("ff") || v.startsWith("2001:db8");
+  }
+  return true;
+}
+
+/** Normaliza lo que el usuario escribió como sitio web; null si no es una URL http(s) utilizable. */
+export function urlDeSitio(valor: string | null | undefined): URL | null {
+  const t = valor?.trim();
+  if (!t) return null;
+  try {
+    const u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`);
+    if (!/^https?:$/.test(u.protocol) || u.username || u.password) return null;
+    if (u.port && u.port !== "80" && u.port !== "443") return null;
+    if (net.isIP(u.hostname.replace(/^\[|\]$/g, "")) && esIpPrivada(u.hostname.replace(/^\[|\]$/g, ""))) return null;
+    if (!u.hostname.includes(".") && !net.isIP(u.hostname)) return null;
+    return u;
+  } catch {
+    return null;
+  }
+}
+
+const ERRORES_CERT = /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME|certificate/i;
+
+function pedir(url: URL, laxo: boolean): Promise<{ status: number; location?: string; tipo: string; cuerpo: string }> {
+  return new Promise((resolve, reject) => {
+    const lib = url.protocol === "https:" ? https : http;
+    const lookup = ((host: string, opts: { all?: boolean }, cb: (...a: unknown[]) => void) => {
+      dnsLookup(host, { ...opts, all: true }, (err, addrs) => {
+        if (err) return cb(err);
+        const ok = (addrs as { address: string; family: number }[]).filter((a) => !esIpPrivada(a.address));
+        if (!ok.length) return cb(new Error("Destino no permitido"));
+        return opts.all ? cb(null, ok) : cb(null, ok[0].address, ok[0].family);
+      });
+    }) as never;
+    const plazo = setTimeout(() => req.destroy(new Error("Tiempo agotado")), TIMEOUT_MS + 2000);
+    const req = lib.request(
+      url,
+      {
+        method: "GET",
+        lookup,
+        timeout: TIMEOUT_MS,
+        rejectUnauthorized: !laxo,
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; LectorContactos/1.0)", Accept: "text/html,application/xhtml+xml", "Accept-Language": "es,en;q=0.8", "Accept-Encoding": "gzip, deflate, br" },
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const tipo = String(res.headers["content-type"] ?? "").toLowerCase();
+        if (status >= 300 && status < 400) {
+          res.resume();
+          clearTimeout(plazo);
+          return resolve({ status, location: String(res.headers.location ?? ""), tipo, cuerpo: "" });
+        }
+        if (status < 200 || status >= 300 || !/html|xml|text\/plain/.test(tipo)) {
+          res.resume();
+          clearTimeout(plazo);
+          return resolve({ status, tipo, cuerpo: "" });
+        }
+        const enc = String(res.headers["content-encoding"] ?? "").toLowerCase();
+        const flujo: Readable = enc.includes("br") ? res.pipe(zlib.createBrotliDecompress()) : enc.includes("gzip") ? res.pipe(zlib.createGunzip()) : enc.includes("deflate") ? res.pipe(zlib.createInflate()) : res;
+        const trozos: Buffer[] = [];
+        let n = 0;
+        const fin = () => {
+          clearTimeout(plazo);
+          resolve({ status, tipo, cuerpo: Buffer.concat(trozos).toString("utf8") });
+        };
+        flujo.on("data", (t: Buffer) => {
+          n += t.length;
+          trozos.push(t);
+          if (n >= MAX_BYTES) {
+            res.destroy();
+            flujo.destroy();
+            fin();
+          }
+        });
+        flujo.on("end", fin);
+        flujo.on("error", (e) => (n ? fin() : (clearTimeout(plazo), reject(e))));
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error("Tiempo agotado")));
+    req.on("error", (e) => (clearTimeout(plazo), reject(e)));
+    req.end();
+  });
+}
+
+/** Descarga una página HTML siguiendo hasta 3 redirecciones, revalidando cada destino. null si no se pudo. */
+async function descargar(inicial: URL): Promise<{ html: string; url: URL } | null> {
+  let url = inicial;
+  for (let salto = 0; salto <= MAX_SALTOS; salto++) {
+    let r;
+    try {
+      r = await pedir(url, false);
+    } catch (e) {
+      if (!ERRORES_CERT.test(`${(e as { code?: string }).code ?? ""} ${(e as Error).message}`)) return null;
+      try {
+        r = await pedir(url, true); // certificado vencido o mal puesto: solo se leen datos públicos, sin enviar nada
+      } catch {
+        return null;
+      }
+    }
+    if (r.status >= 300 && r.status < 400 && r.location) {
+      const siguiente = urlDeSitio(new URL(r.location, url).href);
+      if (!siguiente) return null;
+      url = siguiente;
+      continue;
+    }
+    return r.cuerpo ? { html: r.cuerpo, url } : null;
+  }
+  return null;
+}
+
+export interface ResultadoSitio {
+  estado: "ok" | "sin_resultados" | "error";
+  emails: string[];
+  whatsapp: string[];
+  redes: ContactosWeb["redes"];
+  paginas: string[];
+}
+
+/** Lee el inicio del sitio y hasta 3 páginas de contacto; devuelve lo que encontró. Nunca lanza. */
+export async function leerSitio(sitio: string): Promise<ResultadoSitio> {
+  const vacio: ResultadoSitio = { estado: "error", emails: [], whatsapp: [], redes: {}, paginas: [] };
+  const inicio = urlDeSitio(sitio);
+  if (!inicio) return vacio;
+  const home = await descargar(inicio);
+  if (!home) return vacio;
+  const todo = extraerContactos(home.html, home.url.href);
+  const leidas = [home.url.href];
+  const pendientes = todo.paginas.length ? [...todo.paginas] : ["/contacto", "/contact"].map((p) => new URL(p, home.url).href);
+  while (pendientes.length && leidas.length < MAX_PAGINAS && !(todo.emails.length && leidas.length >= 2)) {
+    const u = urlDeSitio(pendientes.shift());
+    if (!u || leidas.includes(u.href)) continue;
+    const p = await descargar(u);
+    if (!p) continue;
+    leidas.push(p.url.href);
+    const x = extraerContactos(p.html, p.url.href);
+    for (const c of x.emails) if (!todo.emails.includes(c)) todo.emails.push(c);
+    for (const w of x.whatsapp) if (!todo.whatsapp.includes(w)) todo.whatsapp.push(w);
+    todo.redes = { ...x.redes, ...todo.redes };
+  }
+  const emails = ordenarCorreos(todo.emails, home.url.href).slice(0, 5);
+  const whatsapp = todo.whatsapp.slice(0, 3);
+  const hay = emails.length || whatsapp.length || Object.keys(todo.redes).length;
+  return { estado: hay ? "ok" : "sin_resultados", emails, whatsapp, redes: todo.redes, paginas: leidas };
+}
+
+/** Lo que se guarda en leads.datos_prospeccion.contactos_web (sugerencias que el consultor revisa). */
+export interface ContactosWebGuardados {
+  fecha: string;
+  estado: ResultadoSitio["estado"];
+  emails: string[];
+  whatsapp: string[];
+  redes: ContactosWeb["redes"];
+  paginas: string[];
+}
+
+/** Enriquece un lead: guarda las sugerencias y rellena SOLO los campos vacíos (correo, redes). Sin actividad en el historial. */
+export async function enriquecerLead(lead: Pick<Lead, "id" | "sitio_web" | "email" | "redes" | "datos_prospeccion">): Promise<{ lead: Lead; resultado: ResultadoSitio; correoNuevo: boolean }> {
+  const resultado = await leerSitio(lead.sitio_web ?? "");
+  const contactos_web: ContactosWebGuardados = { fecha: new Date().toISOString(), estado: resultado.estado, emails: resultado.emails, whatsapp: resultado.whatsapp, redes: resultado.redes, paginas: resultado.paginas.slice(0, 4) };
+  const cambios: Record<string, unknown> = { datos_prospeccion: { ...lead.datos_prospeccion, contactos_web } };
+  const correoNuevo = !lead.email && resultado.emails.length > 0;
+  if (correoNuevo) cambios.email = resultado.emails[0];
+  const redes = { ...(lead.redes ?? {}) };
+  let redesNuevas = false;
+  for (const k of ["instagram", "facebook", "linkedin"] as const) {
+    if (redes[k] || !resultado.redes[k]) continue;
+    redes[k] = resultado.redes[k];
+    redesNuevas = true;
+  }
+  if (redesNuevas) cambios.redes = redes;
+  const { data, error } = await supabase().from(TABLA_LEADS).update(cambios).eq("id", lead.id).select("*").single();
+  if (error) throw new Error(errorCrm(error.message));
+  return { lead: data as Lead, resultado, correoNuevo };
+}
+
+let lotesEnCurso = 0;
+
+/** Enriquece en lote los leads de un proyecto con sitio web que aún no se han revisado (o todos con `forzar`). */
+export async function enriquecerProyecto(proyectoId: number, forzar = false): Promise<{ revisados: number; conCorreo: number; sinResultados: number; errores: number; pendientes: number }> {
+  if (lotesEnCurso > 0) throw new Error("Ya hay una búsqueda de contactos en curso. Espera a que termine.");
+  lotesEnCurso++;
+  try {
+    const { data, error } = await supabase().from(TABLA_LEADS).select("*").eq("proyecto_id", proyectoId).not("sitio_web", "is", null).not("etapa", "in", "(ganado,perdido)");
+    if (error) throw new Error(errorCrm(error.message));
+    const candidatos = ((data ?? []) as Lead[]).filter((l) => l.sitio_web?.trim() && (forzar || !(l.datos_prospeccion as { contactos_web?: unknown })?.contactos_web));
+    const lote = candidatos.slice(0, 80);
+    const r = { revisados: 0, conCorreo: 0, sinResultados: 0, errores: 0, pendientes: candidatos.length - lote.length };
+    let i = 0;
+    const obrero = async () => {
+      while (i < lote.length) {
+        const lead = lote[i++];
+        try {
+          const x = await enriquecerLead(lead);
+          r.revisados++;
+          if (x.correoNuevo) r.conCorreo++;
+          if (x.resultado.estado === "sin_resultados") r.sinResultados++;
+          if (x.resultado.estado === "error") r.errores++;
+        } catch {
+          r.errores++;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, obrero));
+    return r;
+  } finally {
+    lotesEnCurso--;
+  }
+}

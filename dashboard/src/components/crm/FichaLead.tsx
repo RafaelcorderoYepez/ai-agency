@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, ClipboardList, ExternalLink, EyeOff, Sparkles, FileText, Globe, Loader2, Mail, MapPin, MessageCircle, Phone, Save, Star, Trash2, X } from "lucide-react";
+import { AtSign, Briefcase, ClipboardList, ExternalLink, EyeOff, Sparkles, FileText, Globe, Loader2, Mail, MapPin, MessageCircle, Phone, Save, Star, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -207,6 +207,23 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
       setGenerando(false);
     }
   };
+
+  // Contactos del sitio web: lee páginas públicas del sitio del lead; rellena el correo solo si estaba vacío.
+  const [buscandoWeb, setBuscandoWeb] = useState(false);
+  const buscarEnSitio = async () => {
+    setBuscandoWeb(true);
+    setAviso(null);
+    try {
+      const r = await api(`/api/crm/leads/${lead.id}/enriquecer`, { method: "POST", body: "{}" });
+      onActualizado(r.lead);
+      if (r.correo_nuevo) set("email", r.lead.email);
+    } catch (e) {
+      if ((e as Error).message !== "401") setAviso({ ok: false, texto: (e as Error).message });
+    } finally {
+      setBuscandoWeb(false);
+    }
+  };
+  const web = lead.datos_prospeccion?.contactos_web;
 
   // Borrador de mensaje con IA: nunca se envía solo; el consultor lo revisa en el textarea.
   const contactosWa = (actividades ?? []).filter((a) => a.tipo === "whatsapp").length;
@@ -507,6 +524,50 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
                   </a>
                 )}
               </div>
+              {lead.sitio_web && (
+                <div className="mb-3 rounded-lg border border-borde bg-black/20 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs text-emerald-300">{c.contactosWeb}</p>
+                    <button type="button" onClick={buscarEnSitio} disabled={buscandoWeb} className={cx(BOTON_NEON, "h-8 px-3 text-xs")}>
+                      {buscandoWeb ? <Loader2 className="size-3.5 animate-spin" /> : <AtSign className="size-3.5" />} {web ? c.buscarDeNuevo : c.buscarEnSitio}
+                    </button>
+                  </div>
+                  {web?.estado === "error" && <p className="mt-2 text-xs text-amber-300">{c.contactosError}</p>}
+                  {web?.estado === "sin_resultados" && <p className="mt-2 text-xs text-slate-400">{c.contactosSinDatos}</p>}
+                  {web && web.estado === "ok" && (
+                    <ul className="mt-2 space-y-1.5 text-sm">
+                      {web.emails.map((e) => (
+                        <li key={e} className="flex items-center gap-2">
+                          <Mail className="size-3.5 shrink-0 text-slate-500" />
+                          <span className="min-w-0 flex-1 truncate text-slate-200">{e}</span>
+                          {form.email?.toLowerCase() === e ? (
+                            <span className="text-xs text-emerald-300">{c.correoEnUso}</span>
+                          ) : (
+                            <button type="button" onClick={() => set("email", e)} title={c.usarCorreoAyuda} className="rounded border border-borde px-2 py-0.5 text-xs text-cyan-300 hover:bg-white/5">
+                              {c.usarCorreo}
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                      {web.whatsapp.map((w) => (
+                        <li key={w} className="flex items-center gap-2">
+                          <MessageCircle className="size-3.5 shrink-0 text-slate-500" />
+                          <a href={`https://wa.me/${w}`} target="_blank" rel="noopener noreferrer" className="text-cyan-300 hover:underline">+{w}</a>
+                        </li>
+                      ))}
+                      {(["instagram", "facebook", "linkedin"] as const).map((k) =>
+                        web.redes[k] ? (
+                          <li key={k} className="flex items-center gap-2">
+                            <Globe className="size-3.5 shrink-0 text-slate-500" />
+                            <a href={web.redes[k]} target="_blank" rel="noopener noreferrer" className="truncate text-cyan-300 hover:underline">{web.redes[k]!.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a>
+                          </li>
+                        ) : null,
+                      )}
+                    </ul>
+                  )}
+                  {web && <p className="mt-2 text-[11px] text-slate-500">{c.contactosRevisado(new Date(web.fecha).toLocaleDateString(t.locale))}</p>}
+                </div>
+              )}
               {p.nombre_maps && (
                 <>
                   <p className="text-xs text-emerald-300">{c.nombreMaps}</p>

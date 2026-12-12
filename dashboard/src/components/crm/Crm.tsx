@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, CalendarClock, Settings, Columns3, Download, List, Loader2, LogOut, Plus, RefreshCw, Search, Sparkles, Trophy, UserX, Users, X } from "lucide-react";
+import { AtSign, Briefcase, CalendarClock, Settings, Columns3, Download, List, Loader2, LogOut, Plus, RefreshCw, Search, Sparkles, Trophy, UserX, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -72,6 +72,7 @@ export default function Crm() {
   const [modal, setModal] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
   const [importando, setImportando] = useState(false);
+  const [buscandoContactos, setBuscandoContactos] = useState(false);
 
   const alLogin = useCallback(() => router.replace("/login?siguiente=%2Fcrm"), [router]);
 
@@ -187,6 +188,24 @@ export default function Crm() {
       setAviso({ ok: false, texto: (e as Error).message });
     } finally {
       setImportando(false);
+    }
+  };
+
+  const buscarContactos = async () => {
+    if (proyecto === "todos") return;
+    setBuscandoContactos(true);
+    setAviso(null);
+    try {
+      const res = await fetch("/api/crm/enriquecer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proyecto_id: proyecto }) });
+      if (res.status === 401) return alLogin();
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? `Error ${res.status}`);
+      setAviso({ ok: true, texto: c.contactosHecho(j) });
+      await cargar();
+    } catch (e) {
+      setAviso({ ok: false, texto: (e as Error).message });
+    } finally {
+      setBuscandoContactos(false);
     }
   };
 
@@ -313,6 +332,9 @@ export default function Crm() {
             </label>
           )}
           <div className="ml-auto flex flex-wrap gap-2">
+            <button type="button" onClick={buscarContactos} disabled={proyecto === "todos" || buscandoContactos} title={proyecto === "todos" ? c.importarElige : c.buscarContactosAyuda} className={cx(BOTON_NEON, "h-10")}>
+              {buscandoContactos ? <Loader2 className="size-4 animate-spin" /> : <AtSign className="size-4" />} {c.buscarContactos}
+            </button>
             <button type="button" onClick={importar} disabled={proyecto === "todos" || importando} title={proyecto === "todos" ? c.importarElige : undefined} className={cx(BOTON_NEON, "h-10")}>
               {importando ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} {c.importar}
             </button>
