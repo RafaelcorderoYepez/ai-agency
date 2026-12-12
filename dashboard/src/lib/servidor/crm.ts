@@ -2,6 +2,7 @@ import "server-only";
 import { debeAplicarse, fechaCadencia, hoyChile, pasoSegunContactos, TIPOS_CADENCIA } from "../crm/cadencia";
 import { claveDedupe, esMovil, limpiarNombre, mismoNegocio } from "../crm/contacto";
 import { TIPOS_CONTACTO, type Etapa, type Lead, type TipoActividad } from "../crm/tipos";
+import type { CanalEntrada } from "../diagnostico/tipos";
 import type { Leads, Research } from "../tipos";
 import { supabase, TABLA } from "./supabase";
 
@@ -174,6 +175,11 @@ const mismoTelefono = (a: string | null | undefined, b: string | null | undefine
  * El lead pasa a "respondio" si aún estaba en "nuevo" o "contactado".
  */
 export async function vincularDiagnostico(d: DiagnosticoParaLead, leadIdEnlace?: string | null): Promise<Lead> {
+  return (await vincularConCanal(d, leadIdEnlace)).lead;
+}
+
+/** Igual que `vincularDiagnostico`, y además dice cómo se encontró el lead (ver `CanalEntrada`). */
+export async function vincularConCanal(d: DiagnosticoParaLead, leadIdEnlace?: string | null): Promise<{ lead: Lead; canal: CanalEntrada }> {
   const { data: candidatos, error } = await supabase().from(TABLA_LEADS).select("*").eq("proyecto_id", d.proyecto_id);
   if (error) throw new Error(errorCrm(error.message));
   const leads = (candidatos ?? []) as Lead[];
@@ -185,13 +191,15 @@ export async function vincularDiagnostico(d: DiagnosticoParaLead, leadIdEnlace?:
   const porNombre = leads
     .filter((l) => mismoNegocio(l.nombre_negocio, d.respuestas_survey.negocio?.nombre_negocio))
     .sort((a, b) => rango(b.etapa) - rango(a.etapa))[0];
+  const porEnlace = leadIdEnlace ? leads.find((l) => l.id === leadIdEnlace) : undefined;
   const lead =
-    (leadIdEnlace && leads.find((l) => l.id === leadIdEnlace)) ||
+    porEnlace ||
     leads.find((l) => mismoTelefono(l.telefono, d.datos_cliente.telefono)) ||
     (email ? leads.find((l) => l.email?.toLowerCase() === email) : undefined) ||
     porNombre;
+  const canal: CanalEntrada = porEnlace ? "enlace_crm" : lead ? "anonimo_reconocido" : "anonimo_nuevo";
 
-  const datosDiag = { diagnostico_id: d.id, precio: d.precio_calculado, moneda: d.moneda };
+  const datosDiag = { diagnostico_id: d.id, precio: d.precio_calculado, moneda: d.moneda, canal };
   // Etapa a la que debe llegar el lead: la del panel si ya avanzó (propuesta/ganado/perdido); si no, "respondio".
   const etapaDiag: Etapa = esEspejo(d.estado) ? d.estado : "respondio";
 
@@ -205,7 +213,8 @@ export async function vincularDiagnostico(d: DiagnosticoParaLead, leadIdEnlace?:
     if (e2) throw new Error(errorCrm(e2.message));
     await registrarActividad(lead.id, "diagnostico", null, datosDiag);
     // Solo avanza: un lead que ya va más adelante (p. ej. en reunión) no retrocede a "respondio".
-    return orden.indexOf(etapaDiag) > orden.indexOf(lead.etapa) ? cambiarEtapa(data as Lead, etapaDiag) : (data as Lead);
+    const final = orden.indexOf(etapaDiag) > orden.indexOf(lead.etapa) ? await cambiarEtapa(data as Lead, etapaDiag) : (data as Lead);
+    return { lead: final, canal };
   }
 
   const nombre = d.respuestas_survey.negocio?.nombre_negocio?.trim() || d.datos_cliente.nombre?.trim() || "—";
@@ -231,7 +240,7 @@ export async function vincularDiagnostico(d: DiagnosticoParaLead, leadIdEnlace?:
     .single();
   if (e3) throw new Error(errorCrm(e3.message));
   await registrarActividad(nuevo.id, "diagnostico", null, datosDiag);
-  return nuevo as Lead;
+  return { lead: nuevo as Lead, canal };
 }
 
 /** Vincula los diagnósticos del proyecto que aún no tienen lead (para los recibidos antes del CRM). */

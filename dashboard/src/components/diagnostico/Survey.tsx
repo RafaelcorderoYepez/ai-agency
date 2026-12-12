@@ -175,8 +175,8 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
 
   const pasos = useMemo(() => {
     const lista: { id: IdPaso; titulo: string }[] = [
-      { id: "contacto", titulo: s.pasos.contacto },
       { id: "negocio", titulo: s.pasos.negocio },
+      { id: "contacto", titulo: s.pasos.contacto },
     ];
     if (r.solicita_web) {
       lista.push(

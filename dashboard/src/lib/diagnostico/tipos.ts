@@ -64,7 +64,13 @@ export interface DatosCliente {
   telefono: string;
 }
 
+/** Cómo llegó la respuesta (lo fija el servidor, nunca el navegador). */
+export const CANALES_ENTRADA = ["enlace_crm", "anonimo_reconocido", "anonimo_nuevo"] as const;
+export type CanalEntrada = (typeof CANALES_ENTRADA)[number];
+
 export interface RespuestasSurvey {
+  /** enlace_crm: abrió el `?lead=` del CRM · anonimo_reconocido: sin enlace, pero coincide con un lead (teléfono, correo o negocio) · anonimo_nuevo: lead nuevo. */
+  canal?: CanalEntrada;
   /** Idioma en que el cliente respondió (los documentos salen por defecto en ese idioma). */
   idioma?: "es" | "en";
   negocio: {

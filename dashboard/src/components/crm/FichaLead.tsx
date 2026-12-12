@@ -231,6 +231,7 @@ export default function FichaLead({ lead, proyectoNombre, onCerrar, onActualizad
 
   const describir = (a: Actividad) => {
     if (a.tipo === "cambio_etapa" && a.datos.desde && a.datos.hasta) return `${c.etapas[a.datos.desde]} → ${c.etapas[a.datos.hasta]}`;
+    if (a.tipo === "diagnostico" && typeof a.datos.canal === "string" && a.datos.canal in c.canalesEntrada) return `${c.actividades.diagnostico} · ${c.canalesEntrada[a.datos.canal as keyof typeof c.canalesEntrada]}`;
     return c.actividades[a.tipo];
   };
 

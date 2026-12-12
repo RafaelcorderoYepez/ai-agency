@@ -203,6 +203,7 @@ function Consola({ proyectoId }: { proyectoId: number }) {
                           <td className="px-4 py-3">
                             <button type="button" className="text-left font-medium text-white hover:underline">{d.datos_cliente?.nombre}</button>
                             <p className="text-xs text-slate-500">{d.datos_cliente?.email}</p>
+                            {d.respuestas_survey?.canal && <p className="mt-0.5 text-[11px] text-cyan-300/80">{a.canalEntrada[d.respuestas_survey.canal]}</p>}
                           </td>
                           <td className="px-4 py-3 text-slate-300">{d.respuestas_survey?.negocio?.nombre_negocio}</td>
                           <td className="px-4 py-3 text-xs text-slate-400">
