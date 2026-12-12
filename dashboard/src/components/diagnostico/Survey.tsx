@@ -156,14 +156,18 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
   const tarjeta = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch(`/api/diagnostico/${proyectoId}/config`, { cache: "no-store" })
+    const q = leadId ? `?lead=${encodeURIComponent(leadId)}` : "";
+    fetch(`/api/diagnostico/${proyectoId}/config${q}`, { cache: "no-store" })
       .then(async (res) => {
         const j = await res.json();
         if (!res.ok) throw new Error(res.status === 404 ? "no_disponible" : (j.error ?? `Error ${res.status}`));
         setDatos(j);
+        // Enlace del CRM: prellena el nombre del negocio (editable) sin pisar lo que ya se haya escrito.
+        const negocio: string | undefined = j.invitado?.negocio;
+        if (negocio) setR((prev) => (prev.negocio.nombre_negocio ? prev : { ...prev, negocio: { ...prev.negocio, nombre_negocio: negocio } }));
       })
       .catch((e: Error) => setErrorCarga(e.message));
-  }, [proyectoId]);
+  }, [proyectoId, leadId]);
 
   // Config del idioma activo para mostrar textos; los valores guardados son siempre los de la config en español.
   const cfg = datos ? (idioma === "en" ? datos.config_en : datos.config) : null;
@@ -284,6 +288,11 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
         </header>
 
         <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8 pb-24 sm:py-12">
+          {datos.invitado && !enviado && (
+            <p className="mb-6 rounded-lg border border-eje-contorno bg-eje-hielo px-4 py-3 text-sm text-eje-marino oscuro:border-eje-celeste/25 oscuro:bg-eje-panel-3 oscuro:text-eje-nieve">
+              {s.preparadoPara(datos.invitado.negocio, datos.invitado.nombre)}
+            </p>
+          )}
           {/* Stepper + barra de progreso */}
           <div className="mb-8" aria-label={s.progreso}>
             <ol className="mb-4 flex items-start">

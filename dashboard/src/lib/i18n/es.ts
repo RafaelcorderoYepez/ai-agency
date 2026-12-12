@@ -627,6 +627,7 @@ export const es = {
     siguiente: "Siguiente",
     enviar: "Enviar diagnóstico",
     gracias: (nombre: string) => `¡Gracias, ${nombre}!`,
+    preparadoPara: (negocio: string, nombre: string | null) => `${nombre ? `Hola, ${nombre}. ` : ""}Este diagnóstico está preparado para ${negocio}. Revisa los datos y completa lo que falte.`,
     recibido1: "Recibimos su diagnóstico. Un consultor lo revisará y le enviará una propuesta a",
     recibido2: "en un plazo máximo de",
     horas: "48 horas hábiles",

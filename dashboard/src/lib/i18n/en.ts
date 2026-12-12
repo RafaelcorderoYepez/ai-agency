@@ -624,6 +624,7 @@ export const en: Textos = {
     siguiente: "Next",
     enviar: "Submit diagnostic",
     gracias: (nombre) => `Thank you, ${nombre}!`,
+    preparadoPara: (negocio, nombre) => `${nombre ? `Hi, ${nombre}. ` : ""}This diagnostic was prepared for ${negocio}. Review the details and fill in whatever is missing.`,
     recibido1: "We received your diagnostic. A consultant will review it and send a proposal to",
     recibido2: "within",
     horas: "48 business hours",
