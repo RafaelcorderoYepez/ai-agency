@@ -5,6 +5,7 @@ import { sanearEnvio } from "@/lib/diagnostico/validacion";
 import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
 import { vincularConCanal } from "@/lib/servidor/crm";
 import { cargarConfig, idValido, mensajeSupabase } from "@/lib/servidor/diagnostico";
+import { demasiadas, ipDe, limitar } from "@/lib/servidor/limite";
 import { generarPropuestaAutomatica } from "@/lib/servidor/propuestaAuto";
 import { supabase, TABLA_DIAGNOSTICOS } from "@/lib/servidor/supabase";
 
@@ -16,6 +17,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function POST(request: NextRequest, ctx: Ctx) {
   const id = idValido((await ctx.params).proyectoId);
   if (!id) return Response.json({ ok: false, error: "proyectoId inválido" }, { status: 400 });
+
+  // Endpoint público: 8 envíos por IP y hora (un negocio real envía uno; el resto es spam o pruebas).
+  const espera = limitar(`envio:${ipDe(request)}`, 8, 60 * 60_000);
+  if (espera !== null) return demasiadas(espera);
 
   let body: Record<string, unknown>;
   try {

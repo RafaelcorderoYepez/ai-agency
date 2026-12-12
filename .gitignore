@@ -52,3 +52,6 @@ Zone.Identifier
 
 # ── Entregables generados (se regeneran con exportar_construccion.py) ──
 entregables/
+
+# Respaldos locales (n8n, Supabase): nunca al repositorio
+respaldos/

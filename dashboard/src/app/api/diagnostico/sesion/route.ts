@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { demasiadas, ipDe, limitar } from "@/lib/servidor/limite";
 import { adminConfigurado, COOKIE_ADMIN, esAdmin, nuevaSesion, passwordCorrecta } from "@/lib/servidor/admin";
 
 // GET    /api/diagnostico/sesion → { autenticado, configurado }
@@ -15,6 +16,9 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   }
+  // Fuerza bruta: 10 intentos por IP cada 15 minutos (cuenta también los correctos, que son pocos).
+  const espera = limitar(`login:${ipDe(request)}`, 10, 15 * 60_000);
+  if (espera !== null) return demasiadas(espera);
   let password: unknown;
   try {
     ({ password } = await request.json());

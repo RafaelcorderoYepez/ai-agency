@@ -1,0 +1,54 @@
+# Producción = docker-compose.yml + este archivo. Una vez, en el .env de la raíz:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.produccion.yml
+#   COMPOSE_PROFILES=produccion
+#   DOMINIO_APP=app.eje-operativo.cl   DOMINIO_N8N=n8n.eje-operativo.cl
+# y después los comandos de siempre (`docker compose up -d --build`, `./scripts/n8n-setup.sh`). Ver docs/PRODUCCION.md.
+services:
+  n8n:
+    ports: !reset []              # sin puerto en el host: solo Caddy y el dashboard lo alcanzan, por la red interna
+    environment:
+      - N8N_HOST=${DOMINIO_N8N:?define DOMINIO_N8N en .env}
+      - N8N_PROTOCOL=https
+      - WEBHOOK_URL=https://${DOMINIO_N8N}/
+      - N8N_PROXY_HOPS=1          # hay un proxy (Caddy) delante
+      - N8N_SECURE_COOKIE=true
+
+  motor-claude:
+    environment:
+      - MODO_CLAUDE=produccion    # sin puerto publicado: solo n8n y el dashboard lo llaman, por la red interna
+
+  dashboard:
+    profiles: ["produccion"]
+    build: ./dashboard
+    container_name: ai-agency-dashboard
+    restart: unless-stopped
+    env_file: dashboard/.env.produccion
+    environment:
+      - N8N_BASE_URL=http://n8n:5678
+      - MOTOR_CLAUDE_URL=http://motor-claude:3200
+    depends_on:
+      - n8n
+
+  caddy:
+    profiles: ["produccion"]
+    image: caddy:2
+    container_name: ai-agency-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - DOMINIO_APP=${DOMINIO_APP:?define DOMINIO_APP en .env}
+      - DOMINIO_N8N=${DOMINIO_N8N:?define DOMINIO_N8N en .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - dashboard
+      - n8n
+
+volumes:
+  caddy_data:
+  caddy_config:

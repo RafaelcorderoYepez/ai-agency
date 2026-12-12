@@ -223,6 +223,10 @@ npm run dev        # http://127.0.0.1:3100
 
 Entra con `ADMIN_PASSWORD`, crea un proyecto con su nicho y ejecuta los agentes en orden desde las tarjetas o desde la consola (`/research`, `/copy`, `/prospectar`, `/propuesta`, `/construir`, `/diagnostico`; `/ayuda` lista todos los comandos).
 
+### Producción
+
+Para publicar en un servidor propio (dominio, HTTPS, Docker, respaldos, checklist y pruebas) sigue [`docs/PRODUCCION.md`](docs/PRODUCCION.md). En resumen: `docker-compose.produccion.yml` añade el dashboard y Caddy y cierra los puertos de n8n y del motor; `deploy/Caddyfile` configura el proxy; `scripts/respaldo.sh` copia lo que no está en git.
+
 ### Ejecutar un agente sin el dashboard
 
 ```bash

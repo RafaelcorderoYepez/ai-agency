@@ -1,0 +1,28 @@
+# Proxy HTTPS de producción (Caddy obtiene y renueva los certificados de Let's Encrypt solo).
+# Los dominios vienen del .env de la raíz: DOMINIO_APP y DOMINIO_N8N (los DNS deben apuntar a este servidor).
+
+{$DOMINIO_APP} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	# Caddy pone en X-Forwarded-For la IP real del cliente (el dashboard la usa para limitar peticiones).
+	reverse_proxy dashboard:3100
+}
+
+{$DOMINIO_N8N} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+	# Los webhooks de los agentes NO tienen autenticación: solo el dashboard los llama, por la red interna
+	# (http://n8n:5678). Desde internet se bloquean para que nadie pueda disparar agentes y gastar cuota.
+	@webhooks path /webhook/* /webhook-test/* /webhook-waiting/* /form/* /form-test/*
+	respond @webhooks 403
+	reverse_proxy n8n:5678
+}
