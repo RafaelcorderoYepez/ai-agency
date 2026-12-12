@@ -115,6 +115,34 @@ export default function Dashboard() {
     [td],
   );
 
+  /** Huella de la columna de resultado del agente (null si no hay dato o la consulta falla). */
+  const huellaDe = useCallback(async (agente: Ejecutable, proyectoId: number): Promise<{ huella: string | null; ok: boolean }> => {
+    try {
+      const r = await fetch(`/api/proyectos/${proyectoId}/huella`, { cache: "no-store" });
+      if (!r.ok) return { huella: null, ok: false };
+      const j = (await r.json()) as { huellas?: Record<string, string | null> };
+      return { huella: j.huellas?.[agente.columna] ?? null, ok: true };
+    } catch {
+      return { huella: null, ok: false };
+    }
+  }, []);
+
+  /** Tras perder la conexión del navegador, espera a que cambie el resultado del agente (hasta 15 min). */
+  const esperarResultado = useCallback(
+    async (agente: Ejecutable, proyectoId: number, antes: string | null): Promise<boolean> => {
+      const limite = Date.now() + 15 * 60_000;
+      let fallos = 0;
+      while (Date.now() < limite && fallos < 6) {
+        await new Promise((r) => setTimeout(r, 6000));
+        const { huella, ok } = await huellaDe(agente, proyectoId);
+        fallos = ok ? 0 : fallos + 1;
+        if (ok && huella !== null && huella !== antes) return true;
+      }
+      return false;
+    },
+    [huellaDe],
+  );
+
   const ejecutar = useCallback(
     async (agente: Ejecutable) => {
       if (!proyecto || ejecutando) return;
@@ -130,8 +158,29 @@ export default function Dashboard() {
       setEjecutando({ numero: agente.numero, inicio: Date.now() });
       escribir("cmd", td.logEjecutando(agente.comando, nombre(agente), proyectoId, yaTiene));
       const t0 = Date.now();
+      const { huella: huellaAntes, ok: huellaOk } = await huellaDe(agente, proyectoId);
       try {
-        let { status, datos } = await llamarAgente(agente, proyectoId, yaTiene);
+        let status: number;
+        let datos: RespuestaAgente;
+        try {
+          ({ status, datos } = await llamarAgente(agente, proyectoId, yaTiene));
+        } catch (e) {
+          // El navegador perdió la conexión (las ejecuciones largas pueden tardar minutos), pero el flujo de n8n sigue y
+          // guarda su resultado: se espera a que cambie la columna del agente en vez de mostrar un error engañoso.
+          if (!huellaOk) throw e;
+          escribir("info", td.reconectando(nombre(agente)));
+          const listo = await esperarResultado(agente, proyectoId, huellaAntes);
+          const s = Math.round((Date.now() - t0) / 1000);
+          if (!listo) {
+            escribir("error", td.sinConfirmar(nombre(agente)));
+            return;
+          }
+          status = 200;
+          datos = { ok: true };
+          escribir("ok", td.recuperado(nombre(agente), s));
+          setSeleccionado("padre" in agente ? agente.padre : agente.numero);
+          return;
+        }
 
         // 409 = el flujo pide confirmación (estado inesperado o resultado previo): se ofrece forzar.
         if (status === 409 && !yaTiene && confirm(td.confirmarForzar(datos.error ?? ""))) {
@@ -168,7 +217,7 @@ export default function Dashboard() {
         await refrescar();
       }
     },
-    [proyecto, ejecutando, escribir, llamarAgente, refrescar, td, nombre, t],
+    [proyecto, ejecutando, escribir, llamarAgente, huellaDe, esperarResultado, refrescar, td, nombre, t],
   );
 
   const onComando = useCallback(
