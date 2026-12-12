@@ -115,13 +115,25 @@ async function ejecutar(p: Peticion) {
   const inicio = Date.now();
   let fuente = "desconocida";
   let modelo = MODELO;
+  const textos: string[] = []; // texto de cada mensaje del modelo, en orden
   for await (const m of query({ prompt: p.mensaje, options: opciones })) {
     if (m.type === "system" && m.subtype === "init") {
       fuente = m.apiKeySource;
       modelo = m.model;
+    } else if (m.type === "assistant") {
+      // Diagnóstico: un mensaje cortado por el tope de salida (stop_reason "max_tokens") hace que el SDK continúe en otro turno.
+      const largo = m.message.content.reduce((n: number, b: { type: string; text?: string }) => n + (b.type === "text" ? (b.text?.length ?? 0) : 0), 0);
+      console.log(`[${new Date().toISOString()}] ${p.prompt} · mensaje del modelo · stop_reason=${m.message.stop_reason} · ${largo} caracteres de texto`);
+      textos.push(m.message.content.map((b: { type: string; text?: string }) => (b.type === "text" ? (b.text ?? "") : "")).join(""));
     } else if (m.type === "result") {
       const base = { modelo, credencial: fuente, costo_usd: m.total_cost_usd, turnos: m.num_turns, duracion_ms: Date.now() - inicio };
-      if (m.subtype === "success" && !m.is_error) return { output: m.result, ...base };
+      if (m.subtype === "success" && !m.is_error) {
+        // Sin herramientas, una salida larga que choca con el tope (CLAUDE_CODE_MAX_OUTPUT_TOKENS) la continúa el SDK en otro
+        // turno y `result` trae SOLO el último trozo (la landing llegaba sin su principio). Se unen todos los mensajes.
+        const partes = textos.filter((t) => t.length > 0);
+        const output = !conTavily && m.num_turns > 1 && partes.length > 1 ? partes.join("") : m.result;
+        return { output, ...base };
+      }
       const detalle = m.subtype === "success" ? m.result : m.errors.join(" | ") || m.subtype;
       const estadoApi = "api_error_status" in m ? m.api_error_status : null;
       const limite = /rate.?limit|usage limit|limit reached|429/i.test(detalle) || estadoApi === 429;
