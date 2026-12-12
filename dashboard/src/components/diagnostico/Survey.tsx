@@ -175,9 +175,12 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
 
   const pasos = useMemo(() => {
     const lista: { id: IdPaso; titulo: string }[] = [
-      { id: "negocio", titulo: s.pasos.negocio },
       { id: "contacto", titulo: s.pasos.contacto },
+      { id: "negocio", titulo: s.pasos.negocio },
     ];
+    // Enlace válido del CRM: el negocio ya viene prellenado, así que se empieza por ahí (y el contacto, que
+    // el consultor ya conoce, va después). Visitante anónimo: primero el contacto, como en cualquier formulario.
+    if (datos?.invitado) lista.reverse();
     if (r.solicita_web) {
       lista.push(
         { id: "presencia", titulo: s.pasos.presencia },
@@ -187,7 +190,7 @@ function SurveyProyecto({ proyectoId }: { proyectoId: number }) {
     }
     lista.push({ id: "automatizacion", titulo: s.pasos.automatizacion }, { id: "asistente", titulo: s.pasos.asistente });
     return lista;
-  }, [r.solicita_web, cfg, s]);
+  }, [r.solicita_web, cfg, s, datos?.invitado]);
 
   if (errorCarga) {
     return (
