@@ -6,7 +6,7 @@ import { Check, ImageOff, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { useEffect, useState } from "react";
 import { esMovil } from "@/lib/crm/contacto";
 import type { FotoWeb } from "@/lib/crm/fotosWeb";
-import { esLogoBlanco, sugerirLogos, type MarcaWeb } from "@/lib/crm/marcaWeb";
+import { logosEfectivos, sugerirLogos, tipoDe, type MarcaWeb } from "@/lib/crm/marcaWeb";
 import { useT } from "@/lib/i18n/idioma";
 import { BOTON_NEON, BOTON_PRIMARIO } from "../diagnostico/estilosConsultor";
 import { cx } from "../ui";
@@ -112,6 +112,14 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
   const usadas = fotos.filter((x) => x.usar !== false).length;
   const aviso = !datos.sitio_web ? f.sinSitio : datos.estado === "sin_leer" ? f.sinLeer : !fotos.length ? f.vacio : null;
 
+  const efectivos = logosEfectivos({ ...datos.marca, logo_fondo_claro: marca.logo_fondo_claro, logo_fondo_oscuro: marca.logo_fondo_oscuro });
+  // La vista imita a la landing: blanco→negro sobre claro; oscuro→blanco, o placa clara si es de color, sobre oscuro.
+  const ajuste = (u: string, lado: "fondo_claro" | "fondo_oscuro") => {
+    const tipo = tipoDe(u, datos.marca);
+    if (lado === "fondo_claro") return tipo === "blanco" && "brightness-0";
+    return tipo === "oscuro" ? "brightness-0 invert" : tipo === "color" && "rounded bg-white p-1";
+  };
+
   return (
     <div className="space-y-3">
       <p className="text-xs text-slate-400">{f.ayuda}</p>
@@ -142,9 +150,11 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
           <input type="checkbox" checked={marca.cabecera_oscura} onChange={(e) => elegir({ cabecera_oscura: e.target.checked })} className="size-4 accent-emerald-500" />
           {f.marca.cabeceraOscura}
         </label>
-        {esLogoBlanco(marca.logo_fondo_claro, datos.marca.blancos) && <p className="text-xs text-slate-400">{f.marca.blancoEnNegro}</p>}
+        {efectivos.claro_en_negro && <p className="text-xs text-slate-400">{f.marca.blancoEnNegro}</p>}
+        {efectivos.oscuro_en_blanco && <p className="text-xs text-slate-400">{f.marca.oscuroEnBlanco}</p>}
+        {efectivos.oscuro_con_placa && <p className="text-xs text-slate-400">{f.marca.colorConPlaca}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
-          {([["logo_fondo_claro", f.marca.logoClaro, "bg-white"], ["logo_fondo_oscuro", f.marca.logoOscuro, "bg-slate-900"]] as const).map(([campo, etiqueta, fondo]) => (
+          {([["logo_fondo_claro", "fondo_claro", f.marca.logoClaro, "bg-white"], ["logo_fondo_oscuro", "fondo_oscuro", f.marca.logoOscuro, "bg-slate-900"]] as const).map(([campo, lado, etiqueta, fondo]) => (
             <div key={campo} className="space-y-1.5">
               <label className="block text-xs text-slate-300">
                 {etiqueta}
@@ -157,9 +167,9 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
                 />
               </label>
               <div className={cx("flex h-16 items-center justify-center gap-2 rounded-lg border border-borde p-2", fondo)}>
-                {/^https?:\/\//i.test(marca[campo]) && (
+                {/^https?:\/\//i.test(efectivos[lado] ?? "") && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={marca[campo]} alt={etiqueta} referrerPolicy="no-referrer" className={cx("max-h-full max-w-full object-contain", campo === "logo_fondo_claro" && esLogoBlanco(marca[campo], datos.marca.blancos) && "brightness-0")} />
+                  <img src={efectivos[lado]!} alt={etiqueta} referrerPolicy="no-referrer" className={cx("max-h-full max-w-full object-contain", ajuste(efectivos[lado]!, lado))} />
                 )}
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -167,7 +177,7 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
                   <button key={l.url} type="button" onClick={() => elegir({ [campo]: l.url })} title={l.url.split("/").pop()} aria-pressed={marca[campo] === l.url} className={cx("flex h-9 items-center gap-1 rounded border-2 p-1", fondo, marca[campo] === l.url ? "border-emerald-500 ring-2 ring-emerald-500/50" : "border-transparent opacity-70 hover:opacity-100")}>
                     {marca[campo] === l.url && <Check className="size-4 shrink-0 text-emerald-500" />}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={l.url} alt={l.alt || f.marca.sinLogo} referrerPolicy="no-referrer" className={cx("h-full max-w-[6rem] object-contain", campo === "logo_fondo_claro" && esLogoBlanco(l.url, datos.marca.blancos) && "brightness-0")} />
+                    <img src={l.url} alt={l.alt || f.marca.sinLogo} referrerPolicy="no-referrer" className={cx("h-full max-w-[6rem] object-contain", ajuste(l.url, lado))} />
                   </button>
                 ))}
               </div>

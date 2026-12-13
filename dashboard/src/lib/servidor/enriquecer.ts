@@ -1,5 +1,5 @@
 import "server-only";
-import { esSiluetaBlanca, extraerLogos, type MarcaWeb } from "../crm/marcaWeb";
+import { extraerLogos, tipoLogo, type MarcaWeb } from "../crm/marcaWeb";
 import { lookup as dnsLookup } from "node:dns";
 import sharp from "sharp";
 import http from "node:http";
@@ -251,22 +251,23 @@ async function quitarMuertas(fotos: FotoWeb[]): Promise<FotoWeb[]> {
   return fotos.filter((_, k) => vivas[k]);
 }
 
-/** De estas direcciones de logo, cuáles son blancas sobre transparente. Nunca lanza: lo que no se pueda leer no cuenta. */
-export async function logosBlancos(urls: (string | undefined)[]): Promise<string[]> {
-  const blancos = await Promise.all(
+/** Clasifica estas direcciones de logo por sus píxeles. Nunca lanza: lo que no se pueda leer no cuenta. */
+export async function tiposDeLogos(urls: (string | undefined)[]): Promise<Required<Pick<MarcaWeb, "blancos" | "oscuros" | "colores" | "fondos">>> {
+  const tipos = await Promise.all(
     [...new Set(urls)].slice(0, 10).map(async (url) => {
       const u = url ? urlDeSitio(url) : null;
       const d = u ? await descargar(u, /^image\//, false, "base64") : null;
       if (!d) return null;
       try {
         const { data } = await sharp(Buffer.from(d.html, "base64"), { limitInputPixels: 25_000_000 }).resize({ width: 400, height: 400, fit: "inside", withoutEnlargement: true }).toColourspace("srgb").ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-        return esSiluetaBlanca(data) ? url! : null;
+        return { url: url!, tipo: tipoLogo(data) };
       } catch {
         return null;
       }
     }),
   );
-  return blancos.filter((u): u is string => !!u);
+  const de = (t: string) => tipos.filter((x) => x?.tipo === t).map((x) => x!.url);
+  return { blancos: de("blanco"), oscuros: de("oscuro"), colores: de("color"), fondos: de("fondo") };
 }
 
 /**
@@ -284,7 +285,7 @@ export async function asegurarFotosLead(leadId: string, forzar = false): Promise
     lectura.fotos = await quitarMuertas(lectura.fotos);
     const fotos_web = fotosGuardadas(lectura, fotosPrevias(data.datos_prospeccion));
     // Los candidatos se renuevan en cada lectura; lo elegido por el consultor se conserva.
-    const marca_web: MarcaWeb | undefined = lectura.estado === "error" ? marca : { ...marca, logos: lectura.logos, whatsapps_sitio: lectura.whatsapp, blancos: await logosBlancos([...lectura.logos.map((l) => l.url), marca?.logo_fondo_claro, marca?.logo_fondo_oscuro]) };
+    const marca_web: MarcaWeb | undefined = lectura.estado === "error" ? marca : { ...marca, logos: lectura.logos, whatsapps_sitio: lectura.whatsapp, ...(await tiposDeLogos([...lectura.logos.map((l) => l.url), marca?.logo_fondo_claro, marca?.logo_fondo_oscuro])) };
     await supabase().from(TABLA_LEADS).update({ datos_prospeccion: { ...(data.datos_prospeccion ?? {}), fotos_web, ...(marca_web ? { marca_web } : {}) } }).eq("id", leadId);
     return fotos_web;
   } catch {

@@ -1,6 +1,6 @@
 import "server-only";
 import { revisarAjuste } from "../clientes/ajuste";
-import { esLogoBlanco, type MarcaWeb } from "../crm/marcaWeb";
+import { logosEfectivos, type MarcaWeb } from "../crm/marcaWeb";
 import type { FotoWeb } from "../crm/fotosWeb";
 import { TABLA_CLIENTES } from "./clientes";
 import { TABLA_LEADS } from "./crm";
@@ -85,12 +85,9 @@ export async function ajustarLanding(clienteId: string, cambios: string): Promis
       : { data: null };
     const marca = lead?.datos_prospeccion?.marca_web;
     const fotos = (lead?.datos_prospeccion?.fotos_web?.fotos ?? []).filter((f) => f.usar !== false).slice(0, 16).map((f) => ({ url: f.url, alt: f.descripcion || f.alt }));
-    const logos = [marca?.logo_fondo_claro, marca?.logo_fondo_oscuro].filter((u): u is string => !!u);
-
-    const blancos = logos.filter((u) => esLogoBlanco(u, marca?.blancos));
-    const logo = logos.length
-      ? { fondo_claro: marca?.logo_fondo_claro ?? null, fondo_oscuro: marca?.logo_fondo_oscuro ?? null, blancos, cabecera: marca?.cabecera_oscura ? "oscura" : "clara" }
-      : null;
+    const efectivos = logosEfectivos(marca ?? {});
+    const logos = [...new Set([efectivos.fondo_claro, efectivos.fondo_oscuro].filter((u): u is string => !!u))];
+    const logo = logos.length ? { ...efectivos, cabecera: marca?.cabecera_oscura ? "oscura" : "clara" } : null;
 
     const r = await ejecutarMotor({
       prompt: "05_4_ajustar_landing",
@@ -104,7 +101,7 @@ export async function ajustarLanding(clienteId: string, cambios: string): Promis
         landing_actual: anterior,
       }),
     });
-    const revision = revisarAjuste(anterior, r.output, { whatsapp: marca?.whatsapp, imagenesPermitidas: [...logos, ...fotos.map((f) => f.url)], logosBlancos: marca?.cabecera_oscura ? [] : blancos });
+    const revision = revisarAjuste(anterior, r.output, { whatsapp: marca?.whatsapp, imagenesPermitidas: [...logos, ...fotos.map((f) => f.url)], logosBlancos: efectivos.claro_en_negro ? [efectivos.fondo_claro!] : [], logosOscuros: efectivos.oscuro_en_blanco ? [efectivos.fondo_oscuro!] : [] });
     if (!revision.ok) throw new ErrorVersion(`${revision.avisos[0]} No se guardó nada; prueba a pedir el cambio de otra forma.`, 502);
 
     // Se relee: si la construcción cambió mientras el modelo trabajaba, no se pisa.

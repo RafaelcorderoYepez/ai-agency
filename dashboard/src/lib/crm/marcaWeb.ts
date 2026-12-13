@@ -8,6 +8,12 @@ export interface MarcaWeb {
   whatsapps_sitio: string[];
   /** Logos que, mirando sus píxeles, son blancos sobre transparente (el nombre del archivo no siempre lo dice). */
   blancos?: string[];
+  /** Siluetas oscuras de un solo tono sobre transparente: sobre fondo oscuro se muestran en blanco. */
+  oscuros?: string[];
+  /** De varios colores sobre transparente: sobre fondo oscuro van en una placa clara. */
+  colores?: string[];
+  /** Con fondo propio: se ven igual sobre cualquier fondo. */
+  fondos?: string[];
   /** Elegidos por el consultor: solo estos logos llegan a la landing. */
   logo_fondo_claro?: string;
   logo_fondo_oscuro?: string;
@@ -84,21 +90,52 @@ export function extraerLogos(html: string, base: string, max = 8): MarcaWeb["log
   return salida;
 }
 
-/** ¿Los píxeles (RGBA) son una silueta blanca sobre transparente? Con fondo opaco no cuenta: ahí el logo se ve. */
-export function esSiluetaBlanca(rgba: Uint8Array): boolean {
+export type TipoLogo = "blanco" | "oscuro" | "color" | "fondo" | null;
+
+/** Clasifica los píxeles (RGBA) de un logo. null: no se toca (vacío, o mezcla blanco y color pensada para fondo oscuro). */
+export function tipoLogo(rgba: Uint8Array): TipoLogo {
   let visibles = 0;
   let claros = 0;
+  let oscuros = 0;
   for (let i = 0; i + 3 < rgba.length; i += 4) {
     if (rgba[i + 3] < 128) continue;
     visibles++;
-    if (0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2] > 200) claros++;
+    const luz = 0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2];
+    if (luz > 200) claros++;
+    // Oscuro y apagado (negro, gris oscuro, azul muy oscuro): un rojo o azul vivo no cuenta.
+    else if (luz < 90 && Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) - Math.min(rgba[i], rgba[i + 1], rgba[i + 2]) < 100) oscuros++;
   }
   const total = rgba.length / 4;
-  return visibles > 0 && total - visibles > total * 0.1 && claros > visibles * 0.9;
+  if (!visibles) return null;
+  if (total - visibles <= total * 0.1) return "fondo";
+  if (claros > visibles * 0.9) return "blanco";
+  if (oscuros > visibles * 0.9) return "oscuro";
+  return claros > visibles * 0.35 ? null : "color";
 }
 
-/** Un logo blanco (por sus píxeles o por el nombre del archivo) sobre fondo claro se muestra en negro con `filter: brightness(0)`. */
-export const esLogoBlanco = (url: string, blancos: string[] = []): boolean => blancos.includes(url) || /(blanco|white)/i.test(url.split("?")[0].split("/").pop() ?? "");
+type Tipos = Pick<MarcaWeb, "blancos" | "oscuros" | "colores" | "fondos">;
+/** Por sus píxeles; si no se pudieron leer, por un nombre de archivo que diga «blanco». */
+export function tipoDe(url: string, t: Tipos = {}): TipoLogo {
+  if (t.oscuros?.includes(url)) return "oscuro";
+  if (t.colores?.includes(url)) return "color";
+  if (t.fondos?.includes(url)) return "fondo";
+  return t.blancos?.includes(url) || /(blanco|white)/i.test(url.split("?")[0].split("/").pop() ?? "") ? "blanco" : null;
+}
+
+/** Qué logo va sobre cada fondo y cómo. Si falta uno, se adapta el otro cuando se puede sin alterar sus colores. */
+export function logosEfectivos(m: Tipos & Pick<MarcaWeb, "logo_fondo_claro" | "logo_fondo_oscuro">) {
+  const c = m.logo_fondo_claro || null;
+  const o = m.logo_fondo_oscuro || null;
+  const fondo_claro = c ?? (o && tipoDe(o, m) === "blanco" ? o : null);
+  const fondo_oscuro = o ?? (c && ["oscuro", "color", "fondo"].includes(tipoDe(c, m) ?? "") ? c : null);
+  return {
+    fondo_claro,
+    fondo_oscuro,
+    claro_en_negro: !!fondo_claro && tipoDe(fondo_claro, m) === "blanco",
+    oscuro_en_blanco: !!fondo_oscuro && tipoDe(fondo_oscuro, m) === "oscuro",
+    oscuro_con_placa: !!fondo_oscuro && tipoDe(fondo_oscuro, m) === "color",
+  };
+}
 
 /** Sugerencia: un logo blanco va sobre fondo oscuro; el resto, sobre fondo claro. */
 export function sugerirLogos(logos: MarcaWeb["logos"], blancos: string[] = []): { claro: string; oscuro: string } {

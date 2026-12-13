@@ -15,9 +15,23 @@ const imagenes = (html: string) => todos(html, /<img\b[^>]*?\bsrc\s*=\s*["']([^"
 const citas = (html: string) => todos(html, /<blockquote\b[^>]*data-testimonio[^>]*>([\s\S]*?)<\/blockquote>/gi).map(texto);
 const WHATSAPP = /(wa\.me\/|api\.whatsapp\.com\/send\/?\?phone=)\+?(\d{6,15})/gi;
 
-const cabeceraOscura = (cabecera: string) => /\bbg-(black|ink|pri|slate-9\d\d|gray-9\d\d|neutral-9\d\d|zinc-9\d\d)\b(?!\/[0-6])/.test(cabecera.match(/^<header\b[^>]*>/i)?.[0] ?? "");
+const fondoOscuro = (apertura: string) => /\btext-white\b|\bbg-(black|ink|pri|slate-9\d\d|gray-9\d\d|neutral-9\d\d|zinc-9\d\d)\b(?!\/[0-6])/.test(apertura);
 
-export function revisarAjuste(anterior: string, salida: string, p: { whatsapp?: string; imagenesPermitidas?: string[]; logosBlancos?: string[] }): AjusteRevisado {
+export function adaptarLogos(html: string, blancos: string[], oscuros: string[]): string {
+  return html.replace(/<(header|footer)\b[^>]*>[\s\S]*?<\/\1>/gi, (seccion) => {
+    const oscura = fondoOscuro(seccion.slice(0, seccion.indexOf(">") + 1));
+    return seccion.replace(/<img\b[^>]*>/gi, (img, pos: number) => {
+      const src = img.match(/\bsrc\s*=\s*["']([^"']+)["']/i)?.[1] ?? "";
+      if (!(oscura ? oscuros : blancos).includes(src) || /brightness\(0\)|\bbrightness-0\b/.test(img)) return img;
+      // Dentro de una placa clara el logo oscuro ya se ve: pasarlo a blanco lo borraría.
+      if (oscura && /\bbg-white\b(?!\/)/.test(seccion.slice(0, pos).match(/<[^<>]*>\s*$/)?.[0] ?? "")) return img;
+      const filtro = oscura ? "filter:brightness(0) invert(1);" : "filter:brightness(0);";
+      return /\bstyle\s*=\s*"/i.test(img) ? img.replace(/\bstyle\s*=\s*"/i, `style="${filtro}`) : img.replace(/^<img/i, `<img style="${filtro}"`);
+    });
+  });
+}
+
+export function revisarAjuste(anterior: string, salida: string, p: { whatsapp?: string; imagenesPermitidas?: string[]; logosBlancos?: string[]; logosOscuros?: string[] }): AjusteRevisado {
   const limpio = salida.replace(/^\s*```[a-z]*\s*/i, "").replace(/\s*```\s*$/, "").trim();
   const inicio = limpio.search(/<!DOCTYPE html|<html[\s>]/i);
   let html = inicio >= 0 ? limpio.slice(inicio).trim() : "";
@@ -42,17 +56,7 @@ export function revisarAjuste(anterior: string, salida: string, p: { whatsapp?: 
   if (numero) html = html.replace(WHATSAPP, (_t, pre: string) => pre + numero);
   if (anterior.includes("WEBHOOK_URL_AQUI") && !html.includes("WEBHOOK_URL_AQUI")) return rechazo("El ajuste quitó el marcador del formulario (WEBHOOK_URL_AQUI).");
   if (/type=["']checkbox["']/i.test(anterior) && !/type=["']checkbox["']/i.test(html)) return rechazo("El ajuste quitó la casilla de consentimiento.");
-  // Un logo blanco en una cabecera clara sería invisible: se muestra en negro, lo haya hecho el modelo o no.
-  const blancos = p.logosBlancos ?? [];
-  if (blancos.length) {
-    html = html.replace(/<header\b[^>]*>[\s\S]*?<\/header>/i, (cabecera) => {
-      if (cabeceraOscura(cabecera)) return cabecera;
-      return cabecera.replace(/<img\b[^>]*>/gi, (img) => {
-        const src = img.match(/\bsrc\s*=\s*["']([^"']+)["']/i)?.[1];
-        if (!src || !blancos.includes(src) || /brightness\(0\)|\bbrightness-0\b/.test(img)) return img;
-        return /\bstyle\s*=\s*"/i.test(img) ? img.replace(/\bstyle\s*=\s*"/i, 'style="filter:brightness(0);') : img.replace(/^<img/i, '<img style="filter:brightness(0)"');
-      });
-    });
-  }
+  // En cabecera y pie, un logo que se confundiría con el fondo se recolorea, lo haya hecho el modelo o no.
+  html = adaptarLogos(html, p.logosBlancos ?? [], p.logosOscuros ?? []);
   return { ok: true, html, avisos };
 }
