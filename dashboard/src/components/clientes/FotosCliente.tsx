@@ -164,7 +164,8 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {datos.marca.logos.map((l) => (
-                  <button key={l.url} type="button" onClick={() => elegir({ [campo]: l.url })} title={l.url.split("/").pop()} className={cx("h-8 rounded border p-1", fondo, marca[campo] === l.url ? "border-emerald-400" : "border-borde")}>
+                  <button key={l.url} type="button" onClick={() => elegir({ [campo]: l.url })} title={l.url.split("/").pop()} aria-pressed={marca[campo] === l.url} className={cx("flex h-9 items-center gap-1 rounded border-2 p-1", fondo, marca[campo] === l.url ? "border-emerald-500 ring-2 ring-emerald-500/50" : "border-transparent opacity-70 hover:opacity-100")}>
+                    {marca[campo] === l.url && <Check className="size-4 shrink-0 text-emerald-500" />}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={l.url} alt={l.alt || f.marca.sinLogo} referrerPolicy="no-referrer" className={cx("h-full max-w-[6rem] object-contain", campo === "logo_fondo_claro" && esLogoBlanco(l.url, datos.marca.blancos) && "brightness-0")} />
                   </button>
