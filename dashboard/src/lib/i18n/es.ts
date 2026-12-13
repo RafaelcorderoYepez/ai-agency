@@ -513,6 +513,7 @@ export const es = {
         logoClaro: "Logo para fondo claro",
         logoOscuro: "Logo para fondo oscuro",
         sinLogo: "Sin logo (se escribe el nombre)",
+        blancoEnNegro: "Elegiste un logo blanco para fondo claro: en la landing se mostrará en negro.",
         cabeceraOscura: "Cabecera oscura, con el logo para fondo oscuro",
       },
       titulo: "Fotos del negocio",

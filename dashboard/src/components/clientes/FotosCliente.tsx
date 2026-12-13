@@ -6,7 +6,7 @@ import { Check, ImageOff, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { useEffect, useState } from "react";
 import { esMovil } from "@/lib/crm/contacto";
 import type { FotoWeb } from "@/lib/crm/fotosWeb";
-import { sugerirLogos, type MarcaWeb } from "@/lib/crm/marcaWeb";
+import { esLogoBlanco, sugerirLogos, type MarcaWeb } from "@/lib/crm/marcaWeb";
 import { useT } from "@/lib/i18n/idioma";
 import { BOTON_NEON, BOTON_PRIMARIO } from "../diagnostico/estilosConsultor";
 import { cx } from "../ui";
@@ -142,6 +142,7 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
           <input type="checkbox" checked={marca.cabecera_oscura} onChange={(e) => elegir({ cabecera_oscura: e.target.checked })} className="size-4 accent-emerald-500" />
           {f.marca.cabeceraOscura}
         </label>
+        {esLogoBlanco(marca.logo_fondo_claro) && <p className="text-xs text-slate-400">{f.marca.blancoEnNegro}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           {([["logo_fondo_claro", f.marca.logoClaro, "bg-white"], ["logo_fondo_oscuro", f.marca.logoOscuro, "bg-slate-900"]] as const).map(([campo, etiqueta, fondo]) => (
             <div key={campo} className="space-y-1.5">
@@ -158,14 +159,14 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
               <div className={cx("flex h-16 items-center justify-center gap-2 rounded-lg border border-borde p-2", fondo)}>
                 {/^https?:\/\//i.test(marca[campo]) && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={marca[campo]} alt={etiqueta} referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain" />
+                  <img src={marca[campo]} alt={etiqueta} referrerPolicy="no-referrer" className={cx("max-h-full max-w-full object-contain", campo === "logo_fondo_claro" && esLogoBlanco(marca[campo]) && "brightness-0")} />
                 )}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {datos.marca.logos.map((l) => (
                   <button key={l.url} type="button" onClick={() => elegir({ [campo]: l.url })} title={l.url.split("/").pop()} className={cx("h-8 rounded border p-1", fondo, marca[campo] === l.url ? "border-emerald-400" : "border-borde")}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={l.url} alt={l.alt || f.marca.sinLogo} referrerPolicy="no-referrer" className="h-full max-w-[6rem] object-contain" />
+                    <img src={l.url} alt={l.alt || f.marca.sinLogo} referrerPolicy="no-referrer" className={cx("h-full max-w-[6rem] object-contain", campo === "logo_fondo_claro" && esLogoBlanco(l.url) && "brightness-0")} />
                   </button>
                 ))}
               </div>

@@ -82,6 +82,9 @@ export function extraerLogos(html: string, base: string, max = 8): MarcaWeb["log
   return salida;
 }
 
+/** Un logo «blanco» (según el nombre del archivo) sobre fondo claro se muestra en negro con `filter: brightness(0)`. */
+export const esLogoBlanco = (url: string): boolean => /(blanco|white)/i.test(url.split("?")[0].split("/").pop() ?? "");
+
 /** Sugerencia por el nombre del archivo: un logo «blanco» va sobre fondo oscuro; el resto, sobre fondo claro. */
 export function sugerirLogos(logos: MarcaWeb["logos"]): { claro: string; oscuro: string } {
   const esBlanco = (l: { url: string; alt: string }) => /(blanco|white|light)/i.test(`${l.url.split("/").pop()} ${l.alt}`);
