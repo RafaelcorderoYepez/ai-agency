@@ -10,6 +10,8 @@ export interface MarcaWeb {
   logo_fondo_claro?: string;
   logo_fondo_oscuro?: string;
   whatsapp?: string;
+  /** Cabecera de la landing en fondo oscuro, con el logo para fondo oscuro. */
+  cabecera_oscura?: boolean;
 }
 
 const atributo = (tag: string, nombre: string): string | undefined => {
@@ -95,10 +97,10 @@ export const digitosWhatsApp = (v: unknown): string => {
 };
 
 /** Lo que elige el consultor (llega del navegador). Lo vacío o inválido se descarta. */
-export function sanearEleccion(crudo: unknown): Pick<MarcaWeb, "logo_fondo_claro" | "logo_fondo_oscuro" | "whatsapp"> {
+export function sanearEleccion(crudo: unknown): Pick<MarcaWeb, "logo_fondo_claro" | "logo_fondo_oscuro" | "whatsapp" | "cabecera_oscura"> {
   const r = (crudo && typeof crudo === "object" ? crudo : {}) as Record<string, unknown>;
   const claro = urlSegura(r.logo_fondo_claro);
   const oscuro = urlSegura(r.logo_fondo_oscuro);
   const whatsapp = digitosWhatsApp(r.whatsapp);
-  return { ...(claro ? { logo_fondo_claro: claro } : {}), ...(oscuro ? { logo_fondo_oscuro: oscuro } : {}), ...(whatsapp ? { whatsapp } : {}) };
+  return { ...(claro ? { logo_fondo_claro: claro } : {}), ...(oscuro ? { logo_fondo_oscuro: oscuro } : {}), ...(whatsapp ? { whatsapp } : {}), ...(r.cabecera_oscura === true ? { cabecera_oscura: true } : {}) };
 }

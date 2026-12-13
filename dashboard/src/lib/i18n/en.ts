@@ -510,6 +510,7 @@ export const en: Textos = {
         logoClaro: "Logo for light backgrounds",
         logoOscuro: "Logo for dark backgrounds",
         sinLogo: "No logo (the name is written)",
+        cabeceraOscura: "Dark header, using the dark-background logo",
       },
       titulo: "Business photos",
       ayuda: "Photos the business already publishes on its site. The landing only uses the checked ones. The agent cannot see the images: describe them so it places them correctly.",

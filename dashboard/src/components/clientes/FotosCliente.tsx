@@ -13,7 +13,7 @@ import { cx } from "../ui";
 
 type Api = (url: string, init?: RequestInit) => Promise<unknown>;
 interface Datos { fecha: string | null; estado: string; sitio_web: string | null; fotos: FotoWeb[]; marca: MarcaWeb }
-interface Eleccion { logo_fondo_claro: string; logo_fondo_oscuro: string; whatsapp: string }
+interface Eleccion { logo_fondo_claro: string; logo_fondo_oscuro: string; whatsapp: string; cabecera_oscura: boolean }
 
 export default function FotosCliente({ clienteId, api, onError }: { clienteId: string; api: Api; onError: (e: unknown) => void }) {
   const t = useT();
@@ -21,7 +21,7 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
   const [datos, setDatos] = useState<Datos | null>(null);
   const [fotos, setFotos] = useState<FotoWeb[]>([]);
   const [sucio, setSucio] = useState(false);
-  const [marca, setMarca] = useState<Eleccion>({ logo_fondo_claro: "", logo_fondo_oscuro: "", whatsapp: "" });
+  const [marca, setMarca] = useState<Eleccion>({ logo_fondo_claro: "", logo_fondo_oscuro: "", whatsapp: "", cabecera_oscura: false });
   const [leyendo, setLeyendo] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [guardadoOk, setGuardadoOk] = useState(false);
@@ -36,7 +36,7 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
     const m = d.marca;
     const sinElegir = !m.logo_fondo_claro && !m.logo_fondo_oscuro;
     const s = sinElegir ? sugerirLogos(m.logos) : { claro: "", oscuro: "" };
-    setMarca({ logo_fondo_claro: m.logo_fondo_claro ?? s.claro, logo_fondo_oscuro: m.logo_fondo_oscuro ?? s.oscuro, whatsapp: m.whatsapp ?? "" });
+    setMarca({ logo_fondo_claro: m.logo_fondo_claro ?? s.claro, logo_fondo_oscuro: m.logo_fondo_oscuro ?? s.oscuro, whatsapp: m.whatsapp ?? "", cabecera_oscura: m.cabecera_oscura ?? false });
     setSucio(!!(s.claro || s.oscuro));
   };
 
@@ -138,6 +138,10 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
           </p>
         )}
         {esMovil(marca.whatsapp) === false && <p className="text-xs text-amber-300">{f.marca.noEsMovil}</p>}
+        <label className="flex items-center gap-2 text-xs text-slate-200">
+          <input type="checkbox" checked={marca.cabecera_oscura} onChange={(e) => elegir({ cabecera_oscura: e.target.checked })} className="size-4 accent-emerald-500" />
+          {f.marca.cabeceraOscura}
+        </label>
         <div className="grid gap-3 sm:grid-cols-2">
           {([["logo_fondo_claro", f.marca.logoClaro, "bg-white"], ["logo_fondo_oscuro", f.marca.logoOscuro, "bg-slate-900"]] as const).map(([campo, etiqueta, fondo]) => (
             <div key={campo} className="space-y-1.5">
