@@ -6,6 +6,8 @@ export interface MarcaWeb {
   logos: { url: string; alt: string }[];
   /** Números de WhatsApp enlazados en el sitio (solo dígitos). */
   whatsapps_sitio: string[];
+  /** Logos que, mirando sus píxeles, son blancos sobre transparente (el nombre del archivo no siempre lo dice). */
+  blancos?: string[];
   /** Elegidos por el consultor: solo estos logos llegan a la landing. */
   logo_fondo_claro?: string;
   logo_fondo_oscuro?: string;
@@ -82,12 +84,25 @@ export function extraerLogos(html: string, base: string, max = 8): MarcaWeb["log
   return salida;
 }
 
-/** Un logo «blanco» (según el nombre del archivo) sobre fondo claro se muestra en negro con `filter: brightness(0)`. */
-export const esLogoBlanco = (url: string): boolean => /(blanco|white)/i.test(url.split("?")[0].split("/").pop() ?? "");
+/** ¿Los píxeles (RGBA) son una silueta blanca sobre transparente? Con fondo opaco no cuenta: ahí el logo se ve. */
+export function esSiluetaBlanca(rgba: Uint8Array): boolean {
+  let visibles = 0;
+  let claros = 0;
+  for (let i = 0; i + 3 < rgba.length; i += 4) {
+    if (rgba[i + 3] < 128) continue;
+    visibles++;
+    if (0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2] > 200) claros++;
+  }
+  const total = rgba.length / 4;
+  return visibles > 0 && total - visibles > total * 0.1 && claros > visibles * 0.9;
+}
 
-/** Sugerencia por el nombre del archivo: un logo «blanco» va sobre fondo oscuro; el resto, sobre fondo claro. */
-export function sugerirLogos(logos: MarcaWeb["logos"]): { claro: string; oscuro: string } {
-  const esBlanco = (l: { url: string; alt: string }) => /(blanco|white|light)/i.test(`${l.url.split("/").pop()} ${l.alt}`);
+/** Un logo blanco (por sus píxeles o por el nombre del archivo) sobre fondo claro se muestra en negro con `filter: brightness(0)`. */
+export const esLogoBlanco = (url: string, blancos: string[] = []): boolean => blancos.includes(url) || /(blanco|white)/i.test(url.split("?")[0].split("/").pop() ?? "");
+
+/** Sugerencia: un logo blanco va sobre fondo oscuro; el resto, sobre fondo claro. */
+export function sugerirLogos(logos: MarcaWeb["logos"], blancos: string[] = []): { claro: string; oscuro: string } {
+  const esBlanco = (l: { url: string; alt: string }) => blancos.includes(l.url) || /(blanco|white|light)/i.test(`${l.url.split("/").pop()} ${l.alt}`);
   const claros = logos.filter((l) => !esBlanco(l));
   const claro = claros.find((l) => /(negro|black|dark|color|horizontal)/i.test(l.url)) ?? claros[0];
   return { claro: claro?.url ?? "", oscuro: logos.find(esBlanco)?.url ?? "" };

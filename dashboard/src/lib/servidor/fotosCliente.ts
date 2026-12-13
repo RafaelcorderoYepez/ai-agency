@@ -4,7 +4,7 @@ import { sanearEleccion, type MarcaWeb } from "../crm/marcaWeb";
 import type { Lead } from "../crm/tipos";
 import { TABLA_CLIENTES } from "./clientes";
 import { TABLA_LEADS } from "./crm";
-import { asegurarFotosLead, type FotosWebGuardadas } from "./enriquecer";
+import { asegurarFotosLead, logosBlancos, type FotosWebGuardadas } from "./enriquecer";
 import { supabase } from "./supabase";
 
 // Fotos del negocio que el Agente 5.3 puede usar en la landing: viven en leads.datos_prospeccion.fotos_web del lead del cliente.
@@ -44,6 +44,8 @@ export async function guardarFotosCliente(clienteId: string, crudo: unknown, ele
   const fotos_web: FotosWebGuardadas = { fecha: previo?.fecha ?? new Date().toISOString(), estado: fotos.length ? "ok" : "sin_fotos", fotos };
   let marca_web = (lead.datos_prospeccion as { marca_web?: MarcaWeb } | null)?.marca_web;
   if (eleccion !== undefined) marca_web = { logos: marca_web?.logos ?? [], whatsapps_sitio: marca_web?.whatsapps_sitio ?? [], ...sanearEleccion(eleccion) };
+  // También se miran los logos elegidos o escritos a mano (el navegador no decide cuáles son blancos).
+  if (eleccion !== undefined && marca_web) marca_web.blancos = await logosBlancos([...marca_web.logos.map((l) => l.url), marca_web.logo_fondo_claro, marca_web.logo_fondo_oscuro]);
   const datos_prospeccion = { ...(lead.datos_prospeccion ?? {}), fotos_web, ...(marca_web ? { marca_web } : {}) };
   const { error } = await supabase().from(TABLA_LEADS).update({ datos_prospeccion }).eq("id", lead.id);
   if (error) throw new Error(error.message);

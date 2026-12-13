@@ -1,6 +1,7 @@
 import "server-only";
-import { extraerLogos, type MarcaWeb } from "../crm/marcaWeb";
+import { esSiluetaBlanca, extraerLogos, type MarcaWeb } from "../crm/marcaWeb";
 import { lookup as dnsLookup } from "node:dns";
+import sharp from "sharp";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
@@ -66,7 +67,7 @@ const ERRORES_CERT = /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME|certificate/i;
 const TIPOS_HTML = /html|xml|text\/plain/;
 const TIPOS_CSS = /css/;
 
-function pedir(url: URL, laxo: boolean, tipos: RegExp = TIPOS_HTML, soloCabecera = false): Promise<{ status: number; location?: string; tipo: string; cuerpo: string }> {
+function pedir(url: URL, laxo: boolean, tipos: RegExp = TIPOS_HTML, soloCabecera = false, codificacion: BufferEncoding = "utf8"): Promise<{ status: number; location?: string; tipo: string; cuerpo: string }> {
   return new Promise((resolve, reject) => {
     const lib = url.protocol === "https:" ? https : http;
     const lookup = ((host: string, opts: { all?: boolean }, cb: (...a: unknown[]) => void) => {
@@ -112,7 +113,7 @@ function pedir(url: URL, laxo: boolean, tipos: RegExp = TIPOS_HTML, soloCabecera
         let n = 0;
         const fin = () => {
           clearTimeout(plazo);
-          resolve({ status, tipo, cuerpo: Buffer.concat(trozos).toString("utf8") });
+          resolve({ status, tipo, cuerpo: Buffer.concat(trozos).toString(codificacion) });
         };
         flujo.on("data", (t: Buffer) => {
           n += t.length;
@@ -134,16 +135,16 @@ function pedir(url: URL, laxo: boolean, tipos: RegExp = TIPOS_HTML, soloCabecera
 }
 
 /** Descarga una página HTML siguiendo hasta 3 redirecciones, revalidando cada destino. null si no se pudo. */
-async function descargar(inicial: URL, tipos: RegExp = TIPOS_HTML, soloCabecera = false): Promise<{ html: string; url: URL } | null> {
+async function descargar(inicial: URL, tipos: RegExp = TIPOS_HTML, soloCabecera = false, codificacion: BufferEncoding = "utf8"): Promise<{ html: string; url: URL } | null> {
   let url = inicial;
   for (let salto = 0; salto <= MAX_SALTOS; salto++) {
     let r;
     try {
-      r = await pedir(url, false, tipos, soloCabecera);
+      r = await pedir(url, false, tipos, soloCabecera, codificacion);
     } catch (e) {
       if (!ERRORES_CERT.test(`${(e as { code?: string }).code ?? ""} ${(e as Error).message}`)) return null;
       try {
-        r = await pedir(url, true, tipos, soloCabecera); // certificado vencido o mal puesto: solo se leen datos públicos, sin enviar nada
+        r = await pedir(url, true, tipos, soloCabecera, codificacion); // certificado vencido o mal puesto: solo se leen datos públicos, sin enviar nada
       } catch {
         return null;
       }
@@ -250,6 +251,24 @@ async function quitarMuertas(fotos: FotoWeb[]): Promise<FotoWeb[]> {
   return fotos.filter((_, k) => vivas[k]);
 }
 
+/** De estas direcciones de logo, cuáles son blancas sobre transparente. Nunca lanza: lo que no se pueda leer no cuenta. */
+export async function logosBlancos(urls: (string | undefined)[]): Promise<string[]> {
+  const blancos = await Promise.all(
+    [...new Set(urls)].slice(0, 10).map(async (url) => {
+      const u = url ? urlDeSitio(url) : null;
+      const d = u ? await descargar(u, /^image\//, false, "base64") : null;
+      if (!d) return null;
+      try {
+        const { data } = await sharp(Buffer.from(d.html, "base64"), { limitInputPixels: 25_000_000 }).resize({ width: 400, height: 400, fit: "inside", withoutEnlargement: true }).toColourspace("srgb").ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        return esSiluetaBlanca(data) ? url! : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return blancos.filter((u): u is string => !!u);
+}
+
 /**
  * Asegura que el lead tenga sus fotos del sitio leídas (solo las lee si faltan o con `forzar`); no toca correos, redes ni etapa.
  * Es una mejora opcional de la landing: nunca lanza.
@@ -265,7 +284,7 @@ export async function asegurarFotosLead(leadId: string, forzar = false): Promise
     lectura.fotos = await quitarMuertas(lectura.fotos);
     const fotos_web = fotosGuardadas(lectura, fotosPrevias(data.datos_prospeccion));
     // Los candidatos se renuevan en cada lectura; lo elegido por el consultor se conserva.
-    const marca_web: MarcaWeb | undefined = lectura.estado === "error" ? marca : { ...marca, logos: lectura.logos, whatsapps_sitio: lectura.whatsapp };
+    const marca_web: MarcaWeb | undefined = lectura.estado === "error" ? marca : { ...marca, logos: lectura.logos, whatsapps_sitio: lectura.whatsapp, blancos: await logosBlancos([...lectura.logos.map((l) => l.url), marca?.logo_fondo_claro, marca?.logo_fondo_oscuro]) };
     await supabase().from(TABLA_LEADS).update({ datos_prospeccion: { ...(data.datos_prospeccion ?? {}), fotos_web, ...(marca_web ? { marca_web } : {}) } }).eq("id", leadId);
     return fotos_web;
   } catch {
