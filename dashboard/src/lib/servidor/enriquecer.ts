@@ -6,8 +6,10 @@ import net from "node:net";
 import zlib from "node:zlib";
 import type { Readable } from "node:stream";
 import { extraerContactos, ordenarCorreos, type ContactosWeb } from "../crm/contactosWeb";
+import { extraerFotos, type FotoWeb } from "../crm/fotosWeb";
 import type { Lead } from "../crm/tipos";
 import { errorCrm, TABLA_LEADS } from "./crm";
+import { TABLA_CLIENTES } from "./clientes";
 import { supabase } from "./supabase";
 
 // Enriquecimiento de contactos: lee las páginas PÚBLICAS del sitio web de cada lead (inicio y contacto) y
@@ -153,16 +155,19 @@ export interface ResultadoSitio {
   whatsapp: string[];
   redes: ContactosWeb["redes"];
   paginas: string[];
+  /** Fotos que el negocio ya publica (solo direcciones y texto descriptivo). */
+  fotos: FotoWeb[];
 }
 
 /** Lee el inicio del sitio y hasta 3 páginas de contacto; devuelve lo que encontró. Nunca lanza. */
 export async function leerSitio(sitio: string): Promise<ResultadoSitio> {
-  const vacio: ResultadoSitio = { estado: "error", emails: [], whatsapp: [], redes: {}, paginas: [] };
+  const vacio: ResultadoSitio = { estado: "error", emails: [], whatsapp: [], redes: {}, paginas: [], fotos: [] };
   const inicio = urlDeSitio(sitio);
   if (!inicio) return vacio;
   const home = await descargar(inicio);
   if (!home) return vacio;
   const todo = extraerContactos(home.html, home.url.href);
+  const fotos = extraerFotos(home.html, home.url.href);
   const leidas = [home.url.href];
   const pendientes = todo.paginas.length ? [...todo.paginas] : ["/contacto", "/contact"].map((p) => new URL(p, home.url).href);
   while (pendientes.length && leidas.length < MAX_PAGINAS && !(todo.emails.length && leidas.length >= 2)) {
@@ -175,11 +180,12 @@ export async function leerSitio(sitio: string): Promise<ResultadoSitio> {
     for (const c of x.emails) if (!todo.emails.includes(c)) todo.emails.push(c);
     for (const w of x.whatsapp) if (!todo.whatsapp.includes(w)) todo.whatsapp.push(w);
     todo.redes = { ...x.redes, ...todo.redes };
+    for (const f of extraerFotos(p.html, p.url.href)) if (!fotos.some((g) => g.url === f.url)) fotos.push(f);
   }
   const emails = ordenarCorreos(todo.emails, home.url.href).slice(0, 5);
   const whatsapp = todo.whatsapp.slice(0, 3);
   const hay = emails.length || whatsapp.length || Object.keys(todo.redes).length;
-  return { estado: hay ? "ok" : "sin_resultados", emails, whatsapp, redes: todo.redes, paginas: leidas };
+  return { estado: hay ? "ok" : "sin_resultados", emails, whatsapp, redes: todo.redes, paginas: leidas, fotos: fotos.slice(0, 12) };
 }
 
 /** Lo que se guarda en leads.datos_prospeccion.contactos_web (sugerencias que el consultor revisa). */
@@ -192,11 +198,47 @@ export interface ContactosWebGuardados {
   paginas: string[];
 }
 
+/** Lo que se guarda en leads.datos_prospeccion.fotos_web: las fotos del sitio que el Agente 5.3 puede usar en la landing. */
+export interface FotosWebGuardadas {
+  fecha: string;
+  estado: "ok" | "sin_fotos" | "error";
+  fotos: FotoWeb[];
+}
+const fotosGuardadas = (r: ResultadoSitio): FotosWebGuardadas => ({ fecha: new Date().toISOString(), estado: r.estado === "error" ? "error" : r.fotos.length ? "ok" : "sin_fotos", fotos: r.fotos });
+
+/**
+ * Asegura que el lead tenga sus fotos del sitio leídas (solo las lee si faltan o con `forzar`); no toca correos, redes ni etapa.
+ * Es una mejora opcional de la landing: nunca lanza.
+ */
+export async function asegurarFotosLead(leadId: string, forzar = false): Promise<FotosWebGuardadas | null> {
+  try {
+    const { data } = await supabase().from(TABLA_LEADS).select("id,sitio_web,datos_prospeccion").eq("id", leadId).maybeSingle<Pick<Lead, "id" | "sitio_web" | "datos_prospeccion">>();
+    if (!data?.sitio_web?.trim()) return null;
+    const previas = (data.datos_prospeccion as { fotos_web?: FotosWebGuardadas } | null)?.fotos_web;
+    if (previas && !forzar && previas.estado !== "error") return previas;
+    const fotos_web = fotosGuardadas(await leerSitio(data.sitio_web));
+    await supabase().from(TABLA_LEADS).update({ datos_prospeccion: { ...(data.datos_prospeccion ?? {}), fotos_web } }).eq("id", leadId);
+    return fotos_web;
+  } catch {
+    return null;
+  }
+}
+
+/** Igual que asegurarFotosLead, partiendo del cliente. */
+export async function asegurarFotosCliente(clienteId: string, forzar = false): Promise<FotosWebGuardadas | null> {
+  try {
+    const { data } = await supabase().from(TABLA_CLIENTES).select("lead_id").eq("id", clienteId).maybeSingle<{ lead_id: string }>();
+    return data?.lead_id ? await asegurarFotosLead(data.lead_id, forzar) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Enriquece un lead: guarda las sugerencias y rellena SOLO los campos vacíos (correo, redes). Sin actividad en el historial. */
 export async function enriquecerLead(lead: Pick<Lead, "id" | "sitio_web" | "email" | "redes" | "datos_prospeccion">): Promise<{ lead: Lead; resultado: ResultadoSitio; correoNuevo: boolean }> {
   const resultado = await leerSitio(lead.sitio_web ?? "");
   const contactos_web: ContactosWebGuardados = { fecha: new Date().toISOString(), estado: resultado.estado, emails: resultado.emails, whatsapp: resultado.whatsapp, redes: resultado.redes, paginas: resultado.paginas.slice(0, 4) };
-  const cambios: Record<string, unknown> = { datos_prospeccion: { ...lead.datos_prospeccion, contactos_web } };
+  const cambios: Record<string, unknown> = { datos_prospeccion: { ...lead.datos_prospeccion, contactos_web, fotos_web: fotosGuardadas(resultado) } };
   const correoNuevo = !lead.email && resultado.emails.length > 0;
   if (correoNuevo) cambios.email = resultado.emails[0];
   const redes = { ...(lead.redes ?? {}) };
