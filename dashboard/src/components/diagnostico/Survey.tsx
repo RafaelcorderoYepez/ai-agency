@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, Loader2, LockKeyhole, Send 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { canalesOfrecidos, hablahoraDisponibleEn, PLAN_IDS, PLANES, precioEn, type Modalidad, type PlanId } from "@/lib/hablahora/planes";
+import { CANALES, canalesOfrecidos, hablahoraDisponibleEn, PLAN_IDS, PLANES, precioEn, type Modalidad, type PlanId } from "@/lib/hablahora/planes";
 import { traductor } from "@/lib/diagnostico/localizar";
 import { formatoMoneda } from "@/lib/diagnostico/precios";
 import { errorContacto, errorNegocio, errorServicios } from "@/lib/diagnostico/validacion";
@@ -121,7 +121,7 @@ function PasoAsistente({ r, moneda, onCambio }: { r: RespuestasSurvey; moneda: s
               );
             })}
           </div>
-          <p className="text-xs text-eje-tenue oscuro:text-eje-apagado">{a.notaPrecios}</p>
+          <p className="text-xs text-eje-tenue oscuro:text-eje-apagado">{a.notaPrecios}{CANALES.whatsapp.disponible && ` ${a.notaMeta}`}</p>
         </Seccion>
       )}
     </>

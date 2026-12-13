@@ -269,9 +269,13 @@ export function suscripcionMarkdown(plan: PlanId, moneda: string, idioma: "es" |
       ? `- **Sites and professionals:** up to ${p.sitios} site${p.sitios === 1 ? "" : "s"} and ${p.profesionales} professionals.`
       : `- **Sitios y profesionales:** hasta ${p.sitios} sitio${p.sitios === 1 ? "" : "s"} y ${p.profesionales} profesionales.`,
     ...(p.modulos ? [en ? "- **Industry modules:** included (orders, vehicle inventory)." : "- **Módulos de rubro:** incluidos (pedidos, inventario de vehículos)."] : []),
-    en
-      ? "- WhatsApp messages outside the 24-hour window (templates) are billed by Meta directly to the business; they are not part of the fee."
-      : "- Los mensajes de WhatsApp fuera de la ventana de 24 h (plantillas) los factura Meta directamente al negocio; no forman parte de la cuota.",
+    ...(canalesOfrecidos(plan).includes("whatsapp")
+      ? [
+          en
+            ? "- WhatsApp messages outside the 24-hour window (templates) are billed by Meta directly to the business; they are not part of the fee."
+            : "- Los mensajes de WhatsApp fuera de la ventana de 24 h (plantillas) los factura Meta directamente al negocio; no forman parte de la cuota.",
+        ]
+      : []),
   ].join("\n");
   return `${tabla}\n\n${resumen}\n\n${viñetas}`;
 }

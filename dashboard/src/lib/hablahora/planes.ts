@@ -20,7 +20,9 @@ export type CanalId = "web" | "whatsapp" | "instagram" | "messenger" | "calendar
  */
 export const CANALES: Record<CanalId, { disponible: boolean }> = {
   web: { disponible: true },
-  whatsapp: { disponible: true },
+  // Sin probar de punta a punta con un número real (2026-12-13): no se ofrece hasta validarlo. Al activarlo,
+  // cambiar también PLANES_HABLAHORA en el nodo «Preparar contexto» de flujo_agente_5_3.json.
+  whatsapp: { disponible: false },
   instagram: { disponible: false },
   messenger: { disponible: false },
   calendar: { disponible: false },
