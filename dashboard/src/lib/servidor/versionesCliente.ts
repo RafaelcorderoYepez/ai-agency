@@ -1,6 +1,6 @@
 import "server-only";
 import { revisarAjuste } from "../clientes/ajuste";
-import type { MarcaWeb } from "../crm/marcaWeb";
+import { esLogoBlanco, type MarcaWeb } from "../crm/marcaWeb";
 import type { FotoWeb } from "../crm/fotosWeb";
 import { TABLA_CLIENTES } from "./clientes";
 import { TABLA_LEADS } from "./crm";
@@ -87,6 +87,11 @@ export async function ajustarLanding(clienteId: string, cambios: string): Promis
     const fotos = (lead?.datos_prospeccion?.fotos_web?.fotos ?? []).filter((f) => f.usar !== false).slice(0, 16).map((f) => ({ url: f.url, alt: f.descripcion || f.alt }));
     const logos = [marca?.logo_fondo_claro, marca?.logo_fondo_oscuro].filter((u): u is string => !!u);
 
+    const blancos = logos.filter((u) => esLogoBlanco(u, marca?.blancos));
+    const logo = logos.length
+      ? { fondo_claro: marca?.logo_fondo_claro ?? null, fondo_oscuro: marca?.logo_fondo_oscuro ?? null, blancos, cabecera: marca?.cabecera_oscura ? "oscura" : "clara" }
+      : null;
+
     const r = await ejecutarMotor({
       prompt: "05_4_ajustar_landing",
       max_tokens: 32_000,
@@ -95,10 +100,11 @@ export async function ajustarLanding(clienteId: string, cambios: string): Promis
         cambios_pedidos: cambios,
         negocio: { nombre: c.nombre_negocio, telefono: c.telefono, direccion: c.direccion, sitio_web: lead?.sitio_web ?? null },
         imagenes_disponibles: [...logos.map((url) => ({ url, alt: "logo" })), ...fotos],
+        logo,
         landing_actual: anterior,
       }),
     });
-    const revision = revisarAjuste(anterior, r.output, { whatsapp: marca?.whatsapp, imagenesPermitidas: [...logos, ...fotos.map((f) => f.url)] });
+    const revision = revisarAjuste(anterior, r.output, { whatsapp: marca?.whatsapp, imagenesPermitidas: [...logos, ...fotos.map((f) => f.url)], logosBlancos: marca?.cabecera_oscura ? [] : blancos });
     if (!revision.ok) throw new ErrorVersion(`${revision.avisos[0]} No se guardó nada; prueba a pedir el cambio de otra forma.`, 502);
 
     // Se relee: si la construcción cambió mientras el modelo trabajaba, no se pisa.

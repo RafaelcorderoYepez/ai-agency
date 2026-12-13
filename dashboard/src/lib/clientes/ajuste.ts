@@ -15,7 +15,9 @@ const imagenes = (html: string) => todos(html, /<img\b[^>]*?\bsrc\s*=\s*["']([^"
 const citas = (html: string) => todos(html, /<blockquote\b[^>]*data-testimonio[^>]*>([\s\S]*?)<\/blockquote>/gi).map(texto);
 const WHATSAPP = /(wa\.me\/|api\.whatsapp\.com\/send\/?\?phone=)\+?(\d{6,15})/gi;
 
-export function revisarAjuste(anterior: string, salida: string, p: { whatsapp?: string; imagenesPermitidas?: string[] }): AjusteRevisado {
+const cabeceraOscura = (cabecera: string) => /\bbg-(black|ink|pri|slate-9\d\d|gray-9\d\d|neutral-9\d\d|zinc-9\d\d)\b(?!\/[0-6])/.test(cabecera.match(/^<header\b[^>]*>/i)?.[0] ?? "");
+
+export function revisarAjuste(anterior: string, salida: string, p: { whatsapp?: string; imagenesPermitidas?: string[]; logosBlancos?: string[] }): AjusteRevisado {
   const limpio = salida.replace(/^\s*```[a-z]*\s*/i, "").replace(/\s*```\s*$/, "").trim();
   const inicio = limpio.search(/<!DOCTYPE html|<html[\s>]/i);
   let html = inicio >= 0 ? limpio.slice(inicio).trim() : "";
@@ -40,5 +42,17 @@ export function revisarAjuste(anterior: string, salida: string, p: { whatsapp?: 
   if (numero) html = html.replace(WHATSAPP, (_t, pre: string) => pre + numero);
   if (anterior.includes("WEBHOOK_URL_AQUI") && !html.includes("WEBHOOK_URL_AQUI")) return rechazo("El ajuste quitó el marcador del formulario (WEBHOOK_URL_AQUI).");
   if (/type=["']checkbox["']/i.test(anterior) && !/type=["']checkbox["']/i.test(html)) return rechazo("El ajuste quitó la casilla de consentimiento.");
+  // Un logo blanco en una cabecera clara sería invisible: se muestra en negro, lo haya hecho el modelo o no.
+  const blancos = p.logosBlancos ?? [];
+  if (blancos.length) {
+    html = html.replace(/<header\b[^>]*>[\s\S]*?<\/header>/i, (cabecera) => {
+      if (cabeceraOscura(cabecera)) return cabecera;
+      return cabecera.replace(/<img\b[^>]*>/gi, (img) => {
+        const src = img.match(/\bsrc\s*=\s*["']([^"']+)["']/i)?.[1];
+        if (!src || !blancos.includes(src) || /brightness\(0\)|\bbrightness-0\b/.test(img)) return img;
+        return /\bstyle\s*=\s*"/i.test(img) ? img.replace(/\bstyle\s*=\s*"/i, 'style="filter:brightness(0);') : img.replace(/^<img/i, '<img style="filter:brightness(0)"');
+      });
+    });
+  }
   return { ok: true, html, avisos };
 }
