@@ -8,6 +8,7 @@ import { alcanceIncluyeWeb, ESTADOS_CONSTRUCCION, type ClienteConPagos, type Con
 import { useT } from "@/lib/i18n/idioma";
 import { BOTON_NEON, BOTON_PRIMARIO } from "../diagnostico/estilosConsultor";
 import { cx } from "../ui";
+import VersionesLanding from "./VersionesLanding";
 
 type Api = (url: string, init?: RequestInit) => Promise<unknown>;
 type Datos = ConstruccionCliente & { construccion_fecha: string };
@@ -180,6 +181,18 @@ export default function EntregablesCliente({ cliente, api, onCambio, onError }: 
           className="h-[32rem] w-full rounded-xl border border-borde bg-white"
         />
       )}
+
+      <VersionesLanding
+        key={fecha}
+        clienteId={cliente.id}
+        conLanding={conLanding}
+        api={api}
+        onCambio={async () => {
+          await onCambio();
+          setVersion((n) => n + 1);
+        }}
+        onError={onError}
+      />
 
       {avisos.length > 0 && (
         <Lista titulo={c.avisosCalidad} tono="aviso">

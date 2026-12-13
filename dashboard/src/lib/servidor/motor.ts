@@ -23,11 +23,12 @@ export interface RespuestaMotor {
   costo_usd: number;
 }
 
-export async function ejecutarMotor(p: { prompt: string; mensaje: string; max_tokens?: number }): Promise<RespuestaMotor> {
+export async function ejecutarMotor(p: { prompt: string; mensaje: string; max_tokens?: number; /** Para mensajes largos a propósito (p. ej. una landing completa). */ max_mensaje?: number }): Promise<RespuestaMotor> {
   // Se leen en cada llamada: así un cambio en .env.local no exige conocer el orden de arranque.
   const token = process.env.MOTOR_CLAUDE_TOKEN?.trim();
   if (!token) throw new ErrorMotor("Falta MOTOR_CLAUDE_TOKEN en dashboard/.env.local", 502);
-  if (p.mensaje.length > MAX_MENSAJE) throw new ErrorMotor(`El mensaje al motor supera ${MAX_MENSAJE} caracteres`, 400);
+  const limite = p.max_mensaje ?? MAX_MENSAJE;
+  if (p.mensaje.length > limite) throw new ErrorMotor(`El mensaje al motor supera ${limite} caracteres`, 400);
   const base = (process.env.MOTOR_CLAUDE_URL?.trim() || "http://127.0.0.1:3200").replace(/\/+$/, "");
 
   let status: number;
