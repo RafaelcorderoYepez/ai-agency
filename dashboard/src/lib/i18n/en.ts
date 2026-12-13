@@ -502,6 +502,15 @@ export const en: Textos = {
     sinCambio: "No exchange rate available: amounts are shown only in their own currency.",
     sinEnEstado: "No clients in this status.",
     fotos: {
+      marca: {
+        whatsapp: "Landing WhatsApp (with country code)",
+        whatsappAuto: "Automatic: the mobile on the site",
+        enElSitio: "On the site:",
+        noEsMovil: "That looks like a landline: it cannot receive WhatsApp and will be ignored.",
+        logoClaro: "Logo for light backgrounds",
+        logoOscuro: "Logo for dark backgrounds",
+        sinLogo: "No logo (the name is written)",
+      },
       titulo: "Business photos",
       ayuda: "Photos the business already publishes on its site. The landing only uses the checked ones. The agent cannot see the images: describe them so it places them correctly.",
       usar: "Use on the landing",

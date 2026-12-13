@@ -505,6 +505,15 @@ export const es = {
     sinCambio: "Sin tipo de cambio disponible: los importes se muestran solo en su moneda.",
     sinEnEstado: "Ningún cliente en este estado.",
     fotos: {
+      marca: {
+        whatsapp: "WhatsApp de la landing (con código de país)",
+        whatsappAuto: "Automático: el celular del sitio",
+        enElSitio: "En el sitio:",
+        noEsMovil: "Ese número parece un teléfono fijo: no recibe WhatsApp y se ignorará.",
+        logoClaro: "Logo para fondo claro",
+        logoOscuro: "Logo para fondo oscuro",
+        sinLogo: "Sin logo (se escribe el nombre)",
+      },
       titulo: "Fotos del negocio",
       ayuda: "Fotos que el negocio ya publica en su sitio. La landing usa solo las marcadas. El agente no ve las imágenes: descríbelas para que las coloque donde corresponde.",
       usar: "Usar en la landing",

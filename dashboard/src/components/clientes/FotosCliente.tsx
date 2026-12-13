@@ -4,13 +4,16 @@
 // decide cuáles se usan, describe qué muestran (el agente no ve las imágenes) y puede agregar otras por dirección.
 import { Check, ImageOff, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { esMovil } from "@/lib/crm/contacto";
 import type { FotoWeb } from "@/lib/crm/fotosWeb";
+import { sugerirLogos, type MarcaWeb } from "@/lib/crm/marcaWeb";
 import { useT } from "@/lib/i18n/idioma";
 import { BOTON_NEON, BOTON_PRIMARIO } from "../diagnostico/estilosConsultor";
 import { cx } from "../ui";
 
 type Api = (url: string, init?: RequestInit) => Promise<unknown>;
-interface Datos { fecha: string | null; estado: string; sitio_web: string | null; fotos: FotoWeb[] }
+interface Datos { fecha: string | null; estado: string; sitio_web: string | null; fotos: FotoWeb[]; marca: MarcaWeb }
+interface Eleccion { logo_fondo_claro: string; logo_fondo_oscuro: string; whatsapp: string }
 
 export default function FotosCliente({ clienteId, api, onError }: { clienteId: string; api: Api; onError: (e: unknown) => void }) {
   const t = useT();
@@ -18,6 +21,7 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
   const [datos, setDatos] = useState<Datos | null>(null);
   const [fotos, setFotos] = useState<FotoWeb[]>([]);
   const [sucio, setSucio] = useState(false);
+  const [marca, setMarca] = useState<Eleccion>({ logo_fondo_claro: "", logo_fondo_oscuro: "", whatsapp: "" });
   const [leyendo, setLeyendo] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [guardadoOk, setGuardadoOk] = useState(false);
@@ -28,7 +32,12 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
   const aplicar = (d: Datos) => {
     setDatos(d);
     setFotos(d.fotos);
-    setSucio(false);
+    // Sin elección guardada se propone una, que no se usa hasta pulsar Guardar.
+    const m = d.marca;
+    const sinElegir = !m.logo_fondo_claro && !m.logo_fondo_oscuro;
+    const s = sinElegir ? sugerirLogos(m.logos) : { claro: "", oscuro: "" };
+    setMarca({ logo_fondo_claro: m.logo_fondo_claro ?? s.claro, logo_fondo_oscuro: m.logo_fondo_oscuro ?? s.oscuro, whatsapp: m.whatsapp ?? "" });
+    setSucio(!!(s.claro || s.oscuro));
   };
 
   useEffect(() => {
@@ -62,7 +71,7 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
   const guardar = async () => {
     setGuardando(true);
     try {
-      aplicar((await api(`/api/clientes/${clienteId}/fotos`, { method: "PUT", body: JSON.stringify({ fotos }) })) as Datos);
+      aplicar((await api(`/api/clientes/${clienteId}/fotos`, { method: "PUT", body: JSON.stringify({ fotos, marca }) })) as Datos);
       setGuardadoOk(true);
     } catch (e) {
       onError(e);
@@ -85,12 +94,18 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
   // La relectura conserva lo guardado: se guarda antes lo que haya sin guardar para no perderlo.
   const guardarAntes = async (): Promise<boolean> => {
     try {
-      await api(`/api/clientes/${clienteId}/fotos`, { method: "PUT", body: JSON.stringify({ fotos }) });
+      await api(`/api/clientes/${clienteId}/fotos`, { method: "PUT", body: JSON.stringify({ fotos, marca }) });
       return true;
     } catch (e) {
       onError(e);
       return false;
     }
+  };
+
+  const elegir = (cambio: Partial<Eleccion>) => {
+    setMarca((m) => ({ ...m, ...cambio }));
+    setSucio(true);
+    setGuardadoOk(false);
   };
 
   if (!datos) return <p className="flex items-center gap-2 text-sm text-slate-400"><Loader2 className="size-4 animate-spin" /> …</p>;
@@ -101,6 +116,59 @@ export default function FotosCliente({ clienteId, api, onError }: { clienteId: s
     <div className="space-y-3">
       <p className="text-xs text-slate-400">{f.ayuda}</p>
       {aviso && <p className="rounded-lg border border-borde bg-panel/60 p-2.5 text-xs text-slate-300">{aviso}</p>}
+
+      <div className="space-y-3 rounded-xl border border-borde bg-panel/60 p-3">
+        <label className="block text-xs text-slate-300">
+          {f.marca.whatsapp}
+          <input
+            value={marca.whatsapp}
+            inputMode="tel"
+            maxLength={20}
+            onChange={(e) => elegir({ whatsapp: e.target.value })}
+            placeholder={f.marca.whatsappAuto}
+            className="mt-1 w-full rounded-lg border border-borde bg-black/30 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none sm:max-w-xs"
+          />
+        </label>
+        {datos.marca.whatsapps_sitio.length > 0 && (
+          <p className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+            {f.marca.enElSitio}
+            {datos.marca.whatsapps_sitio.map((n) => (
+              <button key={n} type="button" onClick={() => elegir({ whatsapp: n })} className="rounded-full border border-borde px-2 py-0.5 text-cyan-300 hover:border-cyan-400">+{n}</button>
+            ))}
+          </p>
+        )}
+        {esMovil(marca.whatsapp) === false && <p className="text-xs text-amber-300">{f.marca.noEsMovil}</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {([["logo_fondo_claro", f.marca.logoClaro, "bg-white"], ["logo_fondo_oscuro", f.marca.logoOscuro, "bg-slate-900"]] as const).map(([campo, etiqueta, fondo]) => (
+            <div key={campo} className="space-y-1.5">
+              <label className="block text-xs text-slate-300">
+                {etiqueta}
+                <input
+                  value={marca[campo]}
+                  maxLength={500}
+                  onChange={(e) => elegir({ [campo]: e.target.value })}
+                  placeholder={f.marca.sinLogo}
+                  className="mt-1 w-full rounded-lg border border-borde bg-black/30 px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                />
+              </label>
+              <div className={cx("flex h-16 items-center justify-center gap-2 rounded-lg border border-borde p-2", fondo)}>
+                {/^https?:\/\//i.test(marca[campo]) && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={marca[campo]} alt={etiqueta} referrerPolicy="no-referrer" className="max-h-full max-w-full object-contain" />
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {datos.marca.logos.map((l) => (
+                  <button key={l.url} type="button" onClick={() => elegir({ [campo]: l.url })} title={l.url.split("/").pop()} className={cx("h-8 rounded border p-1", fondo, marca[campo] === l.url ? "border-emerald-400" : "border-borde")}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={l.url} alt={l.alt || f.marca.sinLogo} referrerPolicy="no-referrer" className="h-full max-w-[6rem] object-contain" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
 
       {fotos.length > 0 && (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

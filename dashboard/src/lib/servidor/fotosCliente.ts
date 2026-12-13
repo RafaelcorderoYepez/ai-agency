@@ -1,5 +1,6 @@
 import "server-only";
 import { sanearFotos, type FotoWeb } from "../crm/fotosWeb";
+import { sanearEleccion, type MarcaWeb } from "../crm/marcaWeb";
 import type { Lead } from "../crm/tipos";
 import { TABLA_CLIENTES } from "./clientes";
 import { TABLA_LEADS } from "./crm";
@@ -14,6 +15,7 @@ export interface FotosCliente {
   estado: FotosWebGuardadas["estado"] | "sin_leer";
   sitio_web: string | null;
   fotos: FotoWeb[];
+  marca: MarcaWeb;
 }
 
 async function leadDe(clienteId: string): Promise<Pick<Lead, "id" | "sitio_web" | "datos_prospeccion"> | null> {
@@ -25,7 +27,8 @@ async function leadDe(clienteId: string): Promise<Pick<Lead, "id" | "sitio_web" 
 
 const resumen = (lead: Pick<Lead, "sitio_web" | "datos_prospeccion">): FotosCliente => {
   const f = (lead.datos_prospeccion as { fotos_web?: FotosWebGuardadas } | null)?.fotos_web;
-  return { fecha: f?.fecha ?? null, estado: f?.estado ?? "sin_leer", sitio_web: lead.sitio_web ?? null, fotos: f?.fotos ?? [] };
+  const marca = (lead.datos_prospeccion as { marca_web?: MarcaWeb } | null)?.marca_web;
+  return { fecha: f?.fecha ?? null, estado: f?.estado ?? "sin_leer", sitio_web: lead.sitio_web ?? null, fotos: f?.fotos ?? [], marca: { ...marca, logos: marca?.logos ?? [], whatsapps_sitio: marca?.whatsapps_sitio ?? [] } };
 };
 
 export async function cargarFotosCliente(clienteId: string): Promise<FotosCliente | null> {
@@ -33,13 +36,15 @@ export async function cargarFotosCliente(clienteId: string): Promise<FotosClient
   return lead ? resumen(lead) : null;
 }
 
-export async function guardarFotosCliente(clienteId: string, crudo: unknown): Promise<FotosCliente | null> {
+export async function guardarFotosCliente(clienteId: string, crudo: unknown, eleccion?: unknown): Promise<FotosCliente | null> {
   const lead = await leadDe(clienteId);
   if (!lead) return null;
   const fotos = sanearFotos(crudo);
   const previo = (lead.datos_prospeccion as { fotos_web?: FotosWebGuardadas } | null)?.fotos_web;
   const fotos_web: FotosWebGuardadas = { fecha: previo?.fecha ?? new Date().toISOString(), estado: fotos.length ? "ok" : "sin_fotos", fotos };
-  const datos_prospeccion = { ...(lead.datos_prospeccion ?? {}), fotos_web };
+  let marca_web = (lead.datos_prospeccion as { marca_web?: MarcaWeb } | null)?.marca_web;
+  if (eleccion !== undefined) marca_web = { logos: marca_web?.logos ?? [], whatsapps_sitio: marca_web?.whatsapps_sitio ?? [], ...sanearEleccion(eleccion) };
+  const datos_prospeccion = { ...(lead.datos_prospeccion ?? {}), fotos_web, ...(marca_web ? { marca_web } : {}) };
   const { error } = await supabase().from(TABLA_LEADS).update({ datos_prospeccion }).eq("id", lead.id);
   if (error) throw new Error(error.message);
   return resumen({ sitio_web: lead.sitio_web, datos_prospeccion });

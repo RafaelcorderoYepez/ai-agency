@@ -1,4 +1,5 @@
 import "server-only";
+import { extraerLogos, type MarcaWeb } from "../crm/marcaWeb";
 import { lookup as dnsLookup } from "node:dns";
 import http from "node:http";
 import https from "node:https";
@@ -159,6 +160,7 @@ async function descargar(inicial: URL, tipos: RegExp = TIPOS_HTML, soloCabecera 
 }
 
 export interface ResultadoSitio {
+  logos: MarcaWeb["logos"];
   estado: "ok" | "sin_resultados" | "error";
   emails: string[];
   whatsapp: string[];
@@ -170,13 +172,14 @@ export interface ResultadoSitio {
 
 /** Lee el inicio del sitio y hasta 3 páginas de contacto; devuelve lo que encontró. Nunca lanza. */
 export async function leerSitio(sitio: string, conFotos = false): Promise<ResultadoSitio> {
-  const vacio: ResultadoSitio = { estado: "error", emails: [], whatsapp: [], redes: {}, paginas: [], fotos: [] };
+  const vacio: ResultadoSitio = { estado: "error", emails: [], whatsapp: [], redes: {}, paginas: [], fotos: [], logos: [] };
   const inicio = urlDeSitio(sitio);
   if (!inicio) return vacio;
   const home = await descargar(inicio);
   if (!home) return vacio;
   const todo = extraerContactos(home.html, home.url.href);
   const fotos = conFotos ? extraerFotos(home.html, home.url.href) : [];
+  const logos = conFotos ? extraerLogos(home.html, home.url.href) : [];
   // Las fotos grandes (portada, banners) suelen ser fondos CSS: se leen los <style> incrustados y hasta 4 hojas de estilo del mismo sitio.
   const css = conFotos ? extraerFotosCss(extraerEstilosIncrustados(home.html), home.url.href) : [];
   for (const hoja of conFotos ? extraerHojasEstilo(home.html, home.url.href) : []) {
@@ -202,7 +205,7 @@ export async function leerSitio(sitio: string, conFotos = false): Promise<Result
   const emails = ordenarCorreos(todo.emails, home.url.href).slice(0, 5);
   const whatsapp = todo.whatsapp.slice(0, 3);
   const hay = emails.length || whatsapp.length || Object.keys(todo.redes).length;
-  return { estado: hay ? "ok" : "sin_resultados", emails, whatsapp, redes: todo.redes, paginas: leidas, fotos: fotos.slice(0, 16) };
+  return { estado: hay ? "ok" : "sin_resultados", emails, whatsapp, redes: todo.redes, paginas: leidas, fotos: fotos.slice(0, 16), logos };
 }
 
 /** Lo que se guarda en leads.datos_prospeccion.contactos_web (sugerencias que el consultor revisa). */
@@ -256,11 +259,14 @@ export async function asegurarFotosLead(leadId: string, forzar = false): Promise
     const { data } = await supabase().from(TABLA_LEADS).select("id,sitio_web,datos_prospeccion").eq("id", leadId).maybeSingle<Pick<Lead, "id" | "sitio_web" | "datos_prospeccion">>();
     if (!data?.sitio_web?.trim()) return null;
     const previas = (data.datos_prospeccion as { fotos_web?: FotosWebGuardadas } | null)?.fotos_web;
-    if (previas && !forzar && previas.estado !== "error") return previas;
+    const marca = (data.datos_prospeccion as { marca_web?: MarcaWeb } | null)?.marca_web;
+    if (previas && marca && !forzar && previas.estado !== "error") return previas;
     const lectura = await leerSitio(data.sitio_web, true);
     lectura.fotos = await quitarMuertas(lectura.fotos);
     const fotos_web = fotosGuardadas(lectura, fotosPrevias(data.datos_prospeccion));
-    await supabase().from(TABLA_LEADS).update({ datos_prospeccion: { ...(data.datos_prospeccion ?? {}), fotos_web } }).eq("id", leadId);
+    // Los candidatos se renuevan en cada lectura; lo elegido por el consultor se conserva.
+    const marca_web: MarcaWeb | undefined = lectura.estado === "error" ? marca : { ...marca, logos: lectura.logos, whatsapps_sitio: lectura.whatsapp };
+    await supabase().from(TABLA_LEADS).update({ datos_prospeccion: { ...(data.datos_prospeccion ?? {}), fotos_web, ...(marca_web ? { marca_web } : {}) } }).eq("id", leadId);
     return fotos_web;
   } catch {
     return null;
