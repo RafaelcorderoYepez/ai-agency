@@ -6,7 +6,7 @@ import net from "node:net";
 import zlib from "node:zlib";
 import type { Readable } from "node:stream";
 import { extraerContactos, ordenarCorreos, type ContactosWeb } from "../crm/contactosWeb";
-import { extraerFotos, type FotoWeb } from "../crm/fotosWeb";
+import { extraerEstilosIncrustados, extraerFotos, extraerFotosCss, extraerHojasEstilo, fusionarFotos, type FotoWeb } from "../crm/fotosWeb";
 import type { Lead } from "../crm/tipos";
 import { errorCrm, TABLA_LEADS } from "./crm";
 import { TABLA_CLIENTES } from "./clientes";
@@ -62,7 +62,10 @@ export function urlDeSitio(valor: string | null | undefined): URL | null {
 
 const ERRORES_CERT = /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME|certificate/i;
 
-function pedir(url: URL, laxo: boolean): Promise<{ status: number; location?: string; tipo: string; cuerpo: string }> {
+const TIPOS_HTML = /html|xml|text\/plain/;
+const TIPOS_CSS = /css/;
+
+function pedir(url: URL, laxo: boolean, tipos: RegExp = TIPOS_HTML, soloCabecera = false): Promise<{ status: number; location?: string; tipo: string; cuerpo: string }> {
   return new Promise((resolve, reject) => {
     const lib = url.protocol === "https:" ? https : http;
     const lookup = ((host: string, opts: { all?: boolean }, cb: (...a: unknown[]) => void) => {
@@ -81,7 +84,7 @@ function pedir(url: URL, laxo: boolean): Promise<{ status: number; location?: st
         lookup,
         timeout: TIMEOUT_MS,
         rejectUnauthorized: !laxo,
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; LectorContactos/1.0)", Accept: "text/html,application/xhtml+xml", "Accept-Language": "es,en;q=0.8", "Accept-Encoding": "gzip, deflate, br" },
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; LectorContactos/1.0)", Accept: tipos === TIPOS_CSS ? "text/css,*/*;q=0.1" : "text/html,application/xhtml+xml", "Accept-Language": "es,en;q=0.8", "Accept-Encoding": "gzip, deflate, br" },
       },
       (res) => {
         const status = res.statusCode ?? 0;
@@ -91,10 +94,16 @@ function pedir(url: URL, laxo: boolean): Promise<{ status: number; location?: st
           clearTimeout(plazo);
           return resolve({ status, location: String(res.headers.location ?? ""), tipo, cuerpo: "" });
         }
-        if (status < 200 || status >= 300 || !/html|xml|text\/plain/.test(tipo)) {
+        if (status < 200 || status >= 300 || !tipos.test(tipo)) {
           res.resume();
           clearTimeout(plazo);
           return resolve({ status, tipo, cuerpo: "" });
+        }
+        if (soloCabecera) {
+          // Solo interesa saber que existe y es del tipo esperado: no se descarga el cuerpo.
+          res.destroy();
+          clearTimeout(plazo);
+          return resolve({ status, tipo, cuerpo: "ok" });
         }
         const enc = String(res.headers["content-encoding"] ?? "").toLowerCase();
         const flujo: Readable = enc.includes("br") ? res.pipe(zlib.createBrotliDecompress()) : enc.includes("gzip") ? res.pipe(zlib.createGunzip()) : enc.includes("deflate") ? res.pipe(zlib.createInflate()) : res;
@@ -124,16 +133,16 @@ function pedir(url: URL, laxo: boolean): Promise<{ status: number; location?: st
 }
 
 /** Descarga una página HTML siguiendo hasta 3 redirecciones, revalidando cada destino. null si no se pudo. */
-async function descargar(inicial: URL): Promise<{ html: string; url: URL } | null> {
+async function descargar(inicial: URL, tipos: RegExp = TIPOS_HTML, soloCabecera = false): Promise<{ html: string; url: URL } | null> {
   let url = inicial;
   for (let salto = 0; salto <= MAX_SALTOS; salto++) {
     let r;
     try {
-      r = await pedir(url, false);
+      r = await pedir(url, false, tipos, soloCabecera);
     } catch (e) {
       if (!ERRORES_CERT.test(`${(e as { code?: string }).code ?? ""} ${(e as Error).message}`)) return null;
       try {
-        r = await pedir(url, true); // certificado vencido o mal puesto: solo se leen datos públicos, sin enviar nada
+        r = await pedir(url, true, tipos, soloCabecera); // certificado vencido o mal puesto: solo se leen datos públicos, sin enviar nada
       } catch {
         return null;
       }
@@ -160,14 +169,22 @@ export interface ResultadoSitio {
 }
 
 /** Lee el inicio del sitio y hasta 3 páginas de contacto; devuelve lo que encontró. Nunca lanza. */
-export async function leerSitio(sitio: string): Promise<ResultadoSitio> {
+export async function leerSitio(sitio: string, conFotos = false): Promise<ResultadoSitio> {
   const vacio: ResultadoSitio = { estado: "error", emails: [], whatsapp: [], redes: {}, paginas: [], fotos: [] };
   const inicio = urlDeSitio(sitio);
   if (!inicio) return vacio;
   const home = await descargar(inicio);
   if (!home) return vacio;
   const todo = extraerContactos(home.html, home.url.href);
-  const fotos = extraerFotos(home.html, home.url.href);
+  const fotos = conFotos ? extraerFotos(home.html, home.url.href) : [];
+  // Las fotos grandes (portada, banners) suelen ser fondos CSS: se leen los <style> incrustados y hasta 4 hojas de estilo del mismo sitio.
+  const css = conFotos ? extraerFotosCss(extraerEstilosIncrustados(home.html), home.url.href) : [];
+  for (const hoja of conFotos ? extraerHojasEstilo(home.html, home.url.href) : []) {
+    const u = urlDeSitio(hoja);
+    const d = u ? await descargar(u, TIPOS_CSS) : null;
+    if (d) css.push(...extraerFotosCss(d.html, d.url.href));
+  }
+  for (const f of css) if (!fotos.some((g) => g.url === f.url)) fotos.push(f);
   const leidas = [home.url.href];
   const pendientes = todo.paginas.length ? [...todo.paginas] : ["/contacto", "/contact"].map((p) => new URL(p, home.url).href);
   while (pendientes.length && leidas.length < MAX_PAGINAS && !(todo.emails.length && leidas.length >= 2)) {
@@ -180,12 +197,12 @@ export async function leerSitio(sitio: string): Promise<ResultadoSitio> {
     for (const c of x.emails) if (!todo.emails.includes(c)) todo.emails.push(c);
     for (const w of x.whatsapp) if (!todo.whatsapp.includes(w)) todo.whatsapp.push(w);
     todo.redes = { ...x.redes, ...todo.redes };
-    for (const f of extraerFotos(p.html, p.url.href)) if (!fotos.some((g) => g.url === f.url)) fotos.push(f);
+    if (conFotos) for (const f of extraerFotos(p.html, p.url.href)) if (!fotos.some((g) => g.url === f.url)) fotos.push(f);
   }
   const emails = ordenarCorreos(todo.emails, home.url.href).slice(0, 5);
   const whatsapp = todo.whatsapp.slice(0, 3);
   const hay = emails.length || whatsapp.length || Object.keys(todo.redes).length;
-  return { estado: hay ? "ok" : "sin_resultados", emails, whatsapp, redes: todo.redes, paginas: leidas, fotos: fotos.slice(0, 12) };
+  return { estado: hay ? "ok" : "sin_resultados", emails, whatsapp, redes: todo.redes, paginas: leidas, fotos: fotos.slice(0, 16) };
 }
 
 /** Lo que se guarda en leads.datos_prospeccion.contactos_web (sugerencias que el consultor revisa). */
@@ -204,7 +221,31 @@ export interface FotosWebGuardadas {
   estado: "ok" | "sin_fotos" | "error";
   fotos: FotoWeb[];
 }
-const fotosGuardadas = (r: ResultadoSitio): FotosWebGuardadas => ({ fecha: new Date().toISOString(), estado: r.estado === "error" ? "error" : r.fotos.length ? "ok" : "sin_fotos", fotos: r.fotos });
+const fotosGuardadas = (r: ResultadoSitio, previas: FotoWeb[] = []): FotosWebGuardadas => {
+  const fotos = fusionarFotos(previas, r.fotos);
+  return { fecha: new Date().toISOString(), estado: r.estado === "error" && !fotos.length ? "error" : fotos.length ? "ok" : "sin_fotos", fotos };
+};
+const fotosPrevias = (dp: unknown): FotoWeb[] => ((dp as { fotos_web?: FotosWebGuardadas } | null)?.fotos_web?.fotos ?? []) as FotoWeb[];
+
+/** ¿La imagen existe y es realmente una imagen? (sitios con dominios viejos dejan fondos CSS que ya no cargan). */
+async function imagenExiste(url: string): Promise<boolean> {
+  const u = urlDeSitio(url);
+  if (!u) return false;
+  return !!(await descargar(u, /^image\//, true));
+}
+
+async function quitarMuertas(fotos: FotoWeb[]): Promise<FotoWeb[]> {
+  const vivas: boolean[] = new Array(fotos.length).fill(true);
+  let i = 0;
+  const obrero = async () => {
+    while (i < fotos.length) {
+      const k = i++;
+      if (fotos[k].origen !== "manual") vivas[k] = await imagenExiste(fotos[k].url);
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, obrero));
+  return fotos.filter((_, k) => vivas[k]);
+}
 
 /**
  * Asegura que el lead tenga sus fotos del sitio leídas (solo las lee si faltan o con `forzar`); no toca correos, redes ni etapa.
@@ -216,7 +257,9 @@ export async function asegurarFotosLead(leadId: string, forzar = false): Promise
     if (!data?.sitio_web?.trim()) return null;
     const previas = (data.datos_prospeccion as { fotos_web?: FotosWebGuardadas } | null)?.fotos_web;
     if (previas && !forzar && previas.estado !== "error") return previas;
-    const fotos_web = fotosGuardadas(await leerSitio(data.sitio_web));
+    const lectura = await leerSitio(data.sitio_web, true);
+    lectura.fotos = await quitarMuertas(lectura.fotos);
+    const fotos_web = fotosGuardadas(lectura, fotosPrevias(data.datos_prospeccion));
     await supabase().from(TABLA_LEADS).update({ datos_prospeccion: { ...(data.datos_prospeccion ?? {}), fotos_web } }).eq("id", leadId);
     return fotos_web;
   } catch {
@@ -238,7 +281,7 @@ export async function asegurarFotosCliente(clienteId: string, forzar = false): P
 export async function enriquecerLead(lead: Pick<Lead, "id" | "sitio_web" | "email" | "redes" | "datos_prospeccion">): Promise<{ lead: Lead; resultado: ResultadoSitio; correoNuevo: boolean }> {
   const resultado = await leerSitio(lead.sitio_web ?? "");
   const contactos_web: ContactosWebGuardados = { fecha: new Date().toISOString(), estado: resultado.estado, emails: resultado.emails, whatsapp: resultado.whatsapp, redes: resultado.redes, paginas: resultado.paginas.slice(0, 4) };
-  const cambios: Record<string, unknown> = { datos_prospeccion: { ...lead.datos_prospeccion, contactos_web, fotos_web: fotosGuardadas(resultado) } };
+  const cambios: Record<string, unknown> = { datos_prospeccion: { ...lead.datos_prospeccion, contactos_web } };
   const correoNuevo = !lead.email && resultado.emails.length > 0;
   if (correoNuevo) cambios.email = resultado.emails[0];
   const redes = { ...(lead.redes ?? {}) };

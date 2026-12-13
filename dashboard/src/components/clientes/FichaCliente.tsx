@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleDollarSign, Repeat, Hammer, ClipboardCheck, Download, ExternalLink, FileText, Loader2, Plus, Save, Sparkles, Trash2, Wand2, X } from "lucide-react";
+import { Check, CircleDollarSign, Repeat, Hammer, Images, ClipboardCheck, Download, ExternalLink, FileText, Loader2, Plus, Save, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { hoyISO } from "@/lib/crm/contacto";
@@ -27,6 +27,7 @@ import { cx } from "../ui";
 import PropuestaIA from "../crm/PropuestaIA";
 import { EtiquetaEstadoCliente } from "./comunes";
 import EntregablesCliente from "./EntregablesCliente";
+import FotosCliente from "./FotosCliente";
 
 type Formulario = Pick<
   ClienteConPagos,
@@ -373,6 +374,11 @@ export default function FichaCliente({ cliente, proyectoNombre, onCerrar, onActu
                 )}
               </p>
             )}
+          </Bloque>
+
+          {/* Fotos del negocio para la landing */}
+          <Bloque titulo={c.fotos.titulo} icono={<Images className="size-4" />}>
+            <FotosCliente clienteId={cliente.id} api={api} onError={fallo} />
           </Bloque>
 
           {/* Entregables (Agente 5.3) */}
