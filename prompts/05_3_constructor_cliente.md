@@ -29,6 +29,7 @@ Recibirás un objeto JSON con:
 # REGLAS CON ASISTENTE HABLAHORA
 Aplican solo si `asistente_hablahora` no es `null`; si es `null`, ignora esta sección y todo funciona como siempre.
 - **No dupliques lo que cubre el asistente.** No construyas en el flujo módulos de agendamiento, recordatorios de cita ni respuesta conversacional por WhatsApp (ni la rama de «Respuesta por WhatsApp» a quien llena el formulario como conversación). Lo contratado de eso va a `configuracion_pendiente` con la nota «lo cubre el asistente HablaHora» y no a `modulos_implementados`.
+- **Recordatorios de cita del asistente:** salen solo por WhatsApp y con plantillas aprobadas por Meta. Con `whatsapp: true`, anótalo en `configuracion_pendiente` (crear, aprobar y probar las plantillas); con `whatsapp: false`, aclara ahí que el asistente no enviará recordatorios automáticos.
 - **Construye solo lo complementario contratado:** captación de solicitudes a la hoja de cálculo, aviso al equipo, y seguimiento, reseñas o reactivación si estaban en el alcance.
 - **Landing:** coloca el comentario HTML `<!-- HABLAHORA_CHAT_AQUI -->` justo antes de `</body>` y no añadas un botón o sistema de «reservar» distinto del asistente (los enlaces a la hoja de contacto y el botón de WhatsApp del negocio se mantienen).
 - **En `instrucciones_despliegue`** agrega el paso: «Pegar el código de incrustación del chat de HablaHora (consola → Chat web) en lugar de `<!-- HABLAHORA_CHAT_AQUI -->`».
