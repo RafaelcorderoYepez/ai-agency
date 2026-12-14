@@ -20,8 +20,8 @@ export type CanalId = "web" | "whatsapp" | "instagram" | "messenger" | "calendar
  */
 export const CANALES: Record<CanalId, { disponible: boolean }> = {
   web: { disponible: true },
-  // Conversación y reservas probadas con Meta real (2026-12-13, número de prueba). Sin probar aún: plantillas y
-  // recordatorios, BAJA/ALTA y un número propio. Al cambiar la bandera, cambiar también PLANES_HABLAHORA en el
+  // Probado con Meta real (número de prueba): conversación y reservas (2026-12-13), BAJA/ALTA (2026-12-14). Sin
+  // probar aún: plantillas (en revisión de Meta) y un número propio. Al cambiar la bandera, cambiar también PLANES_HABLAHORA en el
   // nodo «Preparar contexto» de flujo_agente_5_3.json.
   whatsapp: { disponible: true },
   instagram: { disponible: false },
