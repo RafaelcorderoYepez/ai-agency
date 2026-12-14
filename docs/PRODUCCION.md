@@ -116,6 +116,7 @@ Límites a conocer:
 
 ## 8. HablaHora y negocio
 
+- [ ] Antes de entregar WhatsApp a un cliente real: HablaHora desplegado con https público, y probados las plantillas, los recordatorios, BAJA/ALTA y un número propio (la prueba del 2026-12-13 cubrió conversación y reservas con el número de prueba de Meta).
 - [ ] Alinear los planes internos de HablaHora (300 y 1.500 conversaciones, sin precio) con los de la agencia (150, 300 y 800 conversaciones).
 - [ ] Instagram, Messenger y Calendar siguen con `disponible: false` hasta pasar la revisión de Meta y la verificación de Google.
 - [ ] Recalcular precios tras un mes de costos reales (hoy salen de 35 conversaciones de prueba por chat web).
