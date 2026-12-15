@@ -29,6 +29,14 @@ docker run --rm -e UID_HOST="$(id -u)" -e GID_HOST="$(id -g)" -v "$vol":/datos:r
   sh -c "tar czf /destino/n8n_data-$ts.tar.gz -C /datos . && chown \"\$UID_HOST:\$GID_HOST\" /destino/n8n_data-$ts.tar.gz && chmod 600 /destino/n8n_data-$ts.tar.gz"
 echo "✓ n8n: $DEST/n8n_data-$ts.tar.gz"
 
+# 1b) n8n de los clientes (si existe el volumen; es opcional).
+volc="$(docker volume ls -q | grep -E '(^|_)n8n_clientes_data$' | head -1 || true)"
+if [ -n "$volc" ]; then
+  docker run --rm -e UID_HOST="$(id -u)" -e GID_HOST="$(id -g)" -v "$volc":/datos:ro -v "$DEST_ABS":/destino alpine \
+    sh -c "tar czf /destino/n8n_clientes_data-$ts.tar.gz -C /datos . && chown \"\$UID_HOST:\$GID_HOST\" /destino/n8n_clientes_data-$ts.tar.gz && chmod 600 /destino/n8n_clientes_data-$ts.tar.gz"
+  echo "✓ n8n clientes: $DEST/n8n_clientes_data-$ts.tar.gz"
+fi
+
 # 2) Supabase (opcional). Cadena de conexión: Supabase → Project Settings → Database → Connection string (URI).
 DB_URL="$(grep -E '^SUPABASE_DB_URL=' .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"'"'" || true)"
 if [ -n "$DB_URL" ]; then
@@ -39,4 +47,4 @@ else
 fi
 
 # 3) Rotación: borra copias antiguas.
-find "$DEST_ABS" -maxdepth 1 \( -name 'n8n_data-*.tar.gz' -o -name 'supabase-*.sql.gz' \) -mtime +"$DIAS" -print -delete | sed 's/^/  borrada: /'
+find "$DEST_ABS" -maxdepth 1 \( -name 'n8n_data-*.tar.gz' -o -name 'n8n_clientes_data-*.tar.gz' -o -name 'supabase-*.sql.gz' \) -mtime +"$DIAS" -print -delete | sed 's/^/  borrada: /'

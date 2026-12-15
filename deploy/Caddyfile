@@ -26,3 +26,28 @@
 	respond @webhooks 403
 	reverse_proxy n8n:5678
 }
+
+# n8n de los CLIENTES (perfil «clientes»): aquí llegan los formularios de las landings de cada negocio, así que los
+# webhooks SÍ son públicos. Solo se deja pasar POST/OPTIONS a /webhook/* (el editor y todo lo demás se cierra: se usa
+# por túnel SSH al puerto 5679) y se limita el tamaño del cuerpo. Sin DOMINIO_FLUJOS este bloque es solo local.
+{$DOMINIO_FLUJOS} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+	request_body {
+		max_size 32KB
+	}
+	@formularios {
+		path /webhook/*
+		method POST OPTIONS
+	}
+	handle @formularios {
+		reverse_proxy n8n-clientes:5678
+	}
+	handle {
+		respond 404
+	}
+}

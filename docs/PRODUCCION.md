@@ -114,6 +114,15 @@ Límites a conocer:
 - [ ] Revisar límites y facturación de **Tavily** y de **Anthropic**.
 - [ ] Las tasas de cambio fijas están en `dashboard/src/lib/hablahora/planes.ts` (`TASAS`) y en `flujo_informe_semanal.json` (`TASAS_FIJAS`): mantenerlas iguales y revisarlas de vez en cuando.
 
+## 7b. n8n de los clientes (opcional, cuando haya un cliente con automatización)
+
+Segundo n8n solo para los flujos de los negocios clientes: ver `docs/N8N_CLIENTES.md`.
+
+- [ ] `COMPOSE_PROFILES=produccion,clientes`, `DOMINIO_FLUJOS` (DNS `A`) y `N8N_CLIENTES_ENCRYPTION_KEY` propia respaldada aparte.
+- [ ] `./scripts/n8n-clientes-setup.sh` y acceso al editor por túnel SSH (`127.0.0.1:5679`, sin puerto público).
+- [ ] `https://<DOMINIO_FLUJOS>/` responde 404 y el editor no es alcanzable desde internet; un POST de prueba a un webhook de un flujo publicado responde.
+- [ ] Contrato de tratamiento de datos, licencia de n8n confirmada y cuota mensual de mantenimiento definida.
+
 ## 8. HablaHora y negocio
 
 - [ ] Antes de entregar WhatsApp a un cliente real: HablaHora desplegado con https público, y probados las plantillas de confirmación, cancelación y recordatorio, y un número propio. Ya probado con el número de prueba de Meta: conversación y reservas (2026-12-13) y BAJA/ALTA de recordatorios (2026-12-14). Las plantillas están en revisión de Meta.

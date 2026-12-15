@@ -1,0 +1,83 @@
+{
+  "id": "clientesAlertaErr01",
+  "name": "Clientes - Aviso de error en un flujo",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c1a10000-0001-4a10-8000-000000000001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Solo metadatos del fallo: nunca datos de los clientes finales del negocio.\nconst e = $input.first().json;\nconst esc = (s) => String(s ?? '').replace(/[&<>\"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst flujo = e.workflow?.name ?? 'flujo desconocido';\nconst nodo = e.execution?.lastNodeExecuted ?? '?';\nconst msg = String(e.execution?.error?.message ?? 'sin mensaje').slice(0, 300);\nconst id = e.execution?.id ?? '?';\nconst asunto = 'Error en flujo de cliente: ' + flujo;\nconst html = '<h3>Falló un flujo de cliente</h3><ul>'\n  + '<li><b>Flujo:</b> ' + esc(flujo) + '</li>'\n  + '<li><b>Nodo:</b> ' + esc(nodo) + '</li>'\n  + '<li><b>Error:</b> ' + esc(msg) + '</li>'\n  + '<li><b>Ejecución:</b> ' + esc(id) + '</li></ul>'\n  + '<p>Abre el editor por túnel SSH (http://localhost:5679) y revisa la ejecución.</p>';\nreturn [{ json: { asunto, html } }];"
+      },
+      "id": "c1a10000-0002-4a10-8000-000000000002",
+      "name": "Armar aviso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "__ALERTA_EMAIL_DE__",
+        "toEmail": "__ALERTA_EMAIL_PARA__",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c1a10000-0003-4a10-8000-000000000003",
+      "name": "Enviar aviso",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "credSmtp00000001",
+          "name": "SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Armar aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar aviso": {
+      "main": [
+        [
+          {
+            "node": "Enviar aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
