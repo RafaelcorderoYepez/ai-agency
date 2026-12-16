@@ -125,7 +125,7 @@ Segundo n8n solo para los flujos de los negocios clientes: ver `docs/N8N_CLIENTE
 
 ## 8. HablaHora y negocio
 
-- [ ] Antes de entregar WhatsApp a un cliente real: HablaHora desplegado con https público, y probados las plantillas de confirmación, cancelación y recordatorio, y un número propio. Ya probado con el número de prueba de Meta: conversación y reservas (2026-12-13) y BAJA/ALTA de recordatorios (2026-12-14). Las plantillas están en revisión de Meta.
+- [ ] Antes de entregar WhatsApp a un cliente real: HablaHora desplegado con https público, y probado un número propio de un negocio. Ya probado con el número de prueba de Meta: conversación y reservas (2026-12-13), BAJA/ALTA (2026-12-14) y, con las plantillas aprobadas por Meta, confirmación, cancelación y recordatorio (2026-12-16). Cada negocio nuevo debe crear y aprobar sus propias plantillas.
 - [ ] Alinear los planes internos de HablaHora (300 y 1.500 conversaciones, sin precio) con los de la agencia (150, 300 y 800 conversaciones).
 - [ ] Instagram, Messenger y Calendar siguen con `disponible: false` hasta pasar la revisión de Meta y la verificación de Google.
 - [ ] Recalcular precios tras un mes de costos reales (hoy salen de 35 conversaciones de prueba por chat web).
