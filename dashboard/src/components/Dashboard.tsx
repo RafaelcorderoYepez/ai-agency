@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Loader2, LogOut, RefreshCw, Sparkles } from "lucide-react";
+import { ChevronRight, Loader2, LogOut, RefreshCw, Sparkles, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AGENTES, agentePorComando, SUBAGENTE_DIAGNOSTICO, tieneDatos, type Ejecutable, type IdAgente, type NumeroAgente } from "@/lib/agentes";
@@ -10,6 +10,7 @@ import BarraComandos, { type LineaLog } from "./BarraComandos";
 import { NavPrincipal } from "./crm/Crm";
 import { LogoMalla } from "./ui";
 import ModalNuevoProyecto from "./ModalNuevoProyecto";
+import OfertaVendedorModal from "./OfertaVendedor";
 import SelectorProyecto from "./SelectorProyecto";
 import TarjetaAgente from "./TarjetaAgente";
 import VisorEntregable from "./visores/VisorEntregable";
@@ -29,6 +30,8 @@ export default function Dashboard() {
   const [ejecutando, setEjecutando] = useState<{ numero: IdAgente; inicio: number } | null>(null);
   const [seleccionado, setSeleccionado] = useState<NumeroAgente | null>(null);
   const [modalAbierto, setModalAbierto] = useState(false);
+  const [ofertaAbierta, setOfertaAbierta] = useState(false);
+  const [nombreVendedor, setNombreVendedor] = useState<string | null>(null);
   const [log, setLog] = useState<LineaLog[]>([]);
   const idLog = useRef(0);
 
@@ -86,6 +89,19 @@ export default function Dashboard() {
       }
     })();
   }, [activoId, cargarProyecto]);
+
+  // Modo vendedor: nombre de la empresa de la ficha del proyecto activo (null = modo agencia).
+  useEffect(() => {
+    if (activoId == null) return;
+    let vivo = true;
+    fetch(`/api/proyectos/${activoId}/oferta`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => vivo && setNombreVendedor(d?.oferta?.nombre_comercial ?? null))
+      .catch(() => vivo && setNombreVendedor(null));
+    return () => {
+      vivo = false;
+    };
+  }, [activoId]);
 
   const refrescar = useCallback(async () => {
     if (activoId == null) return;
@@ -337,6 +353,14 @@ export default function Dashboard() {
                 <span className="rounded-full border border-cyan-500/40 bg-cyan-500/10 px-3 py-0.5 font-mono text-xs text-cyan-200">
                   {proyecto.estado ?? td.sinEstado}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setOfertaAbierta(true)}
+                  className="flex items-center gap-1.5 rounded-full border border-borde px-3 py-0.5 text-xs text-slate-300 hover:border-emerald-400 hover:text-white"
+                >
+                  <Store className="size-3.5" />
+                  {nombreVendedor ? t.ofertaVendedor.modoVendedor(nombreVendedor) : t.ofertaVendedor.modoAgencia}
+                </button>
               </div>
             )}
 
@@ -377,6 +401,16 @@ export default function Dashboard() {
 
       <BarraComandos log={log} ocupado={!!ejecutando} onComando={onComando} />
 
+      {ofertaAbierta && proyecto && (
+        <OfertaVendedorModal
+          proyectoId={proyecto.id}
+          onCerrar={() => setOfertaAbierta(false)}
+          onGuardada={(oferta) => {
+            setNombreVendedor(oferta?.nombre_comercial ?? null);
+            setOfertaAbierta(false);
+          }}
+        />
+      )}
       {modalAbierto && <ModalNuevoProyecto onCerrar={() => setModalAbierto(false)} onCreado={onCreado} />}
     </div>
   );

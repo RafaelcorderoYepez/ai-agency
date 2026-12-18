@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { limpiarNombre } from "@/lib/crm/contacto";
 import { esTipoMensaje, tipoSugerido, validarBorrador } from "@/lib/crm/mensaje";
+import { leerOferta, ofertaParaMensaje } from "@/lib/crm/oferta";
 import type { Lead } from "@/lib/crm/tipos";
 import { esAdmin, NO_AUTORIZADO } from "@/lib/servidor/admin";
 import { cargarAgencia } from "@/lib/servidor/agencia";
@@ -51,18 +52,28 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/crm/lea
     if (errLead) return Response.json({ ok: false, error: errorCrm(errLead.message) }, { status: 500 });
     if (!lead) return Response.json({ ok: false, error: "Lead no encontrado" }, { status: 404 });
 
-    const { data: proyecto, error: errProy } = await supabase()
+    type FilaProyecto = { nicho_objetivo: string | null; output_propuesta: Record<string, unknown> | null; oferta?: unknown };
+    let { data: proyecto, error: errProy } = await supabase()
       .from(TABLA)
-      .select("nicho_objetivo,output_propuesta")
+      .select("nicho_objetivo,output_propuesta,oferta")
       .eq("id", lead.proyecto_id)
-      .maybeSingle<{ nicho_objetivo: string | null; output_propuesta: Record<string, unknown> | null }>();
+      .maybeSingle<FilaProyecto>();
+    // Sin la migración de `oferta` se sigue en modo agencia.
+    if (errProy && /oferta/i.test(errProy.message)) {
+      ({ data: proyecto, error: errProy } = await supabase()
+        .from(TABLA)
+        .select("nicho_objetivo,output_propuesta")
+        .eq("id", lead.proyecto_id)
+        .maybeSingle<FilaProyecto>());
+    }
     if (errProy) return Response.json({ ok: false, error: errProy.message }, { status: 500 });
+    const fichaVendedor = leerOferta(proyecto?.oferta);
 
     // Solo datos cortos orientados al cliente de la propuesta base; nunca `notas_internas`.
     const prop = proyecto?.output_propuesta ?? null;
     const sol = prop?.solucion_propuesta as { nombre_sistema?: unknown; entregables_clave?: { modulo?: unknown }[] } | undefined;
     const piloto = prop?.estructura_piloto as { duracion?: unknown } | undefined;
-    const oferta = [
+    const oferta = fichaVendedor ? ofertaParaMensaje(fichaVendedor) : [
       corto(prop?.titulo_propuesta, 120),
       corto(sol?.nombre_sistema, 120),
       ...(Array.isArray(sol?.entregables_clave) ? sol.entregables_clave.slice(0, 3).map((e) => corto(e?.modulo, 80)) : []),
@@ -82,7 +93,8 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/crm/lea
     const ultimo = contactos?.[0] as { created_at: string; datos: { mensaje?: unknown } | null } | undefined;
 
     // Solo el nombre comercial público: el consultor firma con su propio nombre al enviar. Si falla, se sigue sin él.
-    const agencia = corto((await cargarAgencia().catch(() => null))?.agencia.nombre_comercial, 80);
+    // En modo vendedor firma la empresa de la ficha, no la agencia.
+    const agencia = fichaVendedor ? fichaVendedor.nombre_comercial : corto((await cargarAgencia().catch(() => null))?.agencia.nombre_comercial, 80);
 
     const tipo = tipoPedido ?? tipoSugerido(cantidad);
     const dp = lead.datos_prospeccion ?? {};
@@ -98,6 +110,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/crm/lea
         motivo_calificacion: corto(dp.motivo_calificacion, 300),
       },
       agencia,
+      modo_vendedor: !!fichaVendedor,
       gancho: corto(lead.gancho, 400),
       nicho: proyecto?.nicho_objetivo ?? null,
       oferta,

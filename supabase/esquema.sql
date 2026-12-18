@@ -25,6 +25,7 @@ create table public."Proyectos" (
   output_propuesta jsonb null,     -- Agente 4
   output_construccion jsonb null,  -- Agente 5
   config_diagnostico jsonb null,   -- Agente 5.2
+  oferta jsonb null,               -- Modo vendedor: ficha de lo que vende quien usa la herramienta (agentes 1, 2, 4 y mensajes)
   constraint "Proyectos_pkey" primary key (id)
 ) tablespace pg_default;
 
