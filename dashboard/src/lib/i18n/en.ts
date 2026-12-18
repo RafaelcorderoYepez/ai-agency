@@ -97,8 +97,8 @@ export const en: Textos = {
   },
   ofertaVendedor: {
     boton: "Seller offer",
-    modoAgencia: "Agency mode",
-    modoVendedor: (n: string) => `Sells: ${n}`,
+    modoAgencia: "Agency mode · set offer",
+    modoVendedor: (n: string) => `Sells: ${n} · edit offer`,
     titulo: "Seller offer",
     ayuda: "Describe what the company using the tool sells. The research, copy and proposal agents and the WhatsApp drafts speak on behalf of this company. Without a profile they work as the usual agency. Changes apply to the next runs.",
     nombre: "Business name",

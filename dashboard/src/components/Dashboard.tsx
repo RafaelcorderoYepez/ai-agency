@@ -356,7 +356,7 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setOfertaAbierta(true)}
-                  className="flex items-center gap-1.5 rounded-full border border-borde px-3 py-0.5 text-xs text-slate-300 hover:border-emerald-400 hover:text-white"
+                  className="flex items-center gap-1.5 rounded-full border border-emerald-500/50 bg-emerald-500/10 px-3 py-0.5 text-xs text-emerald-200 hover:border-emerald-400 hover:bg-emerald-500/20 hover:text-white"
                 >
                   <Store className="size-3.5" />
                   {nombreVendedor ? t.ofertaVendedor.modoVendedor(nombreVendedor) : t.ofertaVendedor.modoAgencia}

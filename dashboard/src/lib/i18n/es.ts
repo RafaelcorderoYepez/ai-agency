@@ -98,8 +98,8 @@ export const es = {
   },
   ofertaVendedor: {
     boton: "Oferta del vendedor",
-    modoAgencia: "Modo agencia",
-    modoVendedor: (n: string) => `Vende: ${n}`,
+    modoAgencia: "Modo agencia · definir oferta",
+    modoVendedor: (n: string) => `Vende: ${n} · editar oferta`,
     titulo: "Oferta del vendedor",
     ayuda: "Cuenta qué vende la empresa que usa la herramienta. Los agentes de investigación, copy y propuesta, y los borradores de WhatsApp, hablan en nombre de esta empresa. Sin ficha, trabajan como la agencia de siempre. Los cambios valen para las próximas ejecuciones.",
     nombre: "Nombre comercial",
