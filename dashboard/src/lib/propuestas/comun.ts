@@ -253,7 +253,7 @@ export function suscripcionMarkdown(plan: PlanId, moneda: string, idioma: "es" |
   const tabla = [
     `| ${en ? "Item" : "Concepto"} | ${en ? "Includes" : "Detalle"} | ${en ? "Amount" : "Monto"} (${m}) |`,
     "|---|---|---:|",
-    `| ${en ? "HablaHora booking assistant" : "Asistente de reservas HablaHora"}: plan ${p.nombre} | ${en ? "Monthly subscription, net" : "Suscripción mensual, neta"} | ${$(cuota)} |`,
+    `| ${en ? "HablaHora customer assistant" : "Asistente de atención HablaHora"}: plan ${p.nombre} | ${en ? "Monthly subscription, net" : "Suscripción mensual, neta"} | ${$(cuota)} |`,
   ].join("\n");
   const resumen = [
     "| | |",

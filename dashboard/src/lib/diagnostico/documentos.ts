@@ -61,8 +61,8 @@ export function tablaInversion(
 
 /** Bloques de la tabla de inversión según la categoría de cada línea del motor de precios. */
 const BLOQUES = {
-  es: { web: "Sitio web", ia: "Inteligencia artificial", automatizacion: "Automatización operativa", asistente: "Asistente de reservas HablaHora", otro: "Otros" },
-  en: { web: "Website", ia: "Artificial intelligence", automatizacion: "Operational automation", asistente: "HablaHora booking assistant", otro: "Other" },
+  es: { web: "Sitio web", ia: "Inteligencia artificial", automatizacion: "Automatización operativa", asistente: "Asistente de atención HablaHora", otro: "Otros" },
+  en: { web: "Website", ia: "Artificial intelligence", automatizacion: "Operational automation", asistente: "HablaHora customer assistant", otro: "Other" },
 };
 const DETALLE_BASE = {
   es: {
@@ -124,8 +124,8 @@ export function notasAsistente(c: ContextoDocumento, idioma: "es" | "en"): { res
   const wa = canales.includes("whatsapp");
   const en = idioma === "en";
   const resumen = en
-    ? `HablaHora booking assistant, ${p.nombre} plan (${p.conversaciones} conversations per month, ${p.sitios} site(s), ${p.profesionales} professionals).`
-    : `Asistente de reservas HablaHora, plan ${p.nombre} (${p.conversaciones} conversaciones por mes, ${p.sitios} sitio(s), ${p.profesionales} profesionales).`;
+    ? `HablaHora customer assistant, ${p.nombre} plan (${p.conversaciones} conversations per month, ${p.sitios} site(s), ${p.profesionales} professionals).`
+    : `Asistente de atención HablaHora, plan ${p.nombre} (${p.conversaciones} conversaciones por mes, ${p.sitios} sitio(s), ${p.profesionales} profesionales).`;
   const tareas = en
     ? [
         `- [ ] Set up HablaHora (${p.nombre} plan): business profile, services, professionals, schedules and knowledge sources.`,
